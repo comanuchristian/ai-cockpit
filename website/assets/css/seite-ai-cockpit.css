@@ -92,3 +92,4 @@ html:not(.js) .ac-copy { display: none; }
   .ac-steps li::before { width: 38px; height: 38px; }
   .grid-2.ac-alt { grid-template-columns: 1fr; }
 }
+.btn[hidden] { display: none !important; }

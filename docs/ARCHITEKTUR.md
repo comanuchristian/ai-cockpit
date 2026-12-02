@@ -29,18 +29,19 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review → Zusammenführen → Push), Verwerfen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review + Doku → Zusammenführen → Push), Nur zusammenführen (Doku → Zusammenführen), Verwerfen |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
-| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop, Rechtsklick-Menü (Umbenennen/Verschieben/Löschen) und Statusanzeigen. Verschieben läuft nur im Frontend über `onMove` (setzt `parentId`, speichert per `persist`), kein neuer Rust-Befehl. Zielprüfung in `canMoveTo` (nicht in sich selbst/eigene Unterordner) |
-| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts mit Chat-Bereich |
+| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop, Rechtsklick-Menü (Umbenennen, Farbe → `ColorPopover`, Eine Ebene höher, Verschieben nach, Löschen) und Statusanzeigen. Verschieben läuft nur im Frontend über `onMove` (setzt `parentId`, speichert per `persist`), kein neuer Rust-Befehl. Ablegeziel: Ordner → hinein, Projekt → dessen Ordner, freie Fläche/Leiste „oberste Ebene“/„Übersicht“ → oberste Ebene (`parentId: null`). Zielprüfung in `canMoveTo` (nicht in sich selbst/eigene Unterordner/bisherigen Ort). Zeilen stoppen das Ereignis (`stopPropagation`), damit der Baum darunter nicht zusätzlich „oberste Ebene“ auslöst |
+| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts oder aller Projekte (`project = null`, mit Projektzuordnung je Karte) mit Chat-Bereich |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
+| `src/colors.ts` / `src/ColorPicker.tsx` | Farbmarkierung: feste Palette (unabhängig vom Farbschema), Vererbung vom Ordner (`effectiveColor`) / Farbfelder und Rechtsklick-Auswahl |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
@@ -59,7 +60,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 
 | Datei | Inhalt |
 |---|---|
-| `projects.json` | Projektbaum |
+| `projects.json` | Projektbaum (je Knoten optional `color`, Schlüssel aus `src/colors.ts`) |
 | `settings.json` | Einstellungen der Oberfläche (Farbschema, Erscheinungsbild, Mitteilungen). Der Kern speichert nur und verteilt. |
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
@@ -68,7 +69,8 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
 Nur Bequemlichkeiten liegen im `localStorage` der Oberfläche: eine Kopie der Einstellungen (gegen Aufblitzen beim
-Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
+Start) und die gewählte Ansicht (Liste/Kanban) je Projekt (Gesamtübersicht unter dem Schlüssel `__overview__`) sowie das
+zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
 
 ## Sitzungen und Status
 
@@ -143,19 +145,23 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
   `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Nur dann zeigt die
-  Karte „Übernehmen“.
-- **Übernehmen** (`merge_task`): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
+  Karte „Nur zusammenführen“.
+- **Nur zusammenführen** (`merge_task`, früher „Übernehmen“): läuft wie „Abschließen“ (gemeinsam über `request`, siehe unten), nur mit
+  `task.finishMode = merge` und `merge_prompt`: Claude dokumentiert die Sitzung nach den Vorgaben des Projekts
+  (`DOC_INSTRUCTION`, steckt auch in `finish_prompt`) und committet. Danach ruft `complete` das eigentliche `merge`,
+  aber ohne `push`.
+- **`merge`** (intern): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
   `git merge --no-ff` in den aktuellen Branch des Haupt-Repos (bei Fehler `git merge --abort`), danach Sitzung
   beenden, `git worktree remove`, `git branch -d`. Konflikte (`git diff --name-only --diff-filter=U` vor dem Abbruch)
   kommen als Fehler `MERGE_CONFLICT:<Dateien je Zeile>`; andere Fehler mit stdout und stderr (Git meldet Konflikte
-  auf stdout). Die Oberfläche bietet dann `resolve_conflicts` an: `start_task` (fortsetzen), ein Thread wartet bis
-  Status `waiting` (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen,
-  committen) plus Enter ins Terminal.
-- **Abschließen** (`finish_task`): setzt `task.finish = requested` und schickt `finish_prompt` (Review gegen
-  `git diff <base>...HEAD`, beheben, committen; einzeilig) an Claude: bei laufender, wartender Sitzung per
+  auf stdout). `complete` speichert die Dateien in `task.conflicts`; die Karte zeigt dann „Konflikte lösen“ →
+  `resolve_conflicts` (leert `conflicts`): `start_task` (fortsetzen), ein Thread wartet bis Status `waiting`
+  (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen, committen) plus Enter ins Terminal.
+- **Abschließen** (`finish_task` → `request`): setzt `task.finish = requested`, `finishMode = complete` und schickt
+  `finish_prompt` (Review gegen `git diff <base>...HEAD`, beheben, dokumentieren, committen; einzeilig) an Claude: bei laufender, wartender Sitzung per
   `type_into` (bracketed paste, Enter 400 ms später), sonst beim Fortsetzen als Startnachricht (`claude --resume … -- <text>`).
   `Sessions::set_status` ruft bei jedem Statuswechsel `tasks::on_session_status`: `requested` + „arbeitet“ →
-  `reviewing`; `reviewing` + „wartet“ → in eigenem Thread `complete`: `merge` wie oben, danach `push`
+  `reviewing`; `reviewing` + „wartet“ → in eigenem Thread `complete`: `merge` wie oben, danach (nur `complete`) `push`
   (`git push` bei Upstream, sonst `git push -u origin <ziel>`, ohne Remote nichts; `GIT_TERMINAL_PROMPT=0`).
   Ohne Worktree nur `state = done`. Fehler landen in `task.finishError` und als Mac-Mitteilung; Sitzungsende während
   des Abschlusses bricht ihn ab. `cancel_finish` setzt nur den Stand zurück.
@@ -196,7 +202,16 @@ Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ei
   (`codesign --force --deep --sign -`; ohne das wäre nur die Programmdatei signiert und eine im Browser geladene ZIP
   gälte als „beschädigt“), packt sie mit `ditto` als
   `release/download/AI-Cockpit-<version>-macos-universal.zip` und schreibt `latest.txt` (`VERSION`, `FILE`, `SHA256`,
-  `DATE`). `--upload` lädt beides per `scp` auf den Server (erst ZIP, dann `latest.txt`).
+  `DATE`). `--upload` lädt alles per `scp` auf den Server (erst die Pakete, dann `latest.txt`).
+- Windows-Installer: Den kann der Mac nicht bauen. `release.sh` holt `AI-Cockpit-Windows-Setup.exe` per
+  `gh release download` aus dem GitHub-Release `v<version>` (oder nimmt `--windows <exe>`), legt ihn als
+  `AI-Cockpit-<version>-windows-setup.exe` daneben und ergänzt `latest.txt` um `WIN_VERSION`, `WIN_FILE`, `WIN_SHA256`.
+  Fehlt er, entfallen diese Zeilen (Warnung im Skript). `install.sh` liest nur `VERSION`/`FILE`/`SHA256` (Zeilenanfang),
+  die `WIN_*`-Zeilen stören es nicht.
+- Die Landingpage liest `latest.txt` per `fetch` und zeigt den Button „Für Windows herunterladen“ (`#winLink`, sonst
+  `hidden`) nur, wenn `WIN_FILE` ein gültiger `.exe`-Name ist; sonst bleibt der Hinweis `#winHint` („wird gerade
+  bereitgestellt“). Entscheidung: Download über comanu.de statt direkt auf `github.com/…/releases/latest/download/…`,
+  weil dieser Link ohne vorhandenes Release ins Leere führt (404) und so beide Systeme denselben Weg nehmen.
 - `website/ai-cockpit/install.sh` (ausgeliefert als https://comanu.de/ai-cockpit/install.sh) liest `latest.txt`
   (nur gelesen, nicht ausgeführt), prüft die Prüfsumme, beendet auf Nachfrage die laufende App
   (`tell application id "de.neufeld.aicockpit" to quit`) und tauscht das Paket in `/Applications` (sonst
@@ -223,7 +238,8 @@ Solche Builds betten den Quellordner des CI-Rechners ein. Den gibt es beim Nutze
 `source_found` falsch, und der Einstellungsdialog zeigt statt des Update-Buttons einen Hinweis: auf dem Mac den
 Installationsbefehl, unter Windows einen Link auf die Releases (`RELEASES_URL` in `SettingsDialog.tsx`, geöffnet über
 `tauri-plugin-opener`). Der Mac-Weg für Endnutzer bleibt `scripts/release.sh` + `install.sh` (comanu.de); das `.dmg`
-im GitHub-Release ist eine Alternative.
+im GitHub-Release ist eine Alternative. Der Windows-Installer aus dem Release wird von `scripts/release.sh` zusätzlich auf comanu.de
+gespiegelt (s. „Verteilung an andere“).
 
 ## Ereignisse (Kern → Fenster)
 
@@ -245,11 +261,16 @@ alle weiteren Farben (Hover, Auswahl, Buttons) leitet `App.css` per `color-mix` 
 `prefers-color-scheme`, die Titelleiste per `window.setTheme(null)`; bei Hell/Dunkel wird sie fest gesetzt.
 App-Symbol: Quelle `src-tauri/icons/app-icon.svg`; alle Größen (`.icns`, `.ico`, PNGs) erzeugt `npx tauri icon src-tauri/icons/app-icon.svg` (danach die erzeugten Ordner `android/`, `ios/` und `64x64.png` löschen, sie werden nicht gebraucht).
 
+Projektfarben sind bewusst **nicht** Teil des Farbschemas: Sie sollen in jedem Schema gleich aussehen. Sitzungs- und
+Archivzeilen bekommen die Farbe als CSS-Variable `--pc` und zeigen sie als Innenschatten-Streifen links (verschiebt das
+Layout nicht). Statusfarben (Punkt) und Projektfarbe (Streifen) bleiben dadurch unterscheidbar. Kanban-Karten der Gesamtübersicht färben
+nur das Projektsymbol, weil der linke Streifen dort „Rückfrage“ bedeutet.
+
 Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 16 Terminalfarben je Variante.
 
 ## Tests
 
 ```bash
-cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck
+cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json
 npx tsc --noEmit             # Typprüfung der Oberfläche
 ```

@@ -23,10 +23,16 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 - **Verschieben:** Eintrag ziehen und
   - auf einem **Ordner** ablegen → landet darin (zugeklappte Ordner klappen auf, wenn man kurz darüber verweilt),
   - auf einem **Projekt** ablegen → landet im selben Ordner wie dieses Projekt,
-  - auf der Leiste **„Hier ablegen: oberste Ebene“** (erscheint beim Ziehen oben im Baum) oder im freien Bereich → oberste Ebene.
+  - auf der Leiste **„Hier ablegen: oberste Ebene“** (erscheint beim Ziehen oben im Baum), auf **„Übersicht“** oder
+    im freien Bereich → oberste Ebene.
   Ohne Ziehen: **Rechtsklick** → „Eine Ebene höher“ oder „Verschieben nach“ mit der Liste aller Ordner.
+- **Farbe:** Rechtsklick auf einen Ordner oder ein Projekt im Baum → „Farbe …“, oder „Farbe“ in der Projekt-/Ordneransicht.
+  Projekte ohne eigene Farbe erben die ihres Ordners (z. B. alle Projekte von „Kunde A“ blau). Die Farbe erscheint am
+  Symbol im Baum, als Streifen links an jeder Sitzung und jedem Archiveintrag (Übersicht, Ordner, Projekt) und als Punkt
+  im Kopf der geöffneten Sitzung. In der Kanban-Gesamtübersicht ist das Projektsymbol auf jeder Karte eingefärbt.
+  Das Feld ✕ entfernt die eigene Farbe.
 - **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
-  ✕ löst die Verknüpfung (auf der Festplatte wird nichts gelöscht).
+  ✕ löst die Verknüpfung nach einer Rückfrage (auf der Festplatte wird nichts gelöscht).
 - **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.
 
 ## 3. Sitzungen
@@ -115,6 +121,12 @@ schlägt die Übersicht vor, sie zu archivieren. „Später“ fragt morgen wied
 
 Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wahl merkt sich die App je Projekt.
 
+**Gesamtübersicht als Kanban:** Auch die Übersicht „Alle Sitzungen“ hat diesen Umschalter. Im Kanban stehen dann
+die Aufgaben **aller** Projekte in einem Board, jede Karte zeigt ihr Projekt (z. B. „Kunde A / Webshop“). Ein Klick
+darauf öffnet das Projekt. Wer hier „+ Aufgabe“ wählt, sucht zuerst das Projekt aus (vorgeschlagen wird das zuletzt
+gewählte). Aufgaben eines gelöschten Projekts erscheinen hier als „(Projekt gelöscht)“ und lassen sich löschen.
+Alles andere – Starten, Rückfragen, Abschließen, Nur zusammenführen – funktioniert wie im Projekt-Board.
+
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
 „Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.
 
@@ -149,23 +161,34 @@ Zahl, dann Enter); danach verschwindet die Liste.
 **Abschließen:**
 - **✓ Abschließen** (in „Prüfen“, empfohlen): erledigt den Rest in einem Rutsch.
   1. Claude bekommt in der Sitzung den Auftrag für ein **vollständiges Review** aller Änderungen des Branches,
-     behebt gefundene Probleme, lässt Tests/Builds laufen und **committet**. Die Karte zeigt „Abschluss: Review läuft“.
+     behebt gefundene Probleme, lässt Tests/Builds laufen, **dokumentiert** alles aus der Sitzung (siehe „Nur zusammenführen“)
+     und **committet**. Die Karte zeigt „Abschluss: Review läuft“.
      Rückfragen stellt Claude dabei wie gewohnt (Spalte „Rückfrage“).
-  2. Ist Claude fertig, **führt das Cockpit den Branch zusammen** (wie „Übernehmen“) und **pusht** den Ziel-Branch:
+  2. Ist Claude fertig, **führt das Cockpit den Branch zusammen** (wie „Nur zusammenführen“) und **pusht** den Ziel-Branch:
      in seinen Upstream, sonst nach `origin`. Ohne Remote wird nicht gepusht.
   3. Eine Mac-Mitteilung meldet das Ergebnis. Klappt etwas nicht (z. B. noch nicht committete Änderungen, Konflikt,
      Push abgelehnt), steht der Grund rot auf der Karte; dann in der Sitzung klären (bei Konflikten über
-     „Übernehmen“ → „Claude lösen lassen“) und erneut abschließen.
-  Erscheint wie „Übernehmen“ nur, wenn die Aufgabe etwas geändert hat. Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
+     **„Konflikte lösen“**) und erneut abschließen.
+  Erscheint wie „Nur zusammenführen“ nur, wenn die Aufgabe etwas geändert hat. Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
   fortgesetzt. **Abbrechen** beendet den Abschluss (die Sitzung läuft weiter).
-- **⤵ Übernehmen:** erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
-  steht auf der Karte „keine Änderungen“). Führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
-  Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten (dieselben Stellen wurden
-  inzwischen auch im Haupt-Repo geändert, z. B. von einer anderen Aufgabe) bricht es ab, ohne etwas zu ändern, nennt
-  die betroffenen Dateien und bietet **„Claude lösen lassen“** an: Claude holt in der Aufgabe den aktuellen Stand,
-  löst die Konflikte und committet. Läuft die Sitzung nicht, wird sie fortgesetzt; der Auftrag geht raus, sobald
-  Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach noch einmal „Übernehmen“.
-  Ohne Review, ohne Push.
+- **Nur zusammenführen** (kleine, unterstrichene Nebenoption neben „Abschließen“): für den Fall, dass kein Review
+  und (noch) kein Push gewünscht ist, z. B. bei kleinen Änderungen oder wenn erst mehrere Aufgaben gesammelt werden.
+  Erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
+  steht auf der Karte „keine Änderungen“). Läuft in zwei Schritten:
+  1. Claude **dokumentiert** in der Sitzung alles, was dabei entstanden ist – nach den Vorgaben des Projekts
+     (`CLAUDE.md`, README …; z. B. Roadmap, Bedienungs- und Technik-Doku), samt Entscheidungen, offenen Punkten und
+     Grenzen – und **committet** alles. Die Karte zeigt „Zusammenführen: Doku läuft“. Ist schon alles dokumentiert,
+     ändert Claude nichts.
+  2. Ist Claude fertig, führt das Cockpit den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und
+     entfernt Sitzung, Worktree und Branch. Eine Mitteilung meldet das Ergebnis. Ohne Review, ohne Push.
+  Claude muss dafür auf eine Eingabe warten (nicht gerade arbeiten oder fragen); ist die Sitzung beendet, wird sie
+  fortgesetzt. **Abbrechen** stoppt das Zusammenführen (die Sitzung läuft weiter).
+- **Konflikte lösen:** erscheint, wenn das Zusammenführen an Konflikten gescheitert ist (dieselben Stellen wurden
+  inzwischen auch im Haupt-Repo geändert, z. B. von einer anderen Aufgabe). Es wurde dann nichts verändert; der Grund
+  steht rot auf der Karte. Der Button nennt die betroffenen Dateien und lässt Claude in der Aufgabe den aktuellen
+  Stand holen, die Konflikte lösen und committen. Läuft die Sitzung nicht, wird sie fortgesetzt; der Auftrag geht
+  raus, sobald Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach erneut „Nur zusammenführen“ bzw.
+  „Abschließen“.
 - **✓ Erledigt:** nur als erledigt markieren, ohne Review und Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**.
 

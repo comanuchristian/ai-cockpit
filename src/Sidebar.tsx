@@ -2,6 +2,8 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { TreeNode, SessionInfo, isDescendant } from "./api";
 import { shortcut } from "./platform";
 import { Icon } from "./Icons";
+import { effectiveColor } from "./colors";
+import { ColorPopover } from "./ColorPicker";
 
 interface Props {
   nodes: TreeNode[];
@@ -10,6 +12,7 @@ interface Props {
   onSelect: (id: string | null) => void;
   onAdd: (kind: "group" | "project", parentId: string | null) => void;
   onRename: (id: string, name: string) => void;
+  onColor: (id: string, color: string | null) => void;
   onMove: (id: string, parentId: string | null) => void;
   onDelete: (id: string) => void;
   onSettings: () => void;
@@ -44,6 +47,8 @@ export function Sidebar(p: Props) {
   const [dragging, setDragging] = useState<string | null>(null);
   /** Rechtsklick-Menü: Eintrag und Position */
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** Farbauswahl (aus dem Rechtsklick-Menü „Farbe …“) */
+  const [colorMenu, setColorMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   // Klick auf den Namen eines schon ausgewählten Eintrags startet verzögert das Umbenennen
   // (wie im Finder); ein Doppelklick in dieser Zeit bricht den Zeitgeber ab.
   const renameTimer = useRef<number | null>(null);
@@ -124,6 +129,7 @@ export function Sidebar(p: Props) {
   const renderNode = (n: TreeNode, depth: number) => {
     const isGroup = n.kind === "group";
     const open = !collapsed[n.id];
+    const color = effectiveColor(p.nodes, n.id);
     return (
       <div key={n.id}>
         <div
@@ -152,6 +158,7 @@ export function Sidebar(p: Props) {
               return;
             }
             e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
             setDragOver(target ?? "__root");
             if (isGroup && !open && expandTimer.current?.id !== n.id) {
               cancelExpandTimer();
@@ -197,7 +204,9 @@ export function Sidebar(p: Props) {
           >
             {isGroup && <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />}
           </span>
-          <span className="icon"><Icon name={isGroup ? "folder" : "project"} /></span>
+          <span className="icon" style={color ? { color } : undefined}>
+            <Icon name={isGroup ? "folder" : "project"} />
+          </span>
           {editing === n.id ? (
             <input
               autoFocus
@@ -223,13 +232,38 @@ export function Sidebar(p: Props) {
   };
 
   const selected = p.nodes.find((n) => n.id === p.selectedId);
+  const menuNode = colorMenu && p.nodes.find((n) => n.id === colorMenu.id);
   const parentForNew = selected ? (selected.kind === "group" ? selected.id : selected.parentId) : null;
 
   return (
     <aside className="sidebar">
+      {colorMenu && menuNode && (
+        <ColorPopover
+          x={colorMenu.x}
+          y={colorMenu.y}
+          title={menuNode.name}
+          value={menuNode.color}
+          inherited={effectiveColor(p.nodes, menuNode.parentId)}
+          onChange={(c) => p.onColor(menuNode.id, c)}
+          onClose={() => setColorMenu(null)}
+        />
+      )}
       <div
-        className={"tree-row overview-row" + (p.selectedId === null ? " selected" : "")}
+        className={
+          "tree-row overview-row" +
+          (p.selectedId === null ? " selected" : "") +
+          (dragOver === "__root" ? " drop-target" : "")
+        }
         onClick={() => p.onSelect(null)}
+        title="Hierher ziehen = auf die oberste Ebene verschieben"
+        onDragOver={(e) => {
+          if (dragging && !canMoveTo(dragging, null)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          setDragOver("__root");
+        }}
+        onDragLeave={() => setDragOver(null)}
+        onDrop={(e) => drop(null, e)}
       >
         <span className="icon"><Icon name="dashboard" /></span>
         <span className="name">Übersicht</span>
@@ -246,7 +280,8 @@ export function Sidebar(p: Props) {
           setDragOver("__root");
         }}
         onDragLeave={(e) => {
-          if (e.target === e.currentTarget) setDragOver(null);
+          // Nur zurücksetzen, wenn der Zeiger den Baum wirklich verlässt (nicht beim Wechsel auf eine Zeile)
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(null);
         }}
         onDrop={(e) => drop(null, e)}
       >
@@ -275,6 +310,10 @@ export function Sidebar(p: Props) {
           >
             <button onClick={pick(() => setEditing(node.id))}>
               <Icon name="pencil" size={13} /> Umbenennen
+            </button>
+            <button onClick={pick(() => setColorMenu({ id: node.id, x: menu.x, y: menu.y }))}>
+              <span className="context-menu-color" style={{ background: effectiveColor(p.nodes, node.id) ?? "transparent" }} />
+              Farbe …
             </button>
             {node.parentId && (
               <button onClick={pick(() => move(node.id, parent?.parentId ?? null))}>
@@ -325,7 +364,7 @@ export function Sidebar(p: Props) {
           <Icon name="settings" />
         </button>
       </div>
-      <div className="hint">Klick auf Namen = umbenennen · Ziehen oder Rechtsklick = verschieben</div>
+      <div className="hint">Klick auf Namen = umbenennen · Rechtsklick = Menü (Farbe, verschieben) · Ziehen = verschieben</div>
     </aside>
   );
 }

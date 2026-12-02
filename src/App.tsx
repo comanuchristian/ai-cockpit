@@ -29,6 +29,8 @@ import { useUpdate } from "./update";
 
 type ViewMode = "list" | "kanban";
 const VIEW_KEY = "ai-cockpit.views";
+/** Schlüssel der Gesamtübersicht in `views` (statt einer Projekt-ID). */
+const OVERVIEW = "__overview__";
 
 /** Ansicht je Projekt (Liste/Kanban) merken – nur eine Bequemlichkeit, daher localStorage. */
 function loadViews(): Record<string, ViewMode> {
@@ -41,6 +43,8 @@ function loadViews(): Record<string, ViewMode> {
 import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
+import { effectiveColor } from "./colors";
+import { ColorSwatches } from "./ColorPicker";
 
 const params = new URLSearchParams(window.location.search);
 const windowSessionId = params.get("session");
@@ -258,6 +262,23 @@ export default function App() {
   const updateFolders = (project: TreeNode, folders: string[]) =>
     persist(nodes.map((n) => (n.id === project.id ? { ...n, folders } : n)));
 
+  // Verknüpfung lösen nur nach Rückfrage – ein Fehlklick soll keinen Ordner verlieren.
+  const unlinkFolder = async (project: TreeNode, folder: string) => {
+    const isWorkdir = project.folders[0] === folder;
+    const ok = await ask(
+      `Verknüpfung zu „${shortPath(folder)}“ wirklich lösen?` +
+        (isWorkdir
+          ? project.folders.length > 1
+            ? "\n\nDas ist das Arbeitsverzeichnis – der nächste Ordner wird dann zum Arbeitsverzeichnis."
+            : "\n\nDas ist das einzige Verzeichnis – ohne Ordner lässt sich Claude nicht starten."
+          : "") +
+        "\n\nDer Ordner auf der Festplatte bleibt unangetastet.",
+      { title: "Verknüpfung lösen", kind: "warning", okLabel: "Lösen", cancelLabel: "Abbrechen" }
+    );
+    if (!ok) return;
+    updateFolders(project, project.folders.filter((x) => x !== folder));
+  };
+
   const startSession = async (project: TreeNode, agent: Agent) => {
     if (agent === "claude" && project.folders.length === 0) {
       alert("Bitte zuerst mindestens einen Ordner mit dem Projekt verknüpfen.");
@@ -415,7 +436,9 @@ export default function App() {
   }
 
   const active = sessions.find((s) => s.id === activeSession) ?? null;
-  const kanban = selected?.kind === "project" && views[selected.id] === "kanban";
+  // Kanban je Projekt oder in der Gesamtübersicht (alle Aufgaben mit Projektzuordnung)
+  const overviewKanban = !selected && nodes.length > 0 && views[OVERVIEW] === "kanban";
+  const kanban = (selected?.kind === "project" && views[selected.id] === "kanban") || overviewKanban;
 
   // ---------- Temporäres Terminal ----------
   // Öffnet sich im Ordner der angezeigten Sitzung (bei Aufgaben deren Worktree),
@@ -481,25 +504,53 @@ export default function App() {
     </button>
   );
 
-  const viewToggle = (project: TreeNode) => {
-    const v = views[project.id] ?? "list";
-    const open = tasks.filter((t) => t.projectId === project.id && t.state !== "done").length;
+  // project = null: Gesamtübersicht
+  const viewToggle = (project: TreeNode | null) => {
+    const key = project?.id ?? OVERVIEW;
+    const v = views[key] ?? "list";
+    const open = tasks.filter((t) => (!project || t.projectId === project.id) && t.state !== "done").length;
     return (
       <div className="segmented small-seg">
-        <button className={v === "list" ? "on" : ""} onClick={() => setView(project.id, "list")}>
+        <button className={v === "list" ? "on" : ""} onClick={() => setView(key, "list")}>
           <Icon name="list" /> Liste
         </button>
-        <button className={v === "kanban" ? "on" : ""} onClick={() => setView(project.id, "kanban")}>
+        <button className={v === "kanban" ? "on" : ""} onClick={() => setView(key, "kanban")}>
           <Icon name="kanban" /> Kanban{open ? ` (${open})` : ""}
         </button>
       </div>
     );
   };
 
+  /** Farbstreifen links an Sitzungs-/Archivzeilen, wenn das Projekt eine Farbe hat. */
+  const colorStyle = (projectId: string) => {
+    const c = effectiveColor(nodes, projectId);
+    return c ? ({ "--pc": c } as React.CSSProperties) : undefined;
+  };
+
+  const setColor = (id: string, color: string | null) =>
+    persist(nodes.map((n) => (n.id === id ? { ...n, color } : n)));
+
+  /** Farbauswahl in der Projekt-/Ordneransicht */
+  const colorRow = (n: TreeNode) => (
+    <div className="color-row">
+      <span className="muted">Farbe</span>
+      <ColorSwatches
+        value={n.color}
+        inherited={effectiveColor(nodes, n.parentId)}
+        onChange={(c) => setColor(n.id, c)}
+      />
+    </div>
+  );
+
   const sessionRow = (s: SessionInfo, showProject: boolean) => (
     <div
       key={s.id}
-      className={"session-row" + (activeSession === s.id ? " active" : "")}
+      className={
+        "session-row" +
+        (activeSession === s.id ? " active" : "") +
+        (effectiveColor(nodes, s.projectId) ? " colored" : "")
+      }
+      style={colorStyle(s.projectId)}
       onClick={() => setActiveSession(s.id)}
     >
       <StatusDot s={s} />
@@ -608,14 +659,32 @@ export default function App() {
         onSelect={setSelectedId}
         onAdd={addNode}
         onRename={(id, name) => persist(nodes.map((n) => (n.id === id ? { ...n, name } : n)))}
+        onColor={setColor}
         onMove={(id, parentId) => persist(nodes.map((n) => (n.id === id ? { ...n, parentId } : n)))}
         onDelete={deleteNode}
       />
 
+      {overviewKanban && (
+        <section className="kanban-area">
+          <div className="kanban-top">
+            <h2>Alle Aufgaben</h2>
+            {viewToggle(null)}
+          </div>
+          <KanbanBoard
+            project={null}
+            tasks={tasks}
+            sessions={sessions}
+            nodes={nodes}
+            onOpenProject={setSelectedId}
+          />
+        </section>
+      )}
       {kanban && selected && (
         <section className="kanban-area">
           <div className="kanban-top">
-            <h2 className="with-icon"><Icon name="project" /> {nodePath(nodes, selected.id)}</h2>
+            <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
+              <Icon name="project" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+            </h2>
             {viewToggle(selected)}
           </div>
           <KanbanBoard
@@ -640,7 +709,10 @@ export default function App() {
 
         {nodes.length > 0 && !selected && (
           <>
-            <h2>Alle Sitzungen</h2>
+            <div className="kanban-top">
+              <h2>Alle Sitzungen</h2>
+              {viewToggle(null)}
+            </div>
             {archivePanel(() => true, true, "due")}
             {idleHint(idle)}
             {sessions.length === 0 && <p className="muted">Keine laufende Sitzung. Wähle links ein Projekt und starte einen Agenten.</p>}
@@ -651,7 +723,10 @@ export default function App() {
 
         {selected?.kind === "group" && (
           <>
-            <h2 className="with-icon"><Icon name="folder" /> {nodePath(nodes, selected.id)}</h2>
+            <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
+              <Icon name="folder" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+            </h2>
+            {colorRow(selected)}
             <p className="muted">
               Ordner zum Sortieren. Lege darin Projekte an (Button „+ Projekt“ unten links).
             </p>
@@ -673,9 +748,12 @@ export default function App() {
         {selected?.kind === "project" && (
           <>
             <div className="kanban-top">
-              <h2 className="with-icon"><Icon name="project" /> {nodePath(nodes, selected.id)}</h2>
+              <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
+                <Icon name="project" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+              </h2>
               {viewToggle(selected)}
             </div>
+            {colorRow(selected)}
             <div className="actions">
               <button className="primary" onClick={() => startSession(selected, "claude")}>
                 <Icon name="play" /> Claude starten
@@ -710,7 +788,7 @@ export default function App() {
                 <button
                   className="danger"
                   title="Verknüpfung lösen"
-                  onClick={() => updateFolders(selected, selected.folders.filter((x) => x !== f))}
+                  onClick={() => unlinkFolder(selected, f)}
                 >
                   <Icon name="x" />
                 </button>
@@ -733,6 +811,9 @@ export default function App() {
             <StatusDot s={active} />
             <strong>{active.title}</strong>
             <span className="muted">
+              {effectiveColor(nodes, active.projectId) && (
+                <span className="project-dot" style={colorStyle(active.projectId)} />
+              )}
               {nodePath(nodes, active.projectId)} · {statusLabel(active)}
             </span>
             <span className="spacer" />
