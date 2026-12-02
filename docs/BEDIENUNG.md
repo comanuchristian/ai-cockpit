@@ -112,7 +112,8 @@ Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wah
 **Gesamtübersicht als Kanban:** Auch die Übersicht „Alle Sitzungen“ hat diesen Umschalter. Im Kanban stehen dann
 die Aufgaben **aller** Projekte in einem Board, jede Karte zeigt ihr Projekt (z. B. „Kunde A / Webshop“). Ein Klick
 darauf öffnet das Projekt. Wer hier „+ Aufgabe“ wählt, sucht zuerst das Projekt aus (vorgeschlagen wird das zuletzt
-gewählte). Alles andere – Starten, Rückfragen, Abschließen, Übernehmen – funktioniert wie im Projekt-Board.
+gewählte). Aufgaben eines gelöschten Projekts erscheinen hier als „(Projekt gelöscht)“ und lassen sich löschen.
+Alles andere – Starten, Rückfragen, Abschließen, Übernehmen – funktioniert wie im Projekt-Board.
 
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
 „Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.

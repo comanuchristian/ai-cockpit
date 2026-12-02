@@ -215,7 +215,9 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-card-meta { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kanban-card-meta:empty { display: none; }
 .kanban-card-project { margin-top: 4px; font-size: 11px; min-width: 0; }
-.kanban-card-project .link-button { display: inline-flex; background: none; border: none; padding: 0; color: var(--accent); font-size: 11px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kanban-card-project .link-button, .kanban-card-project > span { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; padding: 0; color: var(--accent); font-size: 11px; cursor: pointer; max-width: 100%; min-width: 0; }
+.kanban-card-project > span { color: var(--muted); cursor: default; }
+.kanban-card-project .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .kanban-card-project .link-button:hover { text-decoration: underline; }
 .kanban-card-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
 .kanban-card-actions:empty { display: none; }
