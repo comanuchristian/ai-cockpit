@@ -11,6 +11,7 @@
 use base64::Engine;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Größere Bilder lehnen wir ab (Claude nimmt ohnehin nur wenige MB an).
@@ -28,6 +29,8 @@ fn extension(mime: &str) -> &'static str {
         "image/jpeg" | "image/jpg" => "jpg",
         "image/gif" => "gif",
         "image/webp" => "webp",
+        "image/tiff" => "tiff",
+        "image/bmp" => "bmp",
         _ => "png",
     }
 }
@@ -65,7 +68,10 @@ fn save_image(dir: &Path, data_b64: &str, mime: &str) -> Result<PathBuf, String>
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or_default();
-    let path = dir.join(format!("bild-{stamp}.{}", extension(mime)));
+    // Zähler dazu, damit zwei Bilder in derselben Millisekunde sich nicht überschreiben.
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let path = dir.join(format!("bild-{stamp}-{n}.{}", extension(mime)));
     fs::write(&path, &bytes).map_err(|e| format!("Bild nicht speicherbar: {e}"))?;
     Ok(path)
 }
