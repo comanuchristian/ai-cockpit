@@ -117,6 +117,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       ausdrücklich die Doku enthält. Konflikte beim Zusammenführen merkt sich die Aufgabe (`conflicts`); die Karte zeigt
       dafür den Button „Konflikte lösen“. Nebenbei: nicht committete Änderungen blockieren das Übernehmen nicht mehr,
       weil Claude sie mitcommittet. Test: `uebernehmen_auftrag_dokumentiert`. **Noch im echten Ablauf testen** (Dev-Version).
+- [x] Kanban: „Übernehmen“ heißt jetzt „Nur zusammenführen“ (02.12.): Der alte Name klang wie „Abschließen“, der
+      Unterschied (kein Review, kein Push) war nicht erkennbar. „Abschließen“ bleibt der hervorgehobene Hauptbutton,
+      „Nur zusammenführen“ ist eine kleine, unterstrichene Nebenoption (CSS-Klasse `subtle`). Ablauf unverändert.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

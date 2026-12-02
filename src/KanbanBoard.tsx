@@ -62,11 +62,11 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
   const merge = (t: Task) =>
     run(t.id, async () => {
       const ok = await ask(
-        `Änderungen von „${t.title}“ (Branch ${t.branch}) ins Haupt-Repository übernehmen?\n\n` +
+        `Änderungen von „${t.title}“ (Branch ${t.branch}) nur zusammenführen – ohne Review und ohne Push?\n\n` +
           "1. Claude dokumentiert in der Sitzung alles, was dabei entstanden ist (nach den Vorgaben des Projekts), " +
           "und committet.\n" +
           "2. Danach führt das Cockpit den Branch zusammen (ohne Push) und entfernt Sitzung, Worktree und Branch.",
-        { title: "Übernehmen", kind: "info", okLabel: "Übernehmen", cancelLabel: "Abbrechen" }
+        { title: "Nur zusammenführen", kind: "info", okLabel: "Zusammenführen", cancelLabel: "Abbrechen" }
       );
       if (!ok) return;
       await api.mergeTask(t.id);
@@ -81,7 +81,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           "Haupt-Repository geändert (Konflikt). Es wurde nichts verändert.\n\nBetroffen:\n" +
           t.conflicts.map((f) => `• ${f}`).join("\n") +
           "\n\nSoll Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen? " +
-          `Danach noch einmal „${t.finishMode === "merge" ? "Übernehmen" : "Abschließen"}“.`,
+          `Danach noch einmal „${t.finishMode === "merge" ? "Nur zusammenführen" : "Abschließen"}“.`,
         { title: "Konflikt beim Zusammenführen", kind: "warning", okLabel: "Claude lösen lassen", cancelLabel: "Abbrechen" }
       );
       if (!fix) return;
@@ -141,7 +141,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           {t.state !== "open" && t.worktree && !t.merged && !t.hasChanges && <span>keine Änderungen</span>}
           {t.finish && (
             <span className="with-icon">
-              <Icon name="search" /> {t.finishMode === "merge" ? "Übernehmen: Doku läuft" : "Abschluss: Review läuft"}
+              <Icon name="search" /> {t.finishMode === "merge" ? "Zusammenführen: Doku läuft" : "Abschluss: Review läuft"}
             </span>
           )}
         </div>
@@ -165,7 +165,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           )}
           {t.finish && (
             <button
-              title={(t.finishMode === "merge" ? "Übernehmen" : "Abschluss") + " abbrechen (Sitzung läuft weiter)"}
+              title={(t.finishMode === "merge" ? "Zusammenführen" : "Abschluss") + " abbrechen (Sitzung läuft weiter)"}
               onClick={() => run(t.id, () => api.cancelFinish(t.id))}
             >
               Abbrechen
@@ -177,8 +177,12 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             </button>
           )}
           {col === "review" && !t.finish && t.worktree && t.hasChanges && (
-            <button title="Claude dokumentiert und committet, dann zusammenführen (ohne Review, ohne Push)" onClick={() => merge(t)}>
-              <Icon name="merge" /> Übernehmen
+            <button
+              className="subtle"
+              title="Ohne Review und ohne Push: Claude dokumentiert und committet, dann wird zusammengeführt"
+              onClick={() => merge(t)}
+            >
+              Nur zusammenführen
             </button>
           )}
           {col === "review" && (
@@ -186,7 +190,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
               <Icon name="check" /> Erledigt
             </button>
           )}
-          {col === "done" && !t.finish && !t.merged && t.worktree && t.hasChanges && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
+          {col === "done" && !t.finish && !t.merged && t.worktree && t.hasChanges && <button className="subtle" title="Ohne Review und ohne Push: Claude dokumentiert und committet, dann wird zusammengeführt" onClick={() => merge(t)}>Nur zusammenführen</button>}
           {col === "done" && (
             <button title="Wieder öffnen" onClick={() => run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"))}>
               <Icon name="undo" />
