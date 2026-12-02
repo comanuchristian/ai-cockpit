@@ -121,18 +121,21 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Einstellungsdialog verlinkt bei heruntergeladenen Versionen auf die Releases.
       Landingpage `website/ai-cockpit.html`: Installieren mit Abschnitten „Mac“ und „Windows 10/11“ (Anker `#windows`), Windows-Button verlinkt auf
       GitHub-Releases (inzwischen ersetzt, s. „Windows-Download auf der Website repariert“), FAQ/Metadaten auf „macOS und Windows“. Im Browser geprüft (schmal).
-      **Noch offen:** erstes Release auslösen (`git tag v0.1.0 && git push origin v0.1.0`) und Lauf prüfen; danach die
-      geänderte Landingpage ins Website-Repo kopieren (`website/README.md`, Schritt 1).
+      Erstes Release ausgelöst: `v0.1.1` (s. u.).
 - [x] Windows-Download auf der Website repariert (02.12.): Der Button zeigte auf
       `github.com/…/releases/latest/download/AI-Cockpit-Windows-Setup.exe` → **404**, weil es noch kein Release gibt
       (Workflow und `main` sind nicht auf GitHub gepusht); zudem war die Live-Seite noch die alte Fassung ohne Windows.
       Jetzt wie beim Mac über comanu.de: `scripts/release.sh` holt den Installer aus dem GitHub-Release (oder
       `--windows <exe>`), lädt ihn als `AI-Cockpit-<Version>-windows-setup.exe` hoch und trägt `WIN_FILE` in `latest.txt` ein.
       Die Seite zeigt den Button nur, wenn `WIN_FILE` da ist, sonst „wird gerade bereitgestellt“.
-      **Noch offen:** `main` + Tag `v0.1.0` pushen (von Christian freigegeben; der Push aus Claude Code heraus wurde von
-      der Rechteprüfung blockiert, deshalb von Hand: `git push origin main`, `git tag v0.1.0 main && git push origin v0.1.0`),
-      Workflow-Lauf prüfen (erster Lauf überhaupt, Windows-Build ungetestet), dann `scripts/release.sh --upload`,
-      Seite ins Website-Repo kopieren und pushen (`website/README.md`), Button auf comanu.de prüfen.
+      **Erledigt (02.12.):** Release **0.1.1** – Tag `v0.1.1` auf GitHub, erster Workflow-Lauf: Windows-Build grün
+      (NSIS, ~8 Min.). Installer per `scripts/release.sh --upload --windows <exe>` auf comanu.de, Seite im Website-Repo
+      (Commit `ccd740d`). Live: `latest.txt` mit `WIN_FILE`, Button „Für Windows herunterladen“ statt Hinweis.
+      Entscheidung: neue Version 0.1.1 statt Windows zu 0.1.0 nachzureichen (gleicher Quellstand für beide Pakete).
+      Tag sitzt auf dem Kanban-Branch-Commit (kommt per `merge --no-ff` unverändert nach `main`). GitHub-Release v0.1.1
+      enthält zusätzlich `.dmg` und `.exe`. Ablauf/Abkürzung: `website/README.md`, „Neue Version veröffentlichen“.
+      Offen: Installer auf einem echten Windows-PC testen; der Kanban-Branch liegt noch auf GitHub (kann gelöscht
+      werden); Workflow-Warnung „Node.js 20 deprecated“ (Actions `@v4` bei Gelegenheit anheben).
       Grenze: Der Windows-Installer ist unsigniert (SmartScreen-Hinweis bleibt).
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
@@ -160,6 +163,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (liefert WKWebView das Bild im `paste`-Ereignis? erkennt Claude den Pfad?).
       Grenzen: Bilder über 30 MB werden abgelehnt; in Finder kopierte Bild*dateien* kommen als Text (Dateiname) an,
       nicht als Bild; unbekannte Bildformate werden als `.png` gespeichert.
+- [x] Nutzung des Abos anzeigen (02.12.): Unten in der Seitenleiste „Claude-Nutzung“ mit Balken für das
+      5-Stunden-Fenster und die Woche (aufgeklappt alle Grenzen, „noch x % frei“, Zurücksetz-Zeitpunkt, Aktualisieren).
+      Quelle: derselbe Dienst wie `/usage` (`api/oauth/usage`) mit der Anmeldung von Claude Code (Schlüsselbund bzw.
+      `~/.claude/.credentials.json`), Abfrage per `curl`, 60 s Zwischenspeicher, Oberfläche alle 5 min/bei Fokus.
+      Entscheidung: abgelaufene Tokens nicht selbst erneuern (würde Claude Code abmelden), stattdessen Hinweis.
+      Tests: `grenzen_aus_antwort`, `anmeldedaten_lesen` (`usage.rs`). Review: Zeitangaben mit Mikrosekunden werden
+      vor dem Parsen gekürzt (WebKit lehnt sie sonst ab).
+      **Noch offen:** echte Abfrage in `npm run app:dev` prüfen (in der Entwicklungssitzung war der Zugriff auf den
+      Schlüsselbund gesperrt, deshalb nur mit Beispielantwort getestet; evtl. fragt macOS beim ersten Mal nach
+      Schlüsselbund-Zugriff). Mögliche Erweiterung: Prozent auch in der Menüleiste.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
@@ -199,4 +212,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - Sitzungsprozesse leben nur, solange die App läuft. Beim Beenden (auch beim Aktualisieren der Produktivversion) enden sie
   und werden beim nächsten Start fortgesetzt; ein laufender Arbeitsschritt von Claude bricht dabei aber ab (bis zum Hintergrunddienst).
 - Die Dev-Version startet mit leerem Projektbaum (eigener Datenordner); bei Bedarf `projects.json` aus dem Produktiv-Ordner kopieren.
+- Nutzungsanzeige: Unter macOS mit eigenem `CLAUDE_CONFIG_DIR` legt Claude Code die Anmeldung unter einem anderen
+  Schlüsselbund-Namen ab; dann meldet die Anzeige „Keine Claude-Anmeldung gefunden“. Der Nutzungsdienst ist nicht
+  offiziell dokumentiert und kann sich ändern.
 - Beim Öffnen einer Sitzung in einem neuen Fenster kann in seltenen Fällen ein kleines Stück Ausgabe doppelt erscheinen.

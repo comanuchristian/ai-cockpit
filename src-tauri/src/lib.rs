@@ -8,6 +8,7 @@ mod source_hash;
 mod store;
 mod tasks;
 mod update;
+mod usage;
 
 use sessions::{hook_settings_json, SessionInfo, Sessions, StartOptions};
 use std::path::PathBuf;
@@ -311,7 +312,8 @@ pub fn run() {
             tasks::delete_task,
             update::check_update,
             update::start_update,
-            update::install_update
+            update::install_update,
+            usage::subscription_usage
         ])
         .build(tauri::generate_context!())
         .expect("Fehler beim Starten von AI-Cockpit")

@@ -206,6 +206,21 @@ Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in al
   Dracula. Jedes hat eine helle und eine dunkle Variante, auch für die Terminalfarben. Welche gilt, entscheidet das
   Erscheinungsbild.
 
+### Claude-Nutzung (Abo)
+
+Unten in der Seitenleiste steht, wie viel Prozent der Nutzungsgrenzen deines Claude-Abos verbraucht sind – dieselben
+Zahlen wie `/usage` in Claude Code:
+
+- **5-Stunden-Fenster:** die laufende Grenze, die sich alle paar Stunden zurücksetzt.
+- **Woche, alle Modelle** (und je nach Abo **Woche, Opus/Sonnet**): die Wochengrenze.
+
+Der Balken ist bis 70 % in der Akzentfarbe, ab 70 % orange, ab 90 % rot. Ein Klick auf „Claude-Nutzung“ klappt
+Details auf: alle Grenzen, wie viel noch frei ist, wann sie zurückgesetzt werden, Stand und „Aktualisieren“.
+Die Zahlen werden alle 5 Minuten und beim Zurückkehren ins Fenster neu geholt.
+
+Voraussetzung: Claude Code ist mit einem Abo angemeldet (`/login`), nicht nur mit einem API-Schlüssel. Steht dort
+„Anmeldung abgelaufen“, reicht es, eine Claude-Sitzung zu starten; Claude Code erneuert die Anmeldung dann selbst.
+
 ## 7. Aktualisieren
 
 Die App erkennt selbst, wenn sich ihr Quellcode seit dem Bauen geändert hat (beim Start, alle 10 Minuten und wenn
