@@ -45,8 +45,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Vertrauensfrage beim Start als Rückfrage (02.12.): Claude fragt bei unbekannten Ordnern (auch `--add-dir`,
       Antwort gilt nur für die Sitzung), ob man ihnen vertraut, und meldet sich vorher nicht per Hook. Die Sitzung
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
-- [x] Kanban: Repo ohne Commit (02.12.): statt Abbruch fragt die App, ob sie den ersten Commit anlegen soll, und startet
-      die Aufgabe danach.
+- [x] Kanban: Repo ohne Commit (02.12.): Start legt den ersten Commit „Erster Stand“ automatisch an
+      (ohne Rückfrage; ohne Git-Identität als „AI-Cockpit“), dann den Worktree.
 - [x] Kanban: Konflikte beim Übernehmen (02.12.): Die Meldung war leer, weil Git Konflikte auf stdout meldet. Jetzt
       nennt die App die betroffenen Dateien und lässt auf Wunsch Claude in der Aufgabe `main` hineinholen, die
       Konflikte lösen und committen. Ursache ist meist die Doku (ROADMAP/BEDIENUNG), die jede Aufgabe mitpflegt.

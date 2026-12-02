@@ -107,8 +107,8 @@ Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wah
   neuen Branch `ai-cockpit/<aufgabe>`, in `<repo>/.worktrees/`. So stören sich mehrere Aufgaben nicht gegenseitig
   und das Haupt-Repo bleibt unberührt. Der Ordner wird nur lokal ignoriert (`.git/info/exclude`), am Projekt ändert
   sich nichts.
-- **Repository ohne Commit:** Ein Worktree braucht mindestens einen Commit. Das Cockpit fragt dann, ob es einen ersten
-  Commit „Erster Stand“ mit allen Dateien anlegen soll (was in `.gitignore` steht, bleibt draußen), und startet danach.
+- **Repository ohne Commit:** Ein Worktree braucht mindestens einen Commit. Fehlt er, legt das Cockpit
+  automatisch einen ersten Commit „Erster Stand“ mit allen Dateien an (was in `.gitignore` steht, bleibt draußen).
 - **Projekt ohne Git:** Die Aufgabe läuft direkt im Projektordner (Karte zeigt „ohne Worktree“).
 - Claude startet mit der Aufgabe als erster Nachricht und der Bitte, am Ende auf dem Branch zu committen.
 

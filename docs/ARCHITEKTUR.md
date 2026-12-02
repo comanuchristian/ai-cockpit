@@ -113,9 +113,9 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 
 - **Start** (`tasks::start_task`): Ist das Arbeitsverzeichnis Teil eines Git-Repos (`git rev-parse --show-toplevel`),
   entsteht `git worktree add -b ai-cockpit/<slug>-<id6> <repo>/.worktrees/<slug>-<id6>`. `/.worktrees/` wird in
-  `.git/info/exclude` eingetragen (lokal, ohne Änderung an `.gitignore`). Ohne Commit gibt `start_task` den Fehler
-  `NO_COMMIT` zurück; die Oberfläche fragt nach und ruft `initial_commit` (`git add -A`, `git commit -m "Erster Stand"`),
-  dann erneut `start_task`. Lag das Arbeitsverzeichnis in einem
+  `.git/info/exclude` eingetragen (lokal, ohne Änderung an `.gitignore`). Hat das Repo noch keinen Commit, legt
+  `create_worktree` ihn automatisch an (`git add -A`, `git commit -m "Erster Stand"`; ohne eingerichtete Git-Identität
+  mit `AI-Cockpit <ai-cockpit@localhost>`), erst nach dem Eintrag in `info/exclude`. Lag das Arbeitsverzeichnis in einem
   Unterordner des Repos, startet die Sitzung im selben Unterordner des Worktrees (Pfade werden vorher aufgelöst, weil
   macOS z. B. `/var` auf `/private/var` umleitet). Ohne Git läuft die Aufgabe im Projektordner.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
