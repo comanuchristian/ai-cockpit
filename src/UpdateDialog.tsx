@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { api, SessionInfo, UpdateInfo } from "./api";
+import { Icon } from "./Icons";
 
 interface Props {
   info: UpdateInfo;
@@ -39,7 +40,7 @@ export function UpdateDialog({ info, log, sessions, onClose }: Props) {
 
           {info.ready ? (
             <>
-              <p>✓ Die neue Version ist gebaut und bereit.</p>
+              <p className="with-icon"><Icon name="check" /> Die neue Version ist gebaut und bereit.</p>
               <p className="muted small">
                 Beim Neustart wird die App kurz beendet und die neue Version gestartet.
                 {running.length > 0 &&
@@ -47,14 +48,14 @@ export function UpdateDialog({ info, log, sessions, onClose }: Props) {
               </p>
               {working.length > 0 && (
                 <p className="error small">
-                  ⚠ {working.length} Sitzung(en) arbeiten gerade oder warten auf eine Antwort (
+                  <Icon name="warning" className="inline" /> {working.length} Sitzung(en) arbeiten gerade oder warten auf eine Antwort (
                   {working.map((s) => s.title).join(", ")}). Ein laufender Arbeitsschritt bricht ab.
                   Besser warten, bis sie fertig sind.
                 </p>
               )}
             </>
           ) : info.building ? (
-            <p>⏳ Neue Version wird gebaut … Das dauert einige Minuten. Du kannst so lange weiterarbeiten.</p>
+            <p className="with-icon"><Icon name="hourglass" /> Neue Version wird gebaut … Das dauert einige Minuten. Du kannst so lange weiterarbeiten.</p>
           ) : info.available ? (
             <>
               <p>
@@ -83,12 +84,12 @@ export function UpdateDialog({ info, log, sessions, onClose }: Props) {
           <span style={{ flex: 1 }} />
           {info.ready ? (
             <button className="primary" onClick={() => api.installUpdate().catch((e) => alert(String(e)))}>
-              ↻ Jetzt neu starten
+              <Icon name="restart" /> Jetzt neu starten
             </button>
           ) : (
             (info.available || info.error) && (
               <button className="primary" disabled={info.building} onClick={() => api.startUpdate()}>
-                {info.building ? "Baut …" : info.error ? "Erneut versuchen" : "⬆ Neue Version bauen"}
+                {info.building ? "Baut …" : info.error ? "Erneut versuchen" : <><Icon name="update" /> Neue Version bauen</>}
               </button>
             )
           )}

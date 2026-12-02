@@ -38,7 +38,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts mit Chat-Bereich |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
-| `src/SettingsDialog.tsx` | Einstellungen (⚙ / ⌘,) |
+| `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
+| `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
@@ -170,6 +171,8 @@ Für die Community folgt später der Tauri-Updater mit signierten GitHub Release
 `theme.ts` setzt aus der aktiven Variante des Farbschemas elf CSS-Variablen (`--bg`, `--panel`, `--accent` …);
 alle weiteren Farben (Hover, Auswahl, Buttons) leitet `App.css` per `color-mix` ab. Bei „System“ folgt die Variante
 `prefers-color-scheme`, die Titelleiste per `window.setTheme(null)`; bei Hell/Dunkel wird sie fest gesetzt.
+App-Symbol: Quelle `src-tauri/icons/app-icon.svg`; alle Größen (`.icns`, `.ico`, PNGs) erzeugt `npx tauri icon src-tauri/icons/app-icon.svg` (danach die erzeugten Ordner `android/`, `ios/` und `64x64.png` löschen, sie werden nicht gebraucht).
+
 Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 16 Terminalfarben je Variante.
 
 ## Tests

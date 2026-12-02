@@ -7,8 +7,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 
 | Begriff | Bedeutung |
 |---|---|
-| **Ordner** (📁) | Zum Sortieren, z. B. nach Kunde oder Lebensbereich. Beliebig verschachtelbar. |
-| **Projekt** (◆) | Ein Vorhaben mit einem oder mehreren verknüpften Verzeichnissen auf der Festplatte. Der erste ist das Arbeitsverzeichnis (🏠), die weiteren gibt das Cockpit Claude zusätzlich frei. |
+| **Ordner** (Ordner-Symbol) | Zum Sortieren, z. B. nach Kunde oder Lebensbereich. Beliebig verschachtelbar. |
+| **Projekt** (Würfel-Symbol) | Ein Vorhaben mit einem oder mehreren verknüpften Verzeichnissen auf der Festplatte. Der erste ist das Arbeitsverzeichnis (Haus-Symbol), die weiteren gibt das Cockpit Claude zusätzlich frei. |
 | **Sitzung** | Ein laufendes Claude Code oder ein normales Terminal in einem Projekt. |
 | **Aufgabe** | Eine Karte im Kanban-Board eines Projekts. Gestartet bekommt sie ihre eigene Sitzung. |
 | **Archiv** | Beendete, aber aufbewahrte Sitzungen, die sich per Wiedervorlage wieder melden. |
@@ -19,14 +19,14 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Zusammenfassung). Am Ende kann Claude direkt gestartet werden.
 - **Weitere:** unten links „+ Ordner“ bzw. „+ Projekt“. Neues landet im gerade gewählten Ordner.
 - **Umbenennen:** Doppelklick auf den Eintrag. **Verschieben:** per Ziehen auf einen Ordner oder in den freien Bereich.
-- **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. 🏠 macht ein Verzeichnis zum Arbeitsverzeichnis,
+- **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
   ✕ löst die Verknüpfung (auf der Festplatte wird nichts gelöscht).
-- **Löschen:** 🗑 unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.
+- **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.
 
 ## 3. Sitzungen
 
-- **Starten:** In der Projektansicht „▶ Claude starten“ oder „▶ Terminal“.
-- **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. ⧉ öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
+- **Starten:** In der Projektansicht „Claude starten“ oder „Terminal“.
+- **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
 - **Beenden:** ✕ an der Sitzung.
 - **App beenden:** Die Sitzungen enden mit der App, werden beim nächsten Start aber **automatisch fortgesetzt**:
   Claude-Gespräche mit ihrem Verlauf (`claude --resume`), Terminals als neue Shell im selben Ordner.
@@ -63,7 +63,7 @@ meldet den Abbruch nicht). Stellt Claude eine Frage nur im normalen Text, ersche
 
 Für Projekte, die gerade ruhen, z. B. weil man auf eine Rückmeldung wartet.
 
-**Archivieren:** 🗄 an einer Sitzung. Die Sitzung wird beendet (belegt keinen Speicher mehr), das Gespräch bleibt
+**Archivieren:** Archivkasten-Symbol an einer Sitzung. Die Sitzung wird beendet (belegt keinen Speicher mehr), das Gespräch bleibt
 erhalten. Im Dialog legst du fest, wann sie sich wieder meldet:
 
 1. **Woran stehen wir?** Eine Notiz, z. B. „Warte auf Freigabe vom Kunden“.
@@ -75,14 +75,14 @@ erhalten. Im Dialog legst du fest, wann sie sich wieder meldet:
 Beim Öffnen des Dialogs schlägt **Claude selbst** Notiz, Termin und Prüffrage vor („✨ Vorschlag von Claude“). Was du
 schon selbst eingetragen hast, überschreibt der Vorschlag nicht.
 
-**Wenn sich eine Sitzung meldet:** Sie erscheint ganz oben unter „⏰ Meldet sich“ mit dem Grund (Wiedervorlage oder
+**Wenn sich eine Sitzung meldet:** Sie erscheint ganz oben unter „Meldet sich“ (Wecker-Symbol) mit dem Grund (Wiedervorlage oder
 „Neuigkeiten: …“). Dazu kommen Mitteilung, ⏰ in der Menüleiste und Dock-Zahl. Möglichkeiten:
 - **▶ Fortsetzen:** Claude macht mit vollem Gesprächsverlauf weiter, der Eintrag verlässt das Archiv.
 - **In 3 Tagen wieder:** zurückstellen.
 - **Gesehen:** Meldung entfernen, Eintrag bleibt im Archiv (ohne Termin).
 
 **Archiv ansehen:** In der Übersicht, im Ordner oder im Projekt unten „▸ Archiv (n)“ aufklappen. Dort lassen sich
-Wiedervorlagen bearbeiten (✎), Prüfungen sofort starten (🔎) und Einträge löschen (✕; das Claude-Gespräch selbst
+Wiedervorlagen bearbeiten (Stift), Prüfungen sofort starten (Lupe) und Einträge löschen (✕; das Claude-Gespräch selbst
 bleibt in Claude Code erhalten).
 
 **Vorschlag nach einem Tag:** Wurde eine Sitzung über einen Tag nicht angefasst (keine Eingabe, kein Statuswechsel),
@@ -100,7 +100,7 @@ schlägt die Übersicht vor, sie zu archivieren. „Später“ fragt morgen wied
 Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wahl merkt sich die App je Projekt.
 
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
-„Anlegen“ legt sie nur an, „▶ Anlegen & starten“ startet sofort.
+„Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.
 
 **Was beim Start passiert:**
 - **Git-Projekt:** Das Cockpit legt einen eigenen **Worktree** an, eine zweite Arbeitskopie des Repositorys auf einem
@@ -134,7 +134,7 @@ bearbeiten und starten bzw. fortsetzen.
 
 ## 6. Einstellungen
 
-⚙ unten links oder ⌘, (wie in allen Mac-Apps). Änderungen gelten sofort in allen Fenstern.
+Zahnrad unten links oder ⌘, (wie in allen Mac-Apps). Änderungen gelten sofort in allen Fenstern.
 
 - **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS), *Hell* oder *Dunkel*.
 - **Mitteilungen:** bei Rückfrage / wenn eine Sitzung fertig ist.
@@ -154,7 +154,7 @@ das Fenster wieder nach vorne kommt). Dann erscheint unten links **„⬆ Update
 3. Beim Neustart beendet sich die App, die neue Version ersetzt die alte, und sie startet wieder. Laufende Sitzungen
    werden gespeichert und fortgesetzt; ein gerade laufender Arbeitsschritt von Claude bricht allerdings ab.
 
-Manuell: ⚙ → „Version“ → „Nach Updates suchen“. Schlägt der Austausch fehl, bleibt die alte Version erhalten.
+Manuell: Zahnrad → „Version“ → „Nach Updates suchen“. Schlägt der Austausch fehl, bleibt die alte Version erhalten.
 In der Entwicklungsversion (`npm run app:dev`) gibt es das nicht, sie aktualisiert sich selbst.
 
 ## 8. Speicher
