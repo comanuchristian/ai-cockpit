@@ -86,11 +86,11 @@ export interface Task {
   branch: string | null;
   baseBranch: string | null;
   merged: boolean;
-  /** „Abschließen“/„Übernehmen“ läuft: Auftrag geschickt bzw. Claude arbeitet daran */
+  /** „Abschließen“/„Nur zusammenführen“ läuft: Auftrag geschickt bzw. Claude arbeitet daran */
   finish: "requested" | "reviewing" | null;
-  /** complete = Abschließen (Review, zusammenführen, pushen), merge = Übernehmen (dokumentieren, zusammenführen) */
+  /** complete = Abschließen (Review, zusammenführen, pushen), merge = Nur zusammenführen (dokumentieren, zusammenführen) */
   finishMode: "complete" | "merge";
-  /** Letzter Fehler beim Abschließen/Übernehmen */
+  /** Letzter Fehler beim Abschließen/Nur zusammenführen */
   finishError: string | null;
   /** Dateien mit Konflikten beim letzten Zusammenführen (dann „Konflikte lösen“ anbieten) */
   conflicts: string[];
@@ -152,7 +152,7 @@ export const api = {
     invoke<void>("update_task", { id, title, description }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
-  /** Übernehmen: Claude dokumentiert und committet, danach führt das Cockpit zusammen (ohne Push). */
+  /** Nur zusammenführen: Claude dokumentiert und committet, danach führt das Cockpit zusammen (ohne Push). */
   mergeTask: (id: string) => invoke<void>("merge_task", { id }),
   /** Review + Commit durch Claude, danach automatisch zusammenführen und pushen */
   finishTask: (id: string) => invoke<void>("finish_task", { id }),

@@ -87,7 +87,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Aufgaben aller Projekte, jede Karte mit Projektpfad (Klick öffnet das Projekt). Neue Aufgaben bekommen dort eine
       Projektauswahl. Kein Backend-Umbau nötig (`KanbanBoard` mit `project = null`).
       Entscheidung: dasselbe Board wiederverwenden statt eigener Übersichtskomponente, damit alle Aktionen
-      (Starten, Abschließen, Übernehmen, Konflikte) an einer Stelle gepflegt werden.
+      (Starten, Abschließen, Nur zusammenführen, Konflikte) an einer Stelle gepflegt werden.
       Aufgaben gelöschter Projekte (bleiben in `tasks.json`) erscheinen dort als „(Projekt gelöscht)“ ohne Link und
       lassen sich löschen; Starten scheitert bei ihnen mit Meldung.
       **Noch offen:** in `npm run app:dev` ansehen (bisher nur Typprüfung); Kanban auch für Ordner (Bereiche) und
@@ -126,6 +126,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       ausdrücklich die Doku enthält. Konflikte beim Zusammenführen merkt sich die Aufgabe (`conflicts`); die Karte zeigt
       dafür den Button „Konflikte lösen“. Nebenbei: nicht committete Änderungen blockieren das Übernehmen nicht mehr,
       weil Claude sie mitcommittet. Test: `uebernehmen_auftrag_dokumentiert`. **Noch im echten Ablauf testen** (Dev-Version).
+- [x] Kanban: „Übernehmen“ heißt jetzt „Nur zusammenführen“ (02.12.): Der alte Name klang wie „Abschließen“, der
+      Unterschied (kein Review, kein Push) war nicht erkennbar. „Abschließen“ bleibt der hervorgehobene Hauptbutton,
+      „Nur zusammenführen“ ist eine kleine, unterstrichene Nebenoption (CSS-Klasse `subtle`). Ablauf unverändert.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
