@@ -1,0 +1,143 @@
+import { useEffect } from "react";
+import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
+import { THEMES, ThemeVariant } from "./themes";
+import { UpdateInfo } from "./api";
+
+const APPEARANCES: { id: Appearance; label: string; hint: string }[] = [
+  { id: "system", label: "◐ System", hint: "folgt macOS (hell am Tag, dunkel bei Nacht)" },
+  { id: "light", label: "☀ Hell", hint: "immer die helle Variante" },
+  { id: "dark", label: "☾ Dunkel", hint: "immer die dunkle Variante" },
+];
+
+/** Kleine Vorschau einer Variante: Baum, Liste, Terminal. */
+function Preview({ v }: { v: ThemeVariant }) {
+  return (
+    <div className="theme-preview" style={{ background: v.bg, borderColor: v.line }}>
+      <div className="tp-side" style={{ background: v.side, borderColor: v.line }}>
+        <span style={{ background: v.accent }} />
+        <span style={{ background: v.muted }} />
+        <span style={{ background: v.muted }} />
+      </div>
+      <div className="tp-panel" style={{ background: v.panel, borderColor: v.line }}>
+        <i style={{ background: v.orange }} />
+        <i style={{ background: v.green }} />
+        <i style={{ background: v.accent }} />
+      </div>
+      <div className="tp-term">
+        <b style={{ color: v.text }}>$</b>
+        {v.ansi.slice(1, 7).map((c) => (
+          <em key={c} style={{ background: c }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SettingsDialog({
+  onClose,
+  update,
+  onOpenUpdate,
+}: {
+  onClose: () => void;
+  update: UpdateInfo | null;
+  onOpenUpdate: () => void;
+}) {
+  const settings = useSettings();
+  const scheme = useScheme();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal settings" onClick={(e) => e.stopPropagation()}>
+        <div className="wizard-body">
+          <h2>Einstellungen</h2>
+
+          <h3>Erscheinungsbild</h3>
+          <div className="segmented">
+            {APPEARANCES.map((a) => (
+              <button
+                key={a.id}
+                className={settings.appearance === a.id ? "on" : ""}
+                onClick={() => updateSettings({ appearance: a.id })}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">
+            {APPEARANCES.find((a) => a.id === settings.appearance)!.hint}. Gilt für jedes
+            Farbschema. Gerade aktiv: {scheme === "dark" ? "dunkel" : "hell"}.
+          </p>
+
+          <h3>Mitteilungen</h3>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.notifyQuestion}
+              onChange={(e) => updateSettings({ notifyQuestion: e.target.checked })}
+            />
+            Bei einer Rückfrage (Claude fragt nach oder braucht eine Erlaubnis)
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.notifyDone}
+              onChange={(e) => updateSettings({ notifyDone: e.target.checked })}
+            />
+            Wenn eine Sitzung mit der Arbeit fertig ist
+          </label>
+          <p className="muted small">
+            Nicht, wenn du die Sitzung gerade vor dir hast. Den Stand aller Sitzungen zeigt
+            zusätzlich das ◆ in der Menüleiste (? Rückfrage · ⟳ arbeitet · ✓ fertig).
+          </p>
+
+          <h3>Version</h3>
+          {update?.dev ? (
+            <p className="muted small">
+              Entwicklungsversion – sie aktualisiert sich über <code>npm run app:dev</code> selbst.
+            </p>
+          ) : update && !update.sourceFound ? (
+            <p className="muted small">Quellcode nicht gefunden ({update.sourceDir}), Aktualisieren nicht möglich.</p>
+          ) : (
+            <div className="actions" style={{ alignItems: "center" }}>
+              <span className="muted small" style={{ flex: 1 }}>
+                {update
+                  ? `Gebaut am ${new Date(update.builtAt * 1000).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}` +
+                    (update.available ? " · Update verfügbar" : " · aktuell")
+                  : "…"}
+              </span>
+              <button onClick={onOpenUpdate}>Nach Updates suchen</button>
+            </div>
+          )}
+
+          <h3>Farbschema</h3>
+          <div className="theme-grid">
+            {THEMES.map((t) => (
+              <button
+                key={t.id}
+                className={"theme-card" + (settings.theme === t.id ? " on" : "")}
+                onClick={() => updateSettings({ theme: t.id })}
+              >
+                <Preview v={t[scheme]} />
+                <span>{t.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="wizard-footer">
+          <span className="muted small" style={{ flex: 1, alignSelf: "center" }}>
+            Änderungen gelten sofort in allen Fenstern.
+          </span>
+          <button className="primary" onClick={onClose}>
+            Fertig
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

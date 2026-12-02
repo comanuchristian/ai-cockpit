@@ -1,0 +1,264 @@
+mod archive;
+mod indicators;
+mod reminders;
+mod sessions;
+mod source_hash;
+mod store;
+mod tasks;
+mod update;
+
+use sessions::{hook_settings_json, SessionInfo, Sessions, StartOptions};
+use std::path::PathBuf;
+use std::sync::Mutex;
+use store::{Node, Store};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+struct AppState {
+    store: Mutex<Store>,
+    sessions: Sessions,
+    /// Archivierte Sitzungen mit Wiedervorlage (archive.json)
+    archive: Mutex<archive::Archive>,
+    /// Kanban-Aufgaben aller Projekte (tasks.json)
+    tasks: Mutex<tasks::TaskStore>,
+    /// Einstellungen der Oberfläche (Farbschema, Hell/Dunkel). Der Aufbau gehört
+    /// der Oberfläche, der Kern speichert nur und verteilt Änderungen.
+    settings: Mutex<serde_json::Value>,
+    data_dir: PathBuf,
+}
+
+impl AppState {
+    fn store_path(&self) -> PathBuf {
+        self.data_dir.join("projects.json")
+    }
+    fn settings_path(&self) -> PathBuf {
+        self.data_dir.join("settings.json")
+    }
+}
+
+#[tauri::command]
+fn get_settings(state: State<AppState>) -> serde_json::Value {
+    state.settings.lock().unwrap().clone()
+}
+
+/// Speichert die Einstellungen atomar und meldet sie allen Fenstern.
+#[tauri::command]
+fn save_settings(app: AppHandle, state: State<AppState>, settings: serde_json::Value) -> Result<(), String> {
+    let path = state.settings_path();
+    std::fs::create_dir_all(&state.data_dir).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    *state.settings.lock().unwrap() = settings.clone();
+    app.emit("settings-changed", settings).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_nodes(state: State<AppState>) -> Vec<Node> {
+    state.store.lock().unwrap().nodes.clone()
+}
+
+#[tauri::command]
+fn save_nodes(state: State<AppState>, nodes: Vec<Node>) -> Result<(), String> {
+    let mut store = state.store.lock().unwrap();
+    store.nodes = nodes;
+    store.save(&state.store_path())
+}
+
+#[tauri::command]
+fn list_sessions(state: State<AppState>) -> Vec<SessionInfo> {
+    state.sessions.list()
+}
+
+#[tauri::command]
+fn start_session(
+    app: AppHandle,
+    state: State<AppState>,
+    project_id: String,
+    agent: String,
+    title: String,
+    cols: u16,
+    rows: u16,
+) -> Result<SessionInfo, String> {
+    let folders = state
+        .store
+        .lock()
+        .unwrap()
+        .project(&project_id)
+        .ok_or("Projekt nicht gefunden")?
+        .folders
+        .clone();
+    let settings_file = state.data_dir.join("claude-hooks.json");
+    std::fs::create_dir_all(&state.data_dir).map_err(|e| e.to_string())?;
+    std::fs::write(&settings_file, hook_settings_json()).map_err(|e| e.to_string())?;
+    state.sessions.start(
+        app,
+        StartOptions {
+            id: None,
+            started_at: None,
+            last_activity: None,
+            snoozed_until: 0,
+            claude_id: None,
+            project_id,
+            title,
+            agent,
+            folders,
+            initial_prompt: None,
+            cols,
+            rows,
+            events_dir: state.data_dir.join("events"),
+            settings_file,
+        },
+    )
+}
+
+#[tauri::command]
+fn write_session(state: State<AppState>, id: String, data: String) -> Result<(), String> {
+    state.sessions.write(&id, &data)
+}
+
+#[tauri::command]
+fn resize_session(state: State<AppState>, id: String, cols: u16, rows: u16) -> Result<(), String> {
+    state.sessions.resize(&id, cols, rows)
+}
+
+#[tauri::command]
+fn session_buffer(state: State<AppState>, id: String) -> Result<String, String> {
+    state.sessions.buffer(&id)
+}
+
+/// Vorschlag „archivieren?“ für eine Sitzung zurückstellen.
+#[tauri::command]
+fn snooze_session(app: AppHandle, state: State<AppState>, id: String, until: u64) {
+    state.sessions.snooze(&app, &id, until);
+}
+
+#[tauri::command]
+fn close_session(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+    state.sessions.close(&app, &id)
+}
+
+/// Öffnet eine Sitzung in einem eigenen Fenster (z. B. für einen zweiten Monitor).
+#[tauri::command]
+fn open_session_window(app: AppHandle, id: String, title: String) -> Result<(), String> {
+    let label = format!("session-{}", &id[..8]);
+    if let Some(w) = app.get_webview_window(&label) {
+        return w.set_focus().map_err(|e| e.to_string());
+    }
+    WebviewWindowBuilder::new(&app, label, WebviewUrl::App(format!("index.html?session={id}").into()))
+        .title(title)
+        .inner_size(900.0, 600.0)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Setzt die beim letzten Beenden offenen Sitzungen fort: Claude mit
+/// `--resume`, Terminals als neue Shell im selben Ordner.
+fn resume_saved_sessions(app: &AppHandle, saved: Vec<sessions::SavedSession>) {
+    let state = app.state::<AppState>();
+    let settings_file = state.data_dir.join("claude-hooks.json");
+    let _ = std::fs::create_dir_all(&state.data_dir);
+    let _ = std::fs::write(&settings_file, hook_settings_json());
+    for s in saved {
+        // Projekt inzwischen gelöscht: nicht wieder starten.
+        let Some(project_folders) = state.store.lock().unwrap().project(&s.project_id).map(|p| p.folders.clone())
+        else {
+            continue;
+        };
+        // Aufgaben aus dem Kanban-Board laufen in ihrem eigenen Worktree weiter.
+        let folders = if s.folders.is_empty() { project_folders } else { s.folders.clone() };
+        let res = state.sessions.start(
+            app.clone(),
+            StartOptions {
+                id: Some(s.id),
+                started_at: Some(s.started_at),
+                last_activity: Some(s.last_activity),
+                snoozed_until: s.snoozed_until,
+                claude_id: s.claude_id,
+                project_id: s.project_id,
+                title: s.title,
+                agent: s.agent,
+                folders,
+                initial_prompt: None,
+                cols: 120,
+                rows: 36,
+                events_dir: state.data_dir.join("events"),
+                settings_file: settings_file.clone(),
+            },
+        );
+        if let Err(e) = res {
+            eprintln!("Sitzung konnte nicht fortgesetzt werden: {e}");
+        }
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            let store = Store::load(&data_dir.join("projects.json"));
+            let sessions = Sessions::new(data_dir.join("sessions.json"));
+            let saved = sessions.load_saved();
+            let settings = std::fs::read_to_string(data_dir.join("settings.json"))
+                .ok()
+                .and_then(|s| serde_json::from_str(&s).ok())
+                .unwrap_or(serde_json::Value::Null);
+            app.manage(AppState {
+                store: Mutex::new(store),
+                sessions,
+                settings: Mutex::new(settings),
+                archive: Mutex::new(archive::Archive::load(data_dir.join("archive.json"))),
+                tasks: Mutex::new(tasks::TaskStore::load(data_dir.join("tasks.json"))),
+                data_dir,
+            });
+            indicators::setup(app.handle())?;
+            resume_saved_sessions(app.handle(), saved);
+            reminders::start_watcher(app.handle().clone());
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_nodes,
+            save_nodes,
+            list_sessions,
+            start_session,
+            write_session,
+            resize_session,
+            session_buffer,
+            close_session,
+            open_session_window,
+            get_settings,
+            save_settings,
+            snooze_session,
+            reminders::list_archive,
+            reminders::archive_session,
+            reminders::update_archive,
+            reminders::dismiss_archive,
+            reminders::delete_archive,
+            reminders::restore_archive,
+            reminders::suggest_archive,
+            reminders::check_archive_now,
+            tasks::list_tasks,
+            tasks::create_task,
+            tasks::update_task,
+            tasks::set_task_state,
+            tasks::start_task,
+            tasks::initial_commit,
+            tasks::merge_task,
+            tasks::delete_task,
+            update::check_update,
+            update::start_update,
+            update::install_update
+        ])
+        .build(tauri::generate_context!())
+        .expect("Fehler beim Starten von AI-Cockpit")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                app.state::<AppState>().sessions.kill_all();
+            }
+        });
+}

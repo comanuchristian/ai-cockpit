@@ -1,0 +1,662 @@
+//! Sitzungen: Jede Sitzung ist ein Pseudo-Terminal (PTY), in dem ein Agent
+//! (z. B. Claude Code) oder eine Shell läuft. Der Status kommt aus den Hooks
+//! von Claude Code, die Ereignisse in eine Datei pro Sitzung schreiben.
+
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
+use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, VecDeque};
+use std::fs;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter};
+
+/// Maximale Größe des Verlaufs pro Sitzung. Bewusst begrenzt, damit der
+/// Speicher nicht unkontrolliert wächst (siehe Warp-Problem in docs/).
+const SCROLLBACK_BYTES: usize = 4 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Gestartet, noch kein Ereignis vom Agenten
+    Starting,
+    /// Agent arbeitet
+    Working,
+    /// Agent ist mit seiner Antwort fertig und wartet auf die nächste Eingabe
+    Waiting,
+    /// Agent braucht eine Entscheidung (z. B. Berechtigung)
+    NeedsInput,
+    /// Prozess beendet
+    Exited,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionInfo {
+    pub id: String,
+    pub project_id: String,
+    pub title: String,
+    pub agent: String,
+    pub status: Status,
+    pub started_at: u64,
+    /// Zuletzt angefasst: Statuswechsel oder Eingabe
+    pub last_activity: u64,
+    /// Archivier-Vorschlag bis zu diesem Zeitpunkt zurückgestellt
+    #[serde(default)]
+    pub snoozed_until: u64,
+}
+
+/// Was über einen Neustart der App hinweg gespeichert wird (sessions.json).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedSession {
+    pub id: String,
+    pub project_id: String,
+    pub title: String,
+    pub agent: String,
+    pub started_at: u64,
+    pub last_activity: u64,
+    /// Gesprächs-ID von Claude Code, für `claude --resume <id>`
+    #[serde(default)]
+    pub claude_id: Option<String>,
+    #[serde(default)]
+    pub snoozed_until: u64,
+    /// Eigene Ordner der Sitzung (z. B. Worktree einer Aufgabe); leer = die des Projekts
+    #[serde(default)]
+    pub folders: Vec<String>,
+}
+
+struct Session {
+    info: SessionInfo,
+    claude_id: Option<String>,
+    /// Ordner dieser Sitzung (erster = Arbeitsverzeichnis), z. B. ein Worktree
+    folders: Vec<String>,
+    writer: Box<dyn Write + Send>,
+    master: Box<dyn MasterPty + Send>,
+    child: Box<dyn Child + Send + Sync>,
+    scrollback: VecDeque<u8>,
+}
+
+#[derive(Clone)]
+pub struct Sessions {
+    inner: Arc<Mutex<HashMap<String, Session>>>,
+    /// Datei, in der die offenen Sitzungen für den nächsten Start stehen
+    saved_file: PathBuf,
+    /// Gesetzt, während die App beendet wird: Dann bleiben die Sitzungen
+    /// gespeichert, obwohl ihre Prozesse enden.
+    shutting_down: Arc<AtomicBool>,
+}
+
+#[derive(Clone, Serialize)]
+struct OutputEvent<'a> {
+    id: &'a str,
+    data: String,
+}
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Hook-Konfiguration für Claude Code. Jeder Hook hängt das Ereignis (JSON von
+/// stdin) an die Datei aus $AI_COCKPIT_EVENTS an. Ohne diese Variable passiert
+/// nichts, damit Sitzungen außerhalb des Cockpits unberührt bleiben.
+pub fn hook_settings_json() -> String {
+    let cmd = r#"if [ -n "$AI_COCKPIT_EVENTS" ]; then { cat; echo; } >> "$AI_COCKPIT_EVENTS"; else cat >/dev/null; fi"#;
+    let hook = serde_json::json!([{ "hooks": [{ "type": "command", "command": cmd }] }]);
+    let mut hooks = serde_json::Map::new();
+    for ev in [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "Stop",
+        "Notification",
+        "SessionEnd",
+    ] {
+        hooks.insert(ev.to_string(), hook.clone());
+    }
+    serde_json::json!({ "hooks": hooks }).to_string()
+}
+
+/// Werkzeuge, mit denen Claude dich etwas fragt und auf die Antwort wartet.
+const QUESTION_TOOLS: [&str; 2] = ["AskUserQuestion", "ExitPlanMode"];
+
+/// Wie viel vom Ende der Ausgabe beim Start nach der Vertrauensfrage durchsucht wird.
+const TRUST_SCAN_BYTES: usize = 16 * 1024;
+
+/// Textstellen der Vertrauensfrage von Claude Code (Startordner und `--add-dir`-Ordner),
+/// kleingeschrieben und mit einfachen Leerzeichen.
+const TRUST_PHRASES: [&str; 3] = ["one you trust", "do you trust", "trust this folder"];
+
+/// Zeigt die Terminalausgabe die Vertrauensfrage von Claude Code? Steuersequenzen
+/// (Farben, Cursorsprünge) zählen als Leerraum, damit Wörter getrennt bleiben.
+fn shows_trust_prompt(raw: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(raw);
+    let mut plain = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            match chars.next() {
+                // CSI: ESC [ Parameter … Endzeichen
+                Some('[') => {
+                    for c in chars.by_ref() {
+                        if ('@'..='~').contains(&c) {
+                            break;
+                        }
+                    }
+                }
+                // OSC: ESC ] … BEL oder ESC
+                Some(']') => {
+                    for c in chars.by_ref() {
+                        if c == '\x07' || c == '\x1b' {
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            plain.push(' ');
+        } else {
+            plain.extend(c.to_lowercase());
+        }
+    }
+    let norm = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    TRUST_PHRASES.iter().any(|p| norm.contains(p))
+}
+
+/// Leitet aus einem Hook-Ereignis den Status ab. None = Status bleibt.
+fn status_for_event(v: &serde_json::Value) -> Option<Status> {
+    let field = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("");
+    match field("hook_event_name") {
+        "SessionStart" | "Stop" => Some(Status::Waiting),
+        // PostToolUse: Werkzeug fertig, z. B. nach erteilter Erlaubnis → arbeitet weiter.
+        "UserPromptSubmit" | "PostToolUse" => Some(Status::Working),
+        // Rückfrage mit Auswahl oder Plan zur Freigabe: Claude wartet auf dich.
+        "PreToolUse" if QUESTION_TOOLS.contains(&field("tool_name")) => Some(Status::NeedsInput),
+        "PreToolUse" => Some(Status::Working),
+        // Mitteilungen gibt es für Erlaubnis-Abfragen, aber auch als bloße Erinnerung
+        // nach 60 s Leerlauf. Nur Ersteres ist eine Entscheidung.
+        "Notification" => match field("notification_type") {
+            "permission_prompt" | "elicitation_dialog" => Some(Status::NeedsInput),
+            "" if !field("message").contains("waiting for your input") => Some(Status::NeedsInput),
+            _ => None,
+        },
+        "SessionEnd" => Some(Status::Exited),
+        _ => None,
+    }
+}
+
+pub struct StartOptions {
+    /// Bei fortgesetzten Sitzungen die bisherige ID, sonst None (neue ID)
+    pub id: Option<String>,
+    pub started_at: Option<u64>,
+    /// Bei fortgesetzten Sitzungen: wann zuletzt angefasst (sonst jetzt)
+    pub last_activity: Option<u64>,
+    pub snoozed_until: u64,
+    pub claude_id: Option<String>,
+    pub project_id: String,
+    pub title: String,
+    pub agent: String,
+    pub folders: Vec<String>,
+    /// Erste Nachricht an Claude (z. B. die Aufgabe aus dem Kanban-Board)
+    pub initial_prompt: Option<String>,
+    pub cols: u16,
+    pub rows: u16,
+    pub events_dir: PathBuf,
+    pub settings_file: PathBuf,
+}
+
+/// Prüft, ob Claude Code zu dieser Gesprächs-ID schon einen Verlauf gespeichert
+/// hat (~/.claude/projects/<ordner>/<id>.jsonl). Nur dann lässt sie sich fortsetzen.
+/// Umgebungsvariablen, die eine umgebende Claude-Sitzung setzt (z. B. wenn die App
+/// aus Claude heraus gestartet wurde). Erben neue Sitzungen sie, hält Claude sie für
+/// Unter-Sitzungen und speichert keinen Verlauf – dann ist kein `--resume` möglich.
+pub(crate) fn inherited_claude_vars() -> Vec<String> {
+    std::env::vars()
+        .map(|(k, _)| k)
+        .filter(|k| {
+            k.starts_with("CLAUDE_CODE_")
+                || matches!(k.as_str(), "CLAUDECODE" | "CLAUDE_PID" | "CLAUDE_EFFORT" | "AI_AGENT")
+        })
+        .collect()
+}
+
+pub(crate) fn claude_transcript_exists(claude_id: &str) -> bool {
+    let base = std::env::var("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join(".claude")))
+        .map(|p| p.join("projects"));
+    let Ok(base) = base else { return false };
+    let Ok(dirs) = fs::read_dir(base) else { return false };
+    let file = format!("{claude_id}.jsonl");
+    dirs.flatten().any(|d| d.path().join(&file).is_file())
+}
+
+impl Sessions {
+    pub fn new(saved_file: PathBuf) -> Self {
+        Sessions {
+            inner: Arc::default(),
+            saved_file,
+            shutting_down: Arc::default(),
+        }
+    }
+
+    /// Liest die beim letzten Beenden offenen Sitzungen.
+    pub fn load_saved(&self) -> Vec<SavedSession> {
+        fs::read_to_string(&self.saved_file)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    /// Speichert alle nicht beendeten Sitzungen (atomar über eine temporäre Datei).
+    fn save(&self) {
+        if self.shutting_down.load(Ordering::SeqCst) {
+            return;
+        }
+        let list: Vec<SavedSession> = {
+            let map = self.inner.lock().unwrap();
+            let mut v: Vec<_> = map
+                .values()
+                .filter(|s| s.info.status != Status::Exited)
+                .map(|s| SavedSession {
+                    id: s.info.id.clone(),
+                    project_id: s.info.project_id.clone(),
+                    title: s.info.title.clone(),
+                    agent: s.info.agent.clone(),
+                    started_at: s.info.started_at,
+                    last_activity: s.info.last_activity,
+                    claude_id: s.claude_id.clone(),
+                    folders: s.folders.clone(),
+                    snoozed_until: s.info.snoozed_until,
+                })
+                .collect();
+            v.sort_by_key(|s| s.started_at);
+            v
+        };
+        if let Some(dir) = self.saved_file.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let tmp = self.saved_file.with_extension("json.tmp");
+        if let Ok(json) = serde_json::to_string_pretty(&list) {
+            if fs::write(&tmp, json).is_ok() {
+                let _ = fs::rename(&tmp, &self.saved_file);
+            }
+        }
+    }
+
+    pub fn start(&self, app: AppHandle, opt: StartOptions) -> Result<SessionInfo, String> {
+        let id = opt.id.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        // Claude-Gespräch: vorhandenes fortsetzen, sonst mit fester ID neu beginnen,
+        // damit es sich nach einem Neustart wiederfinden lässt.
+        let resume = opt
+            .claude_id
+            .as_deref()
+            .filter(|c| claude_transcript_exists(c))
+            .map(str::to_string);
+        let claude_id = if opt.agent == "claude" {
+            Some(resume.clone().unwrap_or_else(|| uuid::Uuid::new_v4().to_string()))
+        } else {
+            None
+        };
+        let pty = native_pty_system();
+        let pair = pty
+            .openpty(PtySize {
+                rows: opt.rows.max(5),
+                cols: opt.cols.max(20),
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .map_err(|e| e.to_string())?;
+
+        fs::create_dir_all(&opt.events_dir).map_err(|e| e.to_string())?;
+        let events_file = opt.events_dir.join(format!("{id}.jsonl"));
+        fs::write(&events_file, b"").map_err(|e| e.to_string())?;
+
+        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+        let mut cmd = CommandBuilder::new(&shell);
+        // Login-Shell, damit PATH & Co. wie im normalen Terminal gesetzt sind.
+        cmd.arg("-l");
+        if opt.agent == "claude" {
+            cmd.arg("-i");
+            cmd.arg("-c");
+            // "$@" übergibt die Argumente unverändert, ohne Quoting-Probleme.
+            cmd.arg(r#"exec claude "$@""#);
+            cmd.arg("claude");
+            cmd.arg("--settings");
+            cmd.arg(opt.settings_file.to_string_lossy().to_string());
+            cmd.arg("--name");
+            cmd.arg(&opt.title);
+            let cid = claude_id.clone().unwrap_or_default();
+            if resume.is_some() {
+                cmd.arg("--resume");
+            } else {
+                cmd.arg("--session-id");
+            }
+            cmd.arg(cid);
+            for extra in opt.folders.iter().skip(1) {
+                cmd.arg("--add-dir");
+                cmd.arg(extra);
+            }
+            // Nur bei neuen Gesprächen; beim Fortsetzen kennt Claude die Aufgabe schon.
+            if let (Some(p), None) = (&opt.initial_prompt, &resume) {
+                cmd.arg("--");
+                cmd.arg(p);
+            }
+        }
+        let cwd = opt
+            .folders
+            .first()
+            .cloned()
+            .or_else(|| std::env::var("HOME").ok())
+            .unwrap_or_else(|| "/".into());
+        cmd.cwd(&cwd);
+        for k in inherited_claude_vars() {
+            cmd.env_remove(k);
+        }
+        cmd.env("TERM", "xterm-256color");
+        cmd.env("COLORTERM", "truecolor");
+        cmd.env("AI_COCKPIT", "1");
+        cmd.env("AI_COCKPIT_SESSION", &id);
+        cmd.env("AI_COCKPIT_EVENTS", events_file.to_string_lossy().to_string());
+
+        let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+        drop(pair.slave);
+        let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+        let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+
+        let t = now();
+        let info = SessionInfo {
+            id: id.clone(),
+            project_id: opt.project_id,
+            title: opt.title,
+            agent: opt.agent,
+            status: Status::Starting,
+            started_at: opt.started_at.unwrap_or(t),
+            last_activity: opt.last_activity.unwrap_or(t),
+            snoozed_until: opt.snoozed_until,
+        };
+        self.inner.lock().unwrap().insert(
+            id.clone(),
+            Session {
+                info: info.clone(),
+                claude_id,
+                folders: opt.folders.clone(),
+                writer,
+                master: pair.master,
+                child,
+                scrollback: VecDeque::new(),
+            },
+        );
+
+        // Ausgabe lesen: in den begrenzten Verlauf schreiben und an die Oberfläche senden.
+        {
+            let sessions = self.clone();
+            let app = app.clone();
+            let id = id.clone();
+            thread::spawn(move || {
+                let mut buf = [0u8; 16384];
+                loop {
+                    match reader.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => {
+                            let chunk = &buf[..n];
+                            let mut trust_prompt = false;
+                            if let Some(s) = sessions.inner.lock().unwrap().get_mut(&id) {
+                                s.scrollback.extend(chunk);
+                                let over = s.scrollback.len().saturating_sub(SCROLLBACK_BYTES);
+                                if over > 0 {
+                                    s.scrollback.drain(..over);
+                                }
+                                // Vertrauensfrage beim Start: Claude meldet sich erst nach
+                                // der Antwort per Hook, also hier am Bildschirm erkennen.
+                                if s.info.status == Status::Starting && s.info.agent == "claude" {
+                                    let from = s.scrollback.len().saturating_sub(TRUST_SCAN_BYTES);
+                                    let tail: Vec<u8> = s.scrollback.range(from..).copied().collect();
+                                    trust_prompt = shows_trust_prompt(&tail);
+                                }
+                            }
+                            if trust_prompt {
+                                sessions.set_status(&app, &id, Status::NeedsInput);
+                            }
+                            let _ = app.emit(
+                                "pty-output",
+                                OutputEvent { id: &id, data: B64.encode(chunk) },
+                            );
+                        }
+                    }
+                }
+                sessions.set_status(&app, &id, Status::Exited);
+            });
+        }
+
+        // Hook-Ereignisse beobachten (einfaches Polling der Datei).
+        {
+            let sessions = self.clone();
+            let app = app.clone();
+            let id = id.clone();
+            thread::spawn(move || {
+                let mut pos: u64 = 0;
+                let mut pending = String::new();
+                loop {
+                    thread::sleep(Duration::from_millis(400));
+                    if !sessions.inner.lock().unwrap().contains_key(&id) {
+                        let _ = fs::remove_file(&events_file);
+                        break;
+                    }
+                    let Ok(mut f) = fs::File::open(&events_file) else { continue };
+                    if f.seek(SeekFrom::Start(pos)).is_err() {
+                        continue;
+                    }
+                    let mut new = String::new();
+                    if let Ok(n) = f.read_to_string(&mut new) {
+                        pos += n as u64;
+                    }
+                    if new.is_empty() {
+                        continue;
+                    }
+                    pending.push_str(&new);
+                    // Hook-Payloads können mehrzeilig sein: aufeinanderfolgende
+                    // JSON-Objekte mit dem Stream-Deserializer lesen.
+                    let mut consumed = 0;
+                    let mut last = None;
+                    let mut new_claude_id = None;
+                    let mut stream =
+                        serde_json::Deserializer::from_str(&pending).into_iter::<serde_json::Value>();
+                    while let Some(Ok(v)) = stream.next() {
+                        consumed = stream.byte_offset();
+                        // Nach /clear beginnt Claude ein neues Gespräch mit neuer ID.
+                        if let Some(cid) = v.get("session_id").and_then(|x| x.as_str()) {
+                            new_claude_id = Some(cid.to_string());
+                        }
+                        if let Some(st) = status_for_event(&v) {
+                            last = Some(st);
+                        }
+                    }
+                    pending.drain(..consumed);
+                    if let Some(cid) = new_claude_id {
+                        sessions.set_claude_id(&id, cid);
+                    }
+                    if let Some(st) = last {
+                        sessions.set_status(&app, &id, st);
+                    }
+                }
+            });
+        }
+
+        self.save();
+        let _ = app.emit("sessions-changed", ());
+        crate::indicators::refresh(&app);
+        Ok(info)
+    }
+
+    fn set_claude_id(&self, id: &str, cid: String) {
+        let changed = {
+            let mut map = self.inner.lock().unwrap();
+            match map.get_mut(id) {
+                Some(s) if s.claude_id.as_deref() != Some(cid.as_str()) => {
+                    s.claude_id = Some(cid);
+                    true
+                }
+                _ => false,
+            }
+        };
+        if changed {
+            self.save();
+        }
+    }
+
+    fn set_status(&self, app: &AppHandle, id: &str, status: Status) {
+        let mut map = self.inner.lock().unwrap();
+        if let Some(s) = map.get_mut(id) {
+            // Ein beendeter Prozess bleibt beendet.
+            if s.info.status == Status::Exited {
+                return;
+            }
+            s.info.status = status;
+            s.info.last_activity = now();
+            let info = s.info.clone();
+            drop(map);
+            // Selbst beendete Sitzungen nicht mehr fortsetzen.
+            if status == Status::Exited {
+                self.save();
+            }
+            let _ = app.emit("session-status", info);
+            crate::indicators::refresh(app);
+        }
+    }
+
+    /// Angaben und Claude-Gesprächs-ID einer Sitzung (fürs Archivieren).
+    pub fn meta(&self, id: &str) -> Option<(SessionInfo, Option<String>)> {
+        let map = self.inner.lock().unwrap();
+        map.get(id).map(|s| (s.info.clone(), s.claude_id.clone()))
+    }
+
+    /// Eigene Ordner einer Sitzung (Arbeitsverzeichnis zuerst).
+    pub fn folders(&self, id: &str) -> Option<Vec<String>> {
+        self.inner.lock().unwrap().get(id).map(|s| s.folders.clone())
+    }
+
+    /// Archivier-Vorschlag für diese Sitzung bis `until` zurückstellen.
+    pub fn snooze(&self, app: &AppHandle, id: &str, until: u64) {
+        let info = {
+            let mut map = self.inner.lock().unwrap();
+            let Some(s) = map.get_mut(id) else { return };
+            s.info.snoozed_until = until;
+            s.info.clone()
+        };
+        self.save();
+        let _ = app.emit("session-status", info);
+    }
+
+    pub fn list(&self) -> Vec<SessionInfo> {
+        let mut v: Vec<_> = self
+            .inner
+            .lock()
+            .unwrap()
+            .values()
+            .map(|s| s.info.clone())
+            .collect();
+        v.sort_by_key(|s| s.started_at);
+        v
+    }
+
+    pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
+        let mut map = self.inner.lock().unwrap();
+        let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
+        s.info.last_activity = now();
+        s.writer.write_all(data.as_bytes()).map_err(|e| e.to_string())?;
+        s.writer.flush().map_err(|e| e.to_string())
+    }
+
+    pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), String> {
+        let map = self.inner.lock().unwrap();
+        let s = map.get(id).ok_or("Sitzung nicht gefunden")?;
+        s.master
+            .resize(PtySize { rows: rows.max(5), cols: cols.max(20), pixel_width: 0, pixel_height: 0 })
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn buffer(&self, id: &str) -> Result<String, String> {
+        let map = self.inner.lock().unwrap();
+        let s = map.get(id).ok_or("Sitzung nicht gefunden")?;
+        let (a, b) = s.scrollback.as_slices();
+        let mut all = Vec::with_capacity(a.len() + b.len());
+        all.extend_from_slice(a);
+        all.extend_from_slice(b);
+        Ok(B64.encode(all))
+    }
+
+    /// Beendet den Prozess und entfernt die Sitzung aus der Liste.
+    pub fn close(&self, app: &AppHandle, id: &str) -> Result<(), String> {
+        let removed = self.inner.lock().unwrap().remove(id);
+        if let Some(mut s) = removed {
+            let _ = s.child.kill();
+        }
+        self.save();
+        let _ = app.emit("sessions-changed", ());
+        crate::indicators::refresh(app);
+        Ok(())
+    }
+
+    /// Beim Beenden der App: Stand speichern, dann alle Prozesse beenden.
+    /// Die Sitzungen bleiben in sessions.json und werden beim nächsten Start fortgesetzt.
+    pub fn kill_all(&self) {
+        self.save();
+        self.shutting_down.store(true, Ordering::SeqCst);
+        for (_, mut s) in self.inner.lock().unwrap().drain() {
+            let _ = s.child.kill();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn st(v: serde_json::Value) -> Option<Status> {
+        status_for_event(&v)
+    }
+
+    #[test]
+    fn arbeit_und_fertig() {
+        assert_eq!(st(json!({"hook_event_name": "UserPromptSubmit"})), Some(Status::Working));
+        assert_eq!(st(json!({"hook_event_name": "PreToolUse", "tool_name": "Bash"})), Some(Status::Working));
+        assert_eq!(st(json!({"hook_event_name": "Stop"})), Some(Status::Waiting));
+    }
+
+    #[test]
+    fn rueckfrage_per_werkzeug() {
+        assert_eq!(st(json!({"hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion"})), Some(Status::NeedsInput));
+        assert_eq!(st(json!({"hook_event_name": "PreToolUse", "tool_name": "ExitPlanMode"})), Some(Status::NeedsInput));
+        // Nach der Antwort geht es weiter
+        assert_eq!(st(json!({"hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion"})), Some(Status::Working));
+    }
+
+    #[test]
+    fn mitteilungen() {
+        assert_eq!(st(json!({"hook_event_name": "Notification", "notification_type": "permission_prompt"})), Some(Status::NeedsInput));
+        assert_eq!(st(json!({"hook_event_name": "Notification", "notification_type": "idle_prompt"})), None);
+        assert_eq!(st(json!({"hook_event_name": "Notification", "message": "Claude is waiting for your input"})), None);
+        assert_eq!(st(json!({"hook_event_name": "Notification", "message": "Claude needs your permission to use Bash"})), Some(Status::NeedsInput));
+    }
+
+    #[test]
+    fn vertrauensfrage_beim_start() {
+        // Zusatzordner (--add-dir), Wörter durch Cursorsprünge und Farben getrennt
+        let add_dir = "\x1b[1mAdding a new directory:\x1b[22m\r\n Is this a directory you created or one\x1b[1Cyou\r\n\x1b[38;2;1;2;3mtrust?\x1b[39m\r\n ❯ No, exit  Yes, add it";
+        assert!(shows_trust_prompt(add_dir.as_bytes()));
+        // Startordner
+        assert!(shows_trust_prompt(b"\x1b]0;claude\x07 Do you trust the files in this folder?"));
+        // Normaler Start ohne Rückfrage
+        assert!(!shows_trust_prompt("\x1b[2J ▐▛███▜▌ Claude Code v2 \r\n ❯ Try \"create a util\"".as_bytes()));
+    }
+}

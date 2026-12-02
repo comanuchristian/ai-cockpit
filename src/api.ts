@@ -1,0 +1,199 @@
+import { invoke } from "@tauri-apps/api/core";
+
+export type NodeKind = "group" | "project";
+
+export interface TreeNode {
+  id: string;
+  parentId: string | null;
+  kind: NodeKind;
+  name: string;
+  folders: string[];
+  order: number;
+}
+
+export type Status = "starting" | "working" | "waiting" | "needs_input" | "exited";
+export type Agent = "claude" | "shell";
+
+export interface SessionInfo {
+  id: string;
+  projectId: string;
+  title: string;
+  agent: Agent;
+  status: Status;
+  startedAt: number;
+  /** Zuletzt angefasst (Statuswechsel oder Eingabe), Unix-Sekunden */
+  lastActivity: number;
+  /** Archivier-Vorschlag bis dahin zurückgestellt */
+  snoozedUntil: number;
+}
+
+/** Archivierte Sitzung mit Wiedervorlage (siehe src-tauri/src/archive.rs) */
+export interface ArchiveEntry {
+  id: string;
+  projectId: string;
+  title: string;
+  agent: Agent;
+  claudeId: string | null;
+  startedAt: number;
+  archivedAt: number;
+  note: string;
+  remindAt: number | null;
+  checkPrompt: string | null;
+  checkEveryHours: number;
+  lastCheckAt: number | null;
+  lastCheckResult: string | null;
+  due: boolean;
+  dueReason: string | null;
+  checking: boolean;
+}
+
+export interface ArchivePlan {
+  note: string;
+  remindAt: number | null;
+  checkPrompt: string | null;
+  checkEveryHours: number;
+}
+
+export type TaskState = "open" | "started" | "done";
+
+/** Kanban-Aufgabe (siehe src-tauri/src/tasks.rs) */
+export interface Task {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string;
+  createdAt: number;
+  state: TaskState;
+  sessionId: string | null;
+  claudeId: string | null;
+  folders: string[];
+  repo: string | null;
+  worktree: string | null;
+  branch: string | null;
+  baseBranch: string | null;
+  merged: boolean;
+}
+
+/** Stand der Aktualisierung (siehe src-tauri/src/update.rs) */
+export interface UpdateInfo {
+  dev: boolean;
+  sourceFound: boolean;
+  sourceDir: string;
+  available: boolean;
+  builtAt: number;
+  changedFiles: number;
+  building: boolean;
+  ready: boolean;
+  error: string | null;
+  log: string[];
+}
+
+/** Vorschlag von Claude fürs Archivieren */
+export interface ArchiveSuggestion {
+  notiz?: string;
+  tage?: number | null;
+  pruefung?: string | null;
+}
+
+export const api = {
+  getNodes: () => invoke<TreeNode[]>("get_nodes"),
+  saveNodes: (nodes: TreeNode[]) => invoke<void>("save_nodes", { nodes }),
+  listSessions: () => invoke<SessionInfo[]>("list_sessions"),
+  startSession: (projectId: string, agent: Agent, title: string, cols: number, rows: number) =>
+    invoke<SessionInfo>("start_session", { projectId, agent, title, cols, rows }),
+  writeSession: (id: string, data: string) => invoke<void>("write_session", { id, data }),
+  resizeSession: (id: string, cols: number, rows: number) =>
+    invoke<void>("resize_session", { id, cols, rows }),
+  sessionBuffer: (id: string) => invoke<string>("session_buffer", { id }),
+  closeSession: (id: string) => invoke<void>("close_session", { id }),
+  openSessionWindow: (id: string, title: string) =>
+    invoke<void>("open_session_window", { id, title }),
+  snoozeSession: (id: string, until: number) => invoke<void>("snooze_session", { id, until }),
+  listArchive: () => invoke<ArchiveEntry[]>("list_archive"),
+  archiveSession: (id: string, plan: ArchivePlan) => invoke<void>("archive_session", { id, plan }),
+  updateArchive: (id: string, plan: ArchivePlan) => invoke<void>("update_archive", { id, plan }),
+  dismissArchive: (id: string, remindAt: number | null) =>
+    invoke<void>("dismiss_archive", { id, remindAt }),
+  deleteArchive: (id: string) => invoke<void>("delete_archive", { id }),
+  restoreArchive: (id: string) => invoke<SessionInfo>("restore_archive", { id }),
+  suggestArchive: (id: string) => invoke<ArchiveSuggestion>("suggest_archive", { id }),
+  checkArchiveNow: (id: string) => invoke<void>("check_archive_now", { id }),
+  listTasks: () => invoke<Task[]>("list_tasks"),
+  createTask: (projectId: string, title: string, description: string) =>
+    invoke<Task>("create_task", { projectId, title, description }),
+  updateTask: (id: string, title: string, description: string) =>
+    invoke<void>("update_task", { id, title, description }),
+  setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
+  startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
+  /** Ersten Commit im Repo der Aufgabe anlegen (Fehler "NO_COMMIT" von startTask). */
+  initialCommit: (id: string) => invoke<string>("initial_commit", { id }),
+  mergeTask: (id: string) => invoke<string>("merge_task", { id }),
+  deleteTask: (id: string) => invoke<void>("delete_task", { id }),
+  checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  startUpdate: () => invoke<void>("start_update"),
+  installUpdate: () => invoke<void>("install_update"),
+  getSettings: () => invoke<unknown>("get_settings"),
+  saveSettings: (settings: unknown) => invoke<void>("save_settings", { settings }),
+};
+
+export function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export const STATUS_LABEL: Record<Status, string> = {
+  starting: "startet",
+  working: "arbeitet",
+  waiting: "fertig, wartet auf dich",
+  needs_input: "Rückfrage",
+  exited: "beendet",
+};
+
+export function newId(): string {
+  return crypto.randomUUID();
+}
+
+/** Pfad eines Knotens als "Kunde A / Webshop". */
+export function nodePath(nodes: TreeNode[], id: string): string {
+  const parts: string[] = [];
+  let cur = nodes.find((n) => n.id === id);
+  while (cur) {
+    parts.unshift(cur.name);
+    cur = cur.parentId ? nodes.find((n) => n.id === cur!.parentId) : undefined;
+  }
+  return parts.join(" / ");
+}
+
+export function isDescendant(nodes: TreeNode[], id: string, ancestorId: string): boolean {
+  let cur = nodes.find((n) => n.id === id);
+  while (cur?.parentId) {
+    if (cur.parentId === ancestorId) return true;
+    cur = nodes.find((n) => n.id === cur!.parentId);
+  }
+  return false;
+}
+
+export function shortPath(p: string): string {
+  return p.replace(/^\/Users\/[^/]+/, "~");
+}
+
+export const DAY = 86400;
+
+export function nowSec(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+/** Datum lesbar, z. B. „Mo., 7.12.“ */
+export function fmtDate(ts: number): string {
+  return new Date(ts * 1000).toLocaleDateString("de-DE", { weekday: "short", day: "numeric", month: "numeric" });
+}
+
+/** Zeitpunkt „in n Tagen, 9 Uhr“ */
+export function daysFromNow(n: number): number {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  d.setHours(9, 0, 0, 0);
+  return Math.floor(d.getTime() / 1000);
+}

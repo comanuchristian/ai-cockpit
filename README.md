@@ -1,0 +1,74 @@
+# AI-Cockpit
+
+**Projektorientiertes Cockpit für KI-Agenten-Sitzungen** (Claude Code, Shell, später weitere Agenten).
+
+Die bestehenden Tools (herdr, Orca, Conductor …) denken in Git-Repositories und Branches.
+AI-Cockpit denkt in **Projekten**, so wie man tatsächlich arbeitet: nach Kunden, Firmen und
+Lebensbereichen sortiert, und ein Projekt kann aus **mehreren Ordnern** bestehen.
+
+```
+📁 Kunde A
+   └─ ◆ Webshop         → ~/Code/webshop + ~/Documents/Kunde A
+        ├─ 🔵 Claude 1   arbeitet
+        └─ 🟠 Claude 2   Rückfrage
+📁 Verein
+📁 Privat
+```
+
+**Dokumentation:** [Bedienung](docs/BEDIENUNG.md) · [Architektur](docs/ARCHITEKTUR.md) · [Roadmap](docs/ROADMAP.md)
+
+## Funktionen (v0.1)
+- **Projektbaum wie ein Dateisystem:** Ordner beliebig verschachteln, per Drag & Drop verschieben, per Doppelklick umbenennen.
+- **Projekte mit mehreren verknüpften Ordnern.** Der erste Ordner ist das Arbeitsverzeichnis, die weiteren werden Claude per `--add-dir` freigegeben.
+- **Assistent „Neues Projekt“:** Bereich wählen, Namen vergeben, Ordner verknüpfen, optional Claude direkt starten.
+- **Sitzungen starten:** Claude Code oder ein normales Terminal, direkt im Projekt. Beim Beenden der App gespeichert und beim nächsten Start fortgesetzt (Claude mit `claude --resume`).
+- **Übersicht aller Sitzungen** über alle Projekte, sortiert nach Dringlichkeit: *Rückfrage*, *fertig*, *arbeitet*, *beendet*. Anzeigen im Projektbaum (? Rückfragen, pulsierend = arbeitet, grün = fertig) und im Fenstertitel.
+- **Status auch außerhalb der App:** ◆ in der Menüleiste mit Zählern (? Rückfrage · ⟳ arbeitet · ✓ fertig) und einem Menü aller Sitzungen, Zahl der Rückfragen am Dock-Symbol, Mac-Mitteilungen bei Rückfrage und wenn eine Sitzung fertig ist (abschaltbar).
+- **Archiv mit Wiedervorlage:** Sitzungen archivieren (Prozess endet, Gespräch bleibt und wird mit `claude --resume` fortgesetzt). Sie melden sich wieder per Termin, per Prüfauftrag (Claude prüft regelmäßig im Hintergrund auf einer Kopie des Gesprächs, ob es Neues gibt) und Claude schlägt beim Archivieren Notiz, Termin und Prüffrage selbst vor. Sitzungen, die über einen Tag unberührt sind, schlägt das Cockpit zum Archivieren vor.
+- **Kanban-Ansicht pro Projekt:** Aufgaben anlegen; jede gestartete Aufgabe bekommt eine eigene Claude-Sitzung, bei Git-Projekten in einem eigenen Worktree auf eigenem Branch (`<repo>/.worktrees/`, nur lokal ignoriert). Spalten Offen / In Arbeit / Rückfrage / Prüfen / Erledigt folgen dem Sitzungsstatus. Klick auf eine Karte öffnet den Chat. „Übernehmen“ führt den Branch zusammen und räumt auf.
+- **Eigene Fenster** pro Sitzung, z. B. für einen zweiten Monitor.
+- **Farbschemata mit Hell/Dunkel:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One, Dracula. Das Erscheinungsbild ist eine eigene Einstellung: *System* folgt dem Hell-/Dunkelmodus von macOS, *Hell* oder *Dunkel* legen es fest. Einstellungen über ⚙ unten links oder ⌘,.
+- **Aktualisieren per Button:** Die App erkennt Änderungen an ihrem Quellcode, baut die neue Version im Hintergrund und startet auf Knopfdruck neu; Sitzungen werden fortgesetzt.
+- **Begrenzter Speicher:** maximal 4 MB Verlauf pro Sitzung im Kern und 5.000 Zeilen pro Terminal-Ansicht.
+
+## Wie der Status erkannt wird
+Kurzfassung, Details in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
+
+AI-Cockpit startet Claude Code mit `--settings <hooks.json>`. Die Hooks (`SessionStart`, `UserPromptSubmit`,
+`PreToolUse`, `PostToolUse`, `Stop`, `Notification`, `SessionEnd`) hängen das Ereignis an eine Datei pro Sitzung an
+(`$AI_COCKPIT_EVENTS`). Der Kern liest diese Datei und leitet daraus den Status ab. Es wird also nichts geraten oder aus der Bildschirmausgabe geschätzt.
+Außerhalb des Cockpits tun die Hooks nichts, weil die Variable dann fehlt.
+
+| Ereignis | Status |
+|---|---|
+| Eingabe abgeschickt, Werkzeug startet/endet | arbeitet |
+| Rückfrage mit Auswahl (`AskUserQuestion`), Plan zur Freigabe (`ExitPlanMode`), Erlaubnis-Abfrage | Rückfrage |
+| Antwort fertig (`Stop`) | fertig, wartet auf dich |
+| Leerlauf-Erinnerung nach 60 s | ändert nichts |
+
+## Entwickeln
+Voraussetzungen: Rust (`rustup`), Node.js ≥ 20, Xcode Command Line Tools.
+
+```bash
+npm install
+npm run app:dev       # Entwicklungsversion „AI-Cockpit (dev)“
+npm run app:build     # Produktivversion als .app in src-tauri/target/release/bundle/macos
+npm run tauri build   # alle Pakete (.app / .dmg)
+cd src-tauri && cargo test   # Tests des Rust-Kerns
+```
+
+### Produktiv- und Entwicklungsversion nebeneinander
+AI-Cockpit lässt sich gut in AI-Cockpit entwickeln. Dafür arbeitest du in der installierten
+Produktivversion und testest Änderungen mit `npm run app:dev`. Die Entwicklungsversion nutzt
+`src-tauri/tauri.dev.conf.json`:
+
+- eigene Kennung `de.neufeld.aicockpit.dev` und damit eigener Datenordner (Projekte, Einstellungen, Archiv, Aufgaben)
+- „(dev)“ im Fenstertitel, damit sich die Fenster nicht verwechseln lassen
+
+So beendet ein Neustart der Entwicklungsversion nicht die Sitzungen, in denen du gerade arbeitest.
+Starte deshalb nicht `npm run tauri dev` ohne diese Konfiguration.
+
+Technik: [Tauri 2](https://tauri.app) (Rust-Kern + Web-Oberfläche), React + TypeScript, xterm.js, portable-pty.
+
+## Lizenz
+MIT

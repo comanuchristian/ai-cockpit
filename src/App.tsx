@@ -1,0 +1,657 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { open, ask } from "@tauri-apps/plugin-dialog";
+import {
+  api,
+  Agent,
+  ArchiveEntry,
+  ArchivePlan,
+  DAY,
+  newId,
+  nowSec,
+  nodePath,
+  SessionInfo,
+  shortPath,
+  Task,
+  STATUS_LABEL,
+  TreeNode,
+} from "./api";
+import { Sidebar } from "./Sidebar";
+import { TerminalView } from "./TerminalView";
+import { ProjectWizard, WizardResult } from "./ProjectWizard";
+import { SettingsDialog } from "./SettingsDialog";
+import { onStatusChange, rememberStatuses } from "./notify";
+import { ArchiveDialog } from "./ArchiveDialog";
+import { ArchivePanel } from "./ArchivePanel";
+import { KanbanBoard } from "./KanbanBoard";
+import { UpdateDialog } from "./UpdateDialog";
+import { useUpdate } from "./update";
+
+type ViewMode = "list" | "kanban";
+const VIEW_KEY = "ai-cockpit.views";
+
+/** Ansicht je Projekt (Liste/Kanban) merken – nur eine Bequemlichkeit, daher localStorage. */
+function loadViews(): Record<string, ViewMode> {
+  try {
+    return JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+import "./App.css";
+
+const params = new URLSearchParams(window.location.search);
+const windowSessionId = params.get("session");
+
+function StatusDot({ status }: { status: SessionInfo["status"] }) {
+  return <span className={`dot ${status}`} title={STATUS_LABEL[status]} />;
+}
+
+function ago(ts: number): string {
+  const s = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+  if (s < 60) return "gerade eben";
+  if (s < 3600) return `vor ${Math.floor(s / 60)} Min.`;
+  if (s < 86400) return `vor ${Math.floor(s / 3600)} Std.`;
+  return `vor ${Math.floor(s / 86400)} Tg.`;
+}
+
+export default function App() {
+  const [nodes, setNodes] = useState<TreeNode[]>([]);
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [activeSession, setActiveSession] = useState<string | null>(windowSessionId);
+  const [, setTick] = useState(0);
+  // undefined = Assistent zu; sonst vorausgewählter Bereich
+  const [wizardParent, setWizardParent] = useState<string | null | undefined>(undefined);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  // Update-Prüfung nur im Hauptfenster
+  const update = useUpdate(!windowSessionId);
+  const [archive, setArchive] = useState<ArchiveEntry[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [views, setViews] = useState<Record<string, ViewMode>>(loadViews);
+  const setView = (projectId: string, v: ViewMode) => {
+    const next = { ...views, [projectId]: v };
+    setViews(next);
+    try {
+      localStorage.setItem(VIEW_KEY, JSON.stringify(next));
+    } catch {
+      /* egal */
+    }
+  };
+  // Offener Archiv-Dialog: neue Archivierung einer Sitzung oder Bearbeiten eines Eintrags
+  const [archiveTarget, setArchiveTarget] = useState<
+    { session: SessionInfo } | { entry: ArchiveEntry } | null
+  >(null);
+
+  // ⌘, öffnet die Einstellungen (wie in allen Mac-Apps).
+  useEffect(() => {
+    if (windowSessionId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey && e.key === ",") {
+        e.preventDefault();
+        setSettingsOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Für Ereignis-Handler, die nur einmal angemeldet werden
+  const activeRef = useRef(activeSession);
+  activeRef.current = activeSession;
+
+  const refreshSessions = useCallback(
+    () =>
+      api.listSessions().then((list) => {
+        rememberStatuses(list);
+        setSessions(list);
+      }),
+    []
+  );
+
+  useEffect(() => {
+    api.getNodes().then((list) => {
+      setNodes(list);
+      // Noch nichts angelegt: direkt mit dem Assistenten beginnen.
+      if (list.length === 0) setWizardParent(null);
+    });
+    refreshSessions();
+    const refreshArchive = () => api.listArchive().then(setArchive).catch(() => {});
+    refreshArchive();
+    const u4 = listen("archive-changed", refreshArchive);
+    const refreshTasks = () => api.listTasks().then(setTasks).catch(() => {});
+    refreshTasks();
+    const u6 = listen("tasks-changed", refreshTasks);
+    // Klick auf eine Wiedervorlage im Menüleisten-Menü
+    const u5 = listen("show-overview", () => setSelectedId(null));
+    const u1 = listen("sessions-changed", refreshSessions);
+    const u2 = listen<SessionInfo>("session-status", (e) => {
+      // Mitteilungen nur aus dem Hauptfenster, sonst kämen sie doppelt.
+      if (!windowSessionId) onStatusChange(e.payload, activeRef.current);
+      setSessions((prev) => prev.map((s) => (s.id === e.payload.id ? e.payload : s)));
+    });
+    // Klick auf eine Sitzung im Menüleisten-Menü
+    const u3 = listen<string>("focus-session", (e) => setActiveSession(e.payload));
+    const t = setInterval(() => setTick((x) => x + 1), 30000);
+    return () => {
+      u1.then((u) => u());
+      u2.then((u) => u());
+      u3.then((u) => u());
+      u4.then((u) => u());
+      u5.then((u) => u());
+      u6.then((u) => u());
+      clearInterval(t);
+    };
+  }, [refreshSessions]);
+
+  // Fenstertitel zeigt, wie viele Sitzungen auf dich warten.
+  useEffect(() => {
+    if (windowSessionId) return;
+    const count = (st: SessionInfo["status"]) => sessions.filter((s) => s.status === st).length;
+    const parts = [
+      [count("needs_input"), "Rückfrage", "Rückfragen"],
+      [archive.filter((e) => e.due).length, "Wiedervorlage", "Wiedervorlagen"],
+      [count("working"), "arbeitet", "arbeiten"],
+      [count("waiting"), "fertig", "fertig"],
+    ]
+      .filter(([n]) => (n as number) > 0)
+      .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+    // Im Entwicklungsmodus „(dev)“ anzeigen, damit man die Fenster nicht verwechselt.
+    const name = import.meta.env.DEV ? "AI-Cockpit (dev)" : "AI-Cockpit";
+    document.title = parts.length ? `${name} – ${parts.join(" · ")}` : name;
+  }, [sessions, archive]);
+
+  const persist = (next: TreeNode[]) => {
+    setNodes(next);
+    return api.saveNodes(next).catch((e) => alert("Speichern fehlgeschlagen: " + e));
+  };
+
+  const selected = nodes.find((n) => n.id === selectedId) ?? null;
+
+  const addNode = (kind: "group" | "project", parentId: string | null) => {
+    if (kind === "project") {
+      setWizardParent(parentId);
+      return;
+    }
+    const n: TreeNode = {
+      id: newId(),
+      parentId,
+      kind,
+      name: kind === "group" ? "Neuer Ordner" : "Neues Projekt",
+      folders: [],
+      order: Date.now(),
+    };
+    persist([...nodes, n]);
+    setSelectedId(n.id);
+  };
+
+  const deleteNode = async (id: string) => {
+    const ids = new Set<string>([id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const n of nodes)
+        if (n.parentId && ids.has(n.parentId) && !ids.has(n.id)) {
+          ids.add(n.id);
+          grew = true;
+        }
+    }
+    const runningHere = sessions.filter((s) => ids.has(s.projectId) && s.status !== "exited");
+    const node = nodes.find((n) => n.id === id)!;
+    const ok = await ask(
+      `„${node.name}“${ids.size > 1 ? ` mit ${ids.size - 1} Unterelement(en)` : ""} entfernen?` +
+        (runningHere.length ? `\n\n${runningHere.length} laufende Sitzung(en) werden beendet.` : "") +
+        "\n\nDie Ordner auf der Festplatte bleiben unangetastet.",
+      { title: "Entfernen", kind: "warning" }
+    );
+    if (!ok) return;
+    for (const s of runningHere) await api.closeSession(s.id);
+    persist(nodes.filter((n) => !ids.has(n.id)));
+    setSelectedId(null);
+  };
+
+  const addFolders = async (project: TreeNode) => {
+    const picked = await open({ directory: true, multiple: true, title: "Ordner verknüpfen" });
+    if (!picked) return;
+    const list = Array.isArray(picked) ? picked : [picked];
+    const folders = [...project.folders, ...list.filter((f) => !project.folders.includes(f))];
+    persist(nodes.map((n) => (n.id === project.id ? { ...n, folders } : n)));
+  };
+
+  const updateFolders = (project: TreeNode, folders: string[]) =>
+    persist(nodes.map((n) => (n.id === project.id ? { ...n, folders } : n)));
+
+  const startSession = async (project: TreeNode, agent: Agent) => {
+    if (agent === "claude" && project.folders.length === 0) {
+      alert("Bitte zuerst mindestens einen Ordner mit dem Projekt verknüpfen.");
+      return;
+    }
+    const count = sessions.filter((s) => s.projectId === project.id).length + 1;
+    const title = `${project.name} ${agent === "claude" ? "Claude" : "Terminal"} ${count}`;
+    try {
+      const s = await api.startSession(project.id, agent, title, 120, 36);
+      setSessions((prev) => [...prev, s]);
+      setActiveSession(s.id);
+    } catch (e) {
+      alert("Start fehlgeschlagen: " + e);
+    }
+  };
+
+  const finishWizard = async (r: WizardResult) => {
+    setWizardParent(undefined);
+    const next = [...nodes];
+    let parentId = r.parentId;
+    if (r.newGroupName) {
+      const g: TreeNode = {
+        id: newId(),
+        parentId: null,
+        kind: "group",
+        name: r.newGroupName,
+        folders: [],
+        order: Date.now(),
+      };
+      next.push(g);
+      parentId = g.id;
+    }
+    const project: TreeNode = {
+      id: newId(),
+      parentId,
+      kind: "project",
+      name: r.name,
+      folders: r.folders,
+      order: Date.now(),
+    };
+    next.push(project);
+    await persist(next);
+    setSelectedId(project.id);
+    if (r.startClaude) await startSession(project, "claude");
+  };
+
+  // ---------- Archiv ----------
+  const finishArchive = async (plan: ArchivePlan) => {
+    const t = archiveTarget;
+    setArchiveTarget(null);
+    if (!t) return;
+    try {
+      if ("session" in t) {
+        await api.archiveSession(t.session.id, plan);
+        if (activeSession === t.session.id) setActiveSession(null);
+      } else {
+        await api.updateArchive(t.entry.id, plan);
+      }
+    } catch (e) {
+      alert("Archivieren fehlgeschlagen: " + e);
+    }
+  };
+
+  const restoreArchived = async (e: ArchiveEntry) => {
+    try {
+      const s = await api.restoreArchive(e.id);
+      setSessions((prev) => [...prev.filter((x) => x.id !== s.id), s]);
+      setActiveSession(s.id);
+    } catch (err) {
+      alert("Fortsetzen fehlgeschlagen: " + err);
+    }
+  };
+
+  const deleteArchived = async (e: ArchiveEntry) => {
+    const ok = await ask(
+      `„${e.title}“ endgültig aus dem Archiv löschen?\n\nDas Claude-Gespräch selbst bleibt in Claude Code erhalten (claude --resume).`,
+      { title: "Löschen", kind: "warning" }
+    );
+    if (ok) api.deleteArchive(e.id).catch((err) => alert(String(err)));
+  };
+
+  // Seit über einem Tag nicht angefasst und nicht zurückgestellt → Archivieren vorschlagen.
+  const idle = sessions.filter(
+    (s) =>
+      s.status !== "exited" &&
+      s.status !== "working" &&
+      nowSec() - s.lastActivity > DAY &&
+      nowSec() > s.snoozedUntil
+  );
+
+  const archivePanel = (
+    filter: (e: ArchiveEntry) => boolean,
+    showProject: boolean,
+    only: "due" | "rest"
+  ) => (
+    <ArchivePanel
+      only={only}
+      entries={archive.filter(filter)}
+      nodes={nodes}
+      showProject={showProject}
+      onRestore={restoreArchived}
+      onEdit={(entry) => setArchiveTarget({ entry })}
+      onDismiss={(e, at) => api.dismissArchive(e.id, at).catch((err) => alert(String(err)))}
+      onDelete={deleteArchived}
+      onCheckNow={(e) => api.checkArchiveNow(e.id)}
+    />
+  );
+
+  const idleHint = (list: SessionInfo[]) =>
+    list.length > 0 && (
+      <div className="idle-hint">
+        <div className="idle-title">💤 Seit über einem Tag nicht angefasst – archivieren?</div>
+        {list.map((s) => (
+          <div key={s.id} className="idle-row">
+            <span className="idle-name" title={nodePath(nodes, s.projectId)}>
+              {s.title} <span className="muted">· {ago(s.lastActivity)}</span>
+            </span>
+            <button onClick={() => setArchiveTarget({ session: s })}>🗄 Archivieren …</button>
+            <button title="Morgen wieder fragen" onClick={() => api.snoozeSession(s.id, nowSec() + DAY)}>
+              Später
+            </button>
+            <button
+              title="Für diese Sitzung nicht mehr vorschlagen"
+              onClick={() => api.snoozeSession(s.id, nowSec() + 3650 * DAY)}
+            >
+              Nie
+            </button>
+          </div>
+        ))}
+      </div>
+    );
+
+  const closeSession = async (s: SessionInfo) => {
+    if (s.status !== "exited") {
+      const ok = await ask(`Sitzung „${s.title}“ beenden?`, { title: "Beenden", kind: "warning" });
+      if (!ok) return;
+    }
+    await api.closeSession(s.id);
+    if (activeSession === s.id) setActiveSession(null);
+  };
+
+  const byProject = useMemo(() => {
+    const m = new Map<string, SessionInfo[]>();
+    for (const s of sessions) m.set(s.projectId, [...(m.get(s.projectId) ?? []), s]);
+    return m;
+  }, [sessions]);
+
+  // Eigenes Fenster für genau eine Sitzung
+  if (windowSessionId) {
+    return (
+      <div className="session-window">
+        <TerminalView sessionId={windowSessionId} visible />
+      </div>
+    );
+  }
+
+  const active = sessions.find((s) => s.id === activeSession) ?? null;
+  const kanban = selected?.kind === "project" && views[selected.id] === "kanban";
+
+  const viewToggle = (project: TreeNode) => {
+    const v = views[project.id] ?? "list";
+    const open = tasks.filter((t) => t.projectId === project.id && t.state !== "done").length;
+    return (
+      <div className="segmented small-seg">
+        <button className={v === "list" ? "on" : ""} onClick={() => setView(project.id, "list")}>
+          ☰ Liste
+        </button>
+        <button className={v === "kanban" ? "on" : ""} onClick={() => setView(project.id, "kanban")}>
+          ▦ Kanban{open ? ` (${open})` : ""}
+        </button>
+      </div>
+    );
+  };
+
+  const sessionRow = (s: SessionInfo, showProject: boolean) => (
+    <div
+      key={s.id}
+      className={"session-row" + (activeSession === s.id ? " active" : "")}
+      onClick={() => setActiveSession(s.id)}
+    >
+      <StatusDot status={s.status} />
+      <div className="session-main">
+        <div className="session-title">{s.title}</div>
+        <div className="session-sub">
+          {showProject && <>{nodePath(nodes, s.projectId) || "(Projekt gelöscht)"} · </>}
+          {STATUS_LABEL[s.status]} · {ago(s.lastActivity)}
+        </div>
+      </div>
+      <button
+        title="In eigenem Fenster öffnen"
+        onClick={(e) => {
+          e.stopPropagation();
+          api.openSessionWindow(s.id, s.title);
+        }}
+      >
+        ⧉
+      </button>
+      {s.status !== "exited" && (
+        <button
+          title="Archivieren (mit Wiedervorlage)"
+          onClick={(e) => {
+            e.stopPropagation();
+            setArchiveTarget({ session: s });
+          }}
+        >
+          🗄
+        </button>
+      )}
+      <button
+        title="Beenden"
+        className="danger"
+        onClick={(e) => {
+          e.stopPropagation();
+          closeSession(s);
+        }}
+      >
+        ✕
+      </button>
+    </div>
+  );
+
+  const order: SessionInfo["status"][] = ["needs_input", "waiting", "working", "starting", "exited"];
+  const sortedSessions = [...sessions].sort(
+    (a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.lastActivity - a.lastActivity
+  );
+
+  return (
+    <div className={"app" + (kanban ? " kanban-mode" : "")}>
+      {wizardParent !== undefined && (
+        <ProjectWizard
+          nodes={nodes}
+          defaultParentId={wizardParent}
+          onCancel={() => setWizardParent(undefined)}
+          onFinish={finishWizard}
+        />
+      )}
+      {settingsOpen && (
+        <SettingsDialog
+          onClose={() => setSettingsOpen(false)}
+          update={update.info}
+          onOpenUpdate={() => {
+            setSettingsOpen(false);
+            update.recheck().finally(() => setUpdateOpen(true));
+          }}
+        />
+      )}
+      {updateOpen && update.info && (
+        <UpdateDialog
+          info={update.info}
+          log={update.log}
+          sessions={sessions}
+          onClose={() => setUpdateOpen(false)}
+        />
+      )}
+      {archiveTarget && (
+        <ArchiveDialog
+          title={"session" in archiveTarget ? archiveTarget.session.title : archiveTarget.entry.title}
+          sessionId={"session" in archiveTarget ? archiveTarget.session.id : undefined}
+          entry={"entry" in archiveTarget ? archiveTarget.entry : undefined}
+          isClaude={
+            "session" in archiveTarget
+              ? archiveTarget.session.agent === "claude"
+              : !!archiveTarget.entry.claudeId
+          }
+          onCancel={() => setArchiveTarget(null)}
+          onDone={finishArchive}
+        />
+      )}
+      <Sidebar
+        onSettings={() => setSettingsOpen(true)}
+        updateLabel={
+          update.info?.ready
+            ? "↻ Update bereit – neu starten"
+            : update.info?.building
+              ? "⏳ Update wird gebaut …"
+              : update.info?.available
+                ? "⬆ Update verfügbar"
+                : null
+        }
+        onUpdate={() => setUpdateOpen(true)}
+        nodes={nodes}
+        sessions={sessions}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onAdd={addNode}
+        onRename={(id, name) => persist(nodes.map((n) => (n.id === id ? { ...n, name } : n)))}
+        onMove={(id, parentId) => persist(nodes.map((n) => (n.id === id ? { ...n, parentId } : n)))}
+        onDelete={deleteNode}
+      />
+
+      {kanban && selected && (
+        <section className="kanban-area">
+          <div className="kanban-top">
+            <h2>◆ {nodePath(nodes, selected.id)}</h2>
+            {viewToggle(selected)}
+          </div>
+          <KanbanBoard
+            project={selected}
+            tasks={tasks.filter((t) => t.projectId === selected.id)}
+            sessions={sessions}
+          />
+        </section>
+      )}
+      <section className="panel" style={kanban ? { display: "none" } : undefined}>
+        {nodes.length === 0 && (
+          <div className="empty">
+            <h2>Willkommen im AI-Cockpit</h2>
+            <p>Lege Ordner für deine Bereiche an und darin Projekte mit ihren Verzeichnissen.</p>
+            <div className="actions">
+              <button className="primary" onClick={() => setWizardParent(null)}>
+                ◆ Erstes Projekt anlegen
+              </button>
+            </div>
+          </div>
+        )}
+
+        {nodes.length > 0 && !selected && (
+          <>
+            <h2>Alle Sitzungen</h2>
+            {archivePanel(() => true, true, "due")}
+            {idleHint(idle)}
+            {sessions.length === 0 && <p className="muted">Keine laufende Sitzung. Wähle links ein Projekt und starte einen Agenten.</p>}
+            {sortedSessions.map((s) => sessionRow(s, true))}
+            {archivePanel(() => true, true, "rest")}
+          </>
+        )}
+
+        {selected?.kind === "group" && (
+          <>
+            <h2>📁 {nodePath(nodes, selected.id)}</h2>
+            <p className="muted">
+              Ordner zum Sortieren. Lege darin Projekte an (Button „+ Projekt“ unten links).
+            </p>
+            {sortedSessions
+              .filter((s) => nodePath(nodes, s.projectId).startsWith(nodePath(nodes, selected.id)))
+              .map((s) => sessionRow(s, true))}
+            {(["due", "rest"] as const).map((part) => (
+              <div key={part}>
+                {archivePanel(
+                  (e) => nodePath(nodes, e.projectId).startsWith(nodePath(nodes, selected.id)),
+                  true,
+                  part
+                )}
+              </div>
+            ))}
+          </>
+        )}
+
+        {selected?.kind === "project" && (
+          <>
+            <div className="kanban-top">
+              <h2>◆ {nodePath(nodes, selected.id)}</h2>
+              {viewToggle(selected)}
+            </div>
+            <div className="actions">
+              <button className="primary" onClick={() => startSession(selected, "claude")}>
+                ▶ Claude starten
+              </button>
+              <button onClick={() => startSession(selected, "shell")}>▶ Terminal</button>
+            </div>
+            <h3>Verknüpfte Ordner</h3>
+            {selected.folders.length === 0 && (
+              <p className="muted">Noch keine. Der erste Ordner ist das Arbeitsverzeichnis.</p>
+            )}
+            {selected.folders.map((f, i) => (
+              <div className="folder-row" key={f}>
+                <span title={f}>
+                  {i === 0 ? "🏠 " : "📂 "}
+                  {shortPath(f)}
+                </span>
+                {i > 0 && (
+                  <button
+                    title="Als Arbeitsverzeichnis"
+                    onClick={() =>
+                      updateFolders(selected, [f, ...selected.folders.filter((x) => x !== f)])
+                    }
+                  >
+                    🏠
+                  </button>
+                )}
+                <button
+                  className="danger"
+                  title="Verknüpfung lösen"
+                  onClick={() => updateFolders(selected, selected.folders.filter((x) => x !== f))}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+            <button onClick={() => addFolders(selected)}>+ Ordner verknüpfen</button>
+            <h3>Sitzungen</h3>
+            {(byProject.get(selected.id) ?? []).length === 0 && <p className="muted">Keine.</p>}
+            {archivePanel((e) => e.projectId === selected.id, false, "due")}
+            {idleHint(idle.filter((s) => s.projectId === selected.id))}
+            {(byProject.get(selected.id) ?? []).map((s) => sessionRow(s, false))}
+            {archivePanel((e) => e.projectId === selected.id, false, "rest")}
+          </>
+        )}
+      </section>
+
+      <main className="workspace" style={kanban ? { display: "none" } : undefined}>
+        {active ? (
+          <div className="workspace-header">
+            <StatusDot status={active.status} />
+            <strong>{active.title}</strong>
+            <span className="muted">
+              {nodePath(nodes, active.projectId)} · {STATUS_LABEL[active.status]}
+            </span>
+          </div>
+        ) : nodes.length === 0 ? (
+          <div className="workspace-start">
+            <p className="muted">Noch nichts angelegt. Womit möchtest du beginnen?</p>
+            <div className="actions">
+              <button className="primary" onClick={() => addNode("group", null)}>
+                📁 Ordner erstellen
+              </button>
+              <button className="primary" onClick={() => addNode("project", null)}>
+                ◆ Projekt erstellen
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="workspace-empty muted">Wähle eine Sitzung aus.</div>
+        )}
+        <div className="terminals">
+          {sessions.map((s) => (
+            <TerminalView key={s.id} sessionId={s.id} visible={s.id === activeSession} />
+          ))}
+        </div>
+      </main>
+    </div>
+  );
+}

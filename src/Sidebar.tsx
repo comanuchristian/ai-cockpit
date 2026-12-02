@@ -1,0 +1,166 @@
+import { useState } from "react";
+import { TreeNode, SessionInfo, isDescendant } from "./api";
+
+interface Props {
+  nodes: TreeNode[];
+  sessions: SessionInfo[];
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onAdd: (kind: "group" | "project", parentId: string | null) => void;
+  onRename: (id: string, name: string) => void;
+  onMove: (id: string, parentId: string | null) => void;
+  onDelete: (id: string) => void;
+  onSettings: () => void;
+  /** Hinweis auf ein Update (null = keins) */
+  updateLabel: string | null;
+  onUpdate: () => void;
+}
+
+/**
+ * Kleine Anzeigen hinter einem Eintrag: Rückfragen (orange), arbeitet (blau, pulsiert),
+ * fertig (grün). Steht nichts davon an, nichts anzeigen.
+ */
+function StatusBadges({ count }: { count: (st: SessionInfo["status"]) => number }) {
+  const q = count("needs_input");
+  const w = count("working") + count("starting");
+  const d = count("waiting");
+  return (
+    <>
+      {q > 0 && <span className="badge attention" title={`${q} Rückfrage(n)`}>?{q}</span>}
+      {w > 0 && <span className="badge working" title={`${w} arbeitet`}>{w}</span>}
+      {d > 0 && <span className="badge done" title={`${d} fertig, wartet auf dich`}>{d}</span>}
+    </>
+  );
+}
+
+/** Projektbaum: Gruppen funktionieren wie Ordner, Projekte liegen darin. */
+export function Sidebar(p: Props) {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState<string | null>(null);
+
+  const children = (parentId: string | null) =>
+    p.nodes
+      .filter((n) => n.parentId === parentId)
+      .sort((a, b) =>
+        a.kind !== b.kind ? (a.kind === "group" ? -1 : 1) : a.name.localeCompare(b.name, "de")
+      );
+
+  // Sitzungen je Status, inkl. Unterordnern
+  const count = (id: string, st: SessionInfo["status"]): number =>
+    p.sessions.filter((s) => s.projectId === id && s.status === st).length +
+    children(id).reduce((sum, c) => sum + count(c.id, st), 0);
+
+  const drop = (targetGroupId: string | null, e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(null);
+    const id = e.dataTransfer.getData("text/plain");
+    if (!id || id === targetGroupId) return;
+    if (targetGroupId && isDescendant(p.nodes, targetGroupId, id)) return;
+    p.onMove(id, targetGroupId);
+  };
+
+  const renderNode = (n: TreeNode, depth: number) => {
+    const isGroup = n.kind === "group";
+    const open = !collapsed[n.id];
+    return (
+      <div key={n.id}>
+        <div
+          className={
+            "tree-row" +
+            (p.selectedId === n.id ? " selected" : "") +
+            (dragOver === n.id ? " drop-target" : "")
+          }
+          style={{ paddingLeft: 8 + depth * 14 }}
+          draggable={editing !== n.id}
+          onDragStart={(e) => e.dataTransfer.setData("text/plain", n.id)}
+          onDragOver={(e) => {
+            if (!isGroup) return;
+            e.preventDefault();
+            setDragOver(n.id);
+          }}
+          onDragLeave={() => setDragOver(null)}
+          onDrop={(e) => isGroup && drop(n.id, e)}
+          onClick={() => p.onSelect(n.id)}
+          onDoubleClick={() => setEditing(n.id)}
+        >
+          <span
+            className="twisty"
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isGroup) setCollapsed({ ...collapsed, [n.id]: open });
+            }}
+          >
+            {isGroup ? (open ? "▾" : "▸") : ""}
+          </span>
+          <span className="icon">{isGroup ? "📁" : "◆"}</span>
+          {editing === n.id ? (
+            <input
+              autoFocus
+              defaultValue={n.name}
+              onClick={(e) => e.stopPropagation()}
+              onBlur={(e) => {
+                p.onRename(n.id, e.target.value.trim() || n.name);
+                setEditing(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                if (e.key === "Escape") setEditing(null);
+              }}
+            />
+          ) : (
+            <span className="name">{n.name}</span>
+          )}
+          <StatusBadges count={(st) => count(n.id, st)} />
+        </div>
+        {isGroup && open && children(n.id).map((c) => renderNode(c, depth + 1))}
+      </div>
+    );
+  };
+
+  const selected = p.nodes.find((n) => n.id === p.selectedId);
+  const parentForNew = selected ? (selected.kind === "group" ? selected.id : selected.parentId) : null;
+
+  return (
+    <aside className="sidebar">
+      <div
+        className={"tree-row overview-row" + (p.selectedId === null ? " selected" : "")}
+        onClick={() => p.onSelect(null)}
+      >
+        <span className="icon">◎</span>
+        <span className="name">Übersicht</span>
+        <StatusBadges count={(st) => p.sessions.filter((s) => s.status === st).length} />
+      </div>
+      <div
+        className={"tree" + (dragOver === "__root" ? " drop-target" : "")}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (e.target === e.currentTarget) setDragOver("__root");
+        }}
+        onDrop={(e) => {
+          if (e.target === e.currentTarget) drop(null, e);
+        }}
+      >
+        {children(null).map((n) => renderNode(n, 0))}
+      </div>
+      {p.updateLabel && (
+        <button className="update-banner" onClick={p.onUpdate}>
+          {p.updateLabel}
+        </button>
+      )}
+      <div className="sidebar-actions">
+        <button onClick={() => p.onAdd("group", parentForNew)}>+ Ordner</button>
+        <button onClick={() => p.onAdd("project", parentForNew)}>+ Projekt</button>
+        {selected && (
+          <button className="danger" onClick={() => p.onDelete(selected.id)} title="Löschen">
+            🗑
+          </button>
+        )}
+        <button className="icon-btn" onClick={p.onSettings} title="Einstellungen (⌘,)">
+          ⚙
+        </button>
+      </div>
+      <div className="hint">Doppelklick = umbenennen · Ziehen = verschieben</div>
+    </aside>
+  );
+}

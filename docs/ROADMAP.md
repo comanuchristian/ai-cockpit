@@ -1,0 +1,85 @@
+# Roadmap
+
+## Stand (02.12.2026): v0.1, erster lauffähiger Prototyp
+Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (Technik).
+
+- [x] Projektbaum (Ordner/Projekte, verschachtelt, Drag & Drop, umbenennen, löschen), gespeichert in
+      `~/Library/Application Support/de.neufeld.aicockpit/projects.json`
+- [x] Projekte mit mehreren verknüpften Ordnern (Ordnerauswahl, Arbeitsverzeichnis festlegen)
+- [x] Claude-/Terminal-Sitzungen im PTY, Anzeige mit xterm.js
+- [x] Sitzungen nach Neustart der App fortsetzen (`sessions.json`; Claude mit `--resume` und fester `--session-id`, Terminals als neue Shell)
+- [x] Status über Claude-Code-Hooks (getestet: SessionStart → UserPromptSubmit → Stop → SessionEnd)
+- [x] Übersicht aller Sitzungen, Zähler „wartet auf dich“ im Baum und im Fenstertitel
+- [x] Sitzung in eigenem Fenster öffnen
+- [x] Produktiv- und Dev-Version parallel: `npm run app:dev` nutzt `src-tauri/tauri.dev.conf.json`
+      (Kennung `de.neufeld.aicockpit.dev`, eigener Datenordner, „(dev)“ im Fenstertitel); `npm run app:build` baut die .app
+- [x] Assistent „Neues Projekt“ (Bereich → Name → Ordner → Zusammenfassung, optional Claude direkt starten), Start-Buttons bei leerem Cockpit
+- [x] Farbschemata (02.12.): comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine,
+      Nord, One, Dracula, jeweils hell + dunkel inkl. Terminalfarben. Eigene Einstellung „Erscheinungsbild“:
+      System (folgt macOS, Standard) / Hell / Dunkel. Gespeichert in `settings.json`, wirkt sofort in allen Fenstern
+      und auf die macOS-Titelleiste. Dialog über ⚙ unten links oder ⌘,.
+- [x] Status sichtbar machen (02.12.): Rückfragen per `AskUserQuestion`/`ExitPlanMode` erkannt, nach erteilter
+      Erlaubnis wieder „arbeitet“ (`PostToolUse`), Leerlauf-Erinnerung zählt nicht mehr als Rückfrage (Tests in
+      `sessions.rs`). Menüleiste ◆ mit Zählern und Sitzungsmenü, Dock-Zahl = Rückfragen, Mac-Mitteilungen bei
+      Rückfrage/fertig (Einstellungen), Anzeigen im Projektbaum, Fenstertitel mit Zählern.
+- [x] Archiv mit Wiedervorlage (02.12.): Archivieren beendet den Prozess, Gespräch bleibt (`archive.json`).
+      Stufe 1 Termin, Stufe 2 Prüfauftrag (Hintergrund-`claude -p --resume … --fork-session --no-session-persistence`,
+      Schreibwerkzeuge gesperrt, meldet sich nur bei `"neu": true`), Stufe 3 Vorschlag von Claude beim Archivieren.
+      Wächter-Thread prüft jede Minute. Vorschlag „archivieren?“ nach 1 Tag ohne Eingabe/Statuswechsel (Später/Nie).
+      Menüleiste ⏰, Dock-Zahl und Mitteilungen auch für Wiedervorlagen.
+- [x] Kanban pro Projekt (02.12.): Umschalter Liste/Kanban, Aufgaben in `tasks.json`, Start legt Worktree
+      `<repo>/.worktrees/<name>` auf Branch `ai-cockpit/<name>` an (`.git/info/exclude`), Claude bekommt die Aufgabe als
+      erste Nachricht. Ohne Git direkt im Projektordner. „Übernehmen“ = `git merge --no-ff` in den aktuellen Branch des
+      Haupt-Repos + Worktree/Branch entfernen; Löschen verwirft Worktree und Branch.
+- [x] Aktualisieren per Button (02.12.): Fingerabdruck des Quellcodes beim Bauen eingebettet (`build.rs`), Prüfung
+      beim Start/alle 10 min/Fensterfokus, Bauen im Hintergrund mit Live-Ausgabe, Neustart tauscht das `.app`-Paket
+      per Hilfsskript (mit Rückfallebene) und setzt Sitzungen fort. Nur Produktivversion.
+- [x] Fix (02.12.): Sitzungen erben keine Claude-Variablen mehr (`CLAUDECODE`, `CLAUDE_CODE_*` …), wenn die App aus einer
+      Claude-Sitzung heraus gestartet wurde. Sonst hielt Claude sie für Unter-Sitzungen, speicherte keinen Verlauf,
+      und nach dem Update-Neustart begannen sie leer statt fortgesetzt zu werden.
+      Geprüft (02.12.): Nach dem Update um 12:27 bekommt eine in der Produktivversion neu gestartete Sitzung ihre
+      Verlaufsdatei `~/.claude/projects/<ordner>/<claudeId>.jsonl`. Hinweis: Claude legt die Datei erst nach der
+      ersten Nachricht an – Sitzungen ohne Eingabe haben noch keine.
+      **Noch prüfen:** ob eine solche Sitzung ein weiteres Update übersteht (Ereignis `SessionStart` mit
+      `source: resume` statt `startup` in `events/<id>.jsonl`).
+- [x] Vertrauensfrage beim Start als Rückfrage (02.12.): Claude fragt bei unbekannten Ordnern (auch `--add-dir`,
+      Antwort gilt nur für die Sitzung), ob man ihnen vertraut, und meldet sich vorher nicht per Hook. Die Sitzung
+      stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
+- [x] Kanban: Repo ohne Commit (02.12.): statt Abbruch fragt die App, ob sie den ersten Commit anlegen soll, und startet
+      die Aufgabe danach.
+
+## Offene Organisation (Stand 02.12.2026)
+- **Git:** initialisiert, **noch kein Commit**.
+- **Produktivversion** (`/Applications/AI-Cockpit.app`) ist vom Stand vor Themes, Statusanzeige, Archiv, Kanban und Update-Button;
+  diese Funktionen gibt es bisher nur in der Dev-Version. Neu bauen beendet die laufenden Sitzungen (werden fortgesetzt).
+- **GitHub:** Repository noch nicht angelegt.
+- **Arbeitsweise seit 02.12.:** AI-Cockpit wird in AI-Cockpit entwickelt. Gearbeitet wird in der installierten
+  Produktivversion `/Applications/AI-Cockpit.app` (gebaut am 02.12. per `npm run app:build`, dann nach `/Applications` kopiert).
+  Getestet wird im Fenster „AI-Cockpit (dev)“ (`npm run app:dev`). Neue Produktivversion: in der App per Button
+  „⬆ Update verfügbar“ (ab der ersten Version mit dieser Funktion; die allererste muss einmal von Hand gebaut und kopiert werden). Doku dazu in README (Abschnitt „Produktiv- und Entwicklungsversion nebeneinander“) und CLAUDE.md.
+- **Werkzeuge** auf dem Mac installiert: Rust per rustup (`source ~/.cargo/env`), GitHub-CLI `gh`.
+- **Community-Tool:** keine persönlichen Bereiche oder Beispiele (comanu usw.) in App oder README, nur neutrale Beispiele.
+
+## Nächste Schritte
+1. **Praxistest im Alltag** und Feinschliff der Bedienung
+2. **Hintergrunddienst:** Sitzungen sollen das Schließen der App überleben (wie der herdr-Server).
+   Aktuell werden alle Sitzungen beim Beenden der App mit beendet.
+3. **Geteilte Ansicht:** mehrere Sitzungen nebeneinander im Hauptfenster
+4. **Frühere Claude-Gespräche eines Projekts** (außerhalb des Cockpits begonnen) anzeigen und fortsetzen
+5. Weitere Agenten: Codex, Gemini CLI
+6. Projekte aus vorhandenen `CLAUDE.md`-Strukturen importieren
+7. Release-Build signieren/notarisieren, GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
+8. Später: Windows
+
+## Bekannte Grenzen v0.1
+- Prüfaufträge laufen nur, solange die App läuft (Wächter im Prozess). Was Claude prüfen kann, hängt von seinen
+  Werkzeugen und Freigaben ab; im Hintergrund kann niemand Erlaubnis-Abfragen bestätigen.
+- Kanban: Zusammenführen geht in den gerade ausgecheckten Branch des Haupt-Repos; bei Konflikten wird abgebrochen
+  und nichts geändert (dann in der Sitzung lösen lassen). Kein Drag & Drop zwischen Spalten, Steuerung über Buttons.
+- Nach `/clear` in einer Aufgabe merkt sich die Aufgabe noch die alte Gesprächs-ID für „Weiter“.
+- Bricht man Claude mit Esc ab, meldet Claude Code kein `Stop`. Die Sitzung zeigt dann „arbeitet“, bis die nächste Eingabe kommt.
+- Endet Claude mit einer Frage im normalen Text (ohne Auswahldialog), erscheint das als „fertig“, nicht als Rückfrage.
+- Sitzungsprozesse leben nur, solange die App läuft. Beim Beenden (auch beim Aktualisieren der Produktivversion) enden sie
+  und werden beim nächsten Start fortgesetzt; ein laufender Arbeitsschritt von Claude bricht dabei aber ab (bis zum Hintergrunddienst).
+- Die Dev-Version startet mit leerem Projektbaum (eigener Datenordner); bei Bedarf `projects.json` aus dem Produktiv-Ordner kopieren.
+- Beim Öffnen einer Sitzung in einem neuen Fenster kann in seltenen Fällen ein kleines Stück Ausgabe doppelt erscheinen.

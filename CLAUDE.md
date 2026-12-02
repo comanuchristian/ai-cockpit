@@ -1,0 +1,58 @@
+# AI-Cockpit – Projekt-Einstieg für Claude
+
+Open-Source-App (MIT): projektorientiertes Cockpit für KI-Agenten-Sitzungen.
+Projekte sind wie ein Ordnersystem sortiert (z. B. Kunden, Verein, Privat). Ein Projekt kann mehrere Ordner haben.
+Alle laufenden Sitzungen erscheinen in einer Übersicht mit Status. Mac zuerst, GitHub als Heimat.
+
+Es ist ein Tool für die Community, deshalb nur neutrale Beispiele (Kunde A, Webshop …) in App und Doku.
+Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird nicht eingecheckt).
+
+**Zu Beginn jeder Session:** `README.md` und `docs/ROADMAP.md` lesen, bei Bedarf `docs/ARCHITEKTUR.md` (Technik) und
+`docs/BEDIENUNG.md` (Nutzung). Nach der Arbeit `docs/ROADMAP.md` aktualisieren; neue Funktionen auch in
+`docs/BEDIENUNG.md`, technische Änderungen (Dateien, Ereignisse, Abläufe) in `docs/ARCHITEKTUR.md`.
+
+## Arbeitsweise
+- Deutsch (Code-Kommentare und Doku ebenfalls).
+- Commits und Pushes nur auf Anweisung.
+- Der Speicher muss begrenzt bleiben. Anlass für das Projekt war Warp, das mit herdr auf 80 GB RAM wuchs.
+  Verlauf deshalb immer deckeln (Kern: `SCROLLBACK_BYTES`, Ansicht: xterm `scrollback`).
+
+## Aufbau
+| Pfad | Inhalt |
+|---|---|
+| `src-tauri/src/lib.rs` | Tauri-Befehle, App-Zustand, Fenster |
+| `src-tauri/src/store.rs` | Projektbaum (Gruppen/Projekte), JSON-Speicherung |
+| `src-tauri/src/archive.rs` | Archiv: Einträge, Fälligkeit, Claude im Hintergrund fragen (`--fork-session --no-session-persistence`) |
+| `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter (jede Minute: Wiedervorlagen, Prüfaufträge) |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht, Zusammenführen |
+| `src-tauri/src/update.rs` | Aktualisieren per Button: Quellcode-Fingerabdruck (`source_hash.rs`, eingebettet von `build.rs`), bauen, Paket tauschen, neu starten |
+| `src-tauri/src/indicators.rs` | Menüleiste (◆ ?Rückfragen ⟳arbeiten ✓fertig + Sitzungsmenü) und Dock-Zahl |
+| `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |
+| `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht, Terminalbereich |
+| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop |
+| `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ (Bereich → Name → Ordner → Zusammenfassung) |
+| `src/themes.ts` | Farbschemata (je hell + dunkel, inkl. 16 Terminalfarben) – neues Schema hier ergänzen |
+| `src/theme.ts` | Einstellungen Farbschema + Erscheinungsbild (System/Hell/Dunkel), CSS-Variablen, xterm-Farben |
+| `src/SettingsDialog.tsx` | Einstellungsdialog (⚙ unten links oder ⌘,) |
+| `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
+| `src/ArchiveDialog.tsx`, `src/ArchivePanel.tsx` | Archivieren mit Wiedervorlage/Prüfauftrag/Vorschlag; Anzeige „Meldet sich“ und Archiv |
+| `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt (Umschalter Liste/Kanban) |
+| `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
+| `src/api.ts` | Typen und Aufrufe des Rust-Kerns |
+
+## Befehle
+```bash
+source ~/.cargo/env
+npm run app:dev     # Entwicklungsversion „AI-Cockpit (dev)“ (eigene Kennung/Daten, s. u.)
+npm run app:build   # Produktivversion bauen → src-tauri/target/release/bundle/macos/AI-Cockpit.app
+cd src-tauri && cargo check   # cargo test: Statuserkennung, Archiv, Worktrees
+npx tsc --noEmit
+```
+
+Daten der App: `~/Library/Application Support/de.neufeld.aicockpit/` (projects.json, settings.json, sessions.json, archive.json, tasks.json, claude-hooks.json, events/).
+
+**Produktiv und Entwicklung getrennt:** Wer AI-Cockpit mit AI-Cockpit entwickelt, arbeitet in der
+installierten Produktivversion (`/Applications/AI-Cockpit.app`), getestet in `npm run app:dev`.
+Die Dev-Version nutzt `src-tauri/tauri.dev.conf.json` (Kennung `de.neufeld.aicockpit.dev`, eigener
+Datenordner, Titel „AI-Cockpit (dev)“). Ihr Neustart beendet daher nicht die Sitzungen der Produktivversion.
+Nie `npm run tauri dev` ohne diese Config starten.

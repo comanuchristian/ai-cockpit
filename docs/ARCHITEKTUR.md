@@ -1,0 +1,180 @@
+# Architektur
+
+Technischer Überblick für alle, die am AI-Cockpit mitentwickeln. Die Bedienung steht in [BEDIENUNG.md](BEDIENUNG.md).
+
+## Bausteine
+
+AI-Cockpit ist eine [Tauri-2](https://tauri.app)-App: ein **Rust-Kern** (Prozesse, Dateien, Systemfunktionen) und
+eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche → Kern) und *Ereignisse*
+(Kern → alle Fenster) miteinander sprechen.
+
+```
+┌──────────── Oberfläche (src/) ─────────────┐        ┌──────────── Kern (src-tauri/src/) ───────────┐
+│ App.tsx  Sidebar  KanbanBoard  Dialoge     │ invoke │ lib.rs        Befehle, App-Zustand, Fenster   │
+│ TerminalView (xterm.js)                    │ ─────► │ sessions.rs   PTY-Sitzungen, Status (Hooks)   │
+│ theme.ts / notify.ts                       │ ◄───── │ archive.rs    Archiv, Claude im Hintergrund   │
+└────────────────────────────────────────────┘ emit   │ reminders.rs  Archiv-Befehle, Wächter-Thread  │
+                                                      │ tasks.rs      Kanban, Git-Worktrees           │
+                                                      │ indicators.rs Menüleiste, Dock-Zahl           │
+                                                      │ store.rs      Projektbaum                     │
+                                                      └───────────────────────────────────────────────┘
+```
+
+## Dateien
+
+| Pfad | Inhalt |
+|---|---|
+| `src-tauri/src/lib.rs` | Tauri-Befehle für Projekte/Sitzungen/Einstellungen, `AppState`, Start der App |
+| `src-tauri/src/store.rs` | Projektbaum (Gruppen/Projekte), JSON-Speicherung |
+| `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
+| `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
+| `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Zusammenführen, Verwerfen |
+| `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
+| `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
+| `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
+| `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
+| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Statusanzeigen |
+| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts mit Chat-Bereich |
+| `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
+| `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
+| `src/SettingsDialog.tsx` | Einstellungen (⚙ / ⌘,) |
+| `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
+| `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
+| `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
+| `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bauausgabe |
+| `src/api.ts` | Typen und Aufrufe des Rust-Kerns, Hilfsfunktionen |
+
+## Datenablage
+
+Alles liegt im App-Datenordner `~/Library/Application Support/de.neufeld.aicockpit/`
+(Dev-Version: `de.neufeld.aicockpit.dev`). JSON-Dateien werden **atomar** geschrieben (erst `*.json.tmp`, dann
+umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
+
+| Datei | Inhalt |
+|---|---|
+| `projects.json` | Projektbaum |
+| `settings.json` | Einstellungen der Oberfläche (Farbschema, Erscheinungsbild, Mitteilungen). Der Kern speichert nur und verteilt. |
+| `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
+| `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
+| `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
+| `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
+| `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
+
+Nur Bequemlichkeiten liegen im `localStorage` der Oberfläche: eine Kopie der Einstellungen (gegen Aufblitzen beim
+Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
+
+## Sitzungen und Status
+
+- Jede Sitzung ist ein **PTY** (Pseudo-Terminal, `portable-pty`) mit einer Login-Shell. Claude wird über
+  `$SHELL -l -i -c 'exec claude "$@"'` gestartet, damit `PATH` wie im normalen Terminal gesetzt ist.
+- Claude bekommt `--settings claude-hooks.json`, `--name <Titel>`, `--session-id <neue ID>` bzw. `--resume <ID>`
+  und `--add-dir` für weitere Ordner. Kanban-Aufgaben bekommen zusätzlich die Aufgabe als erste Nachricht (nach `--`).
+- **Status aus Hooks:** Jeder Hook hängt sein JSON an `$AI_COCKPIT_EVENTS` an (ohne die Variable tut er nichts, also
+  auch nicht außerhalb des Cockpits). Ein Thread pro Sitzung liest die Datei alle 400 ms (`status_for_event`):
+
+  | Hook | Status |
+  |---|---|
+  | `SessionStart`, `Stop` | fertig (`waiting`) |
+  | `UserPromptSubmit`, `PostToolUse`, `PreToolUse` (sonstige Werkzeuge) | arbeitet (`working`) |
+  | `PreToolUse` mit `AskUserQuestion` / `ExitPlanMode` | Rückfrage (`needs_input`) |
+  | `Notification` mit `permission_prompt` / `elicitation_dialog` | Rückfrage |
+  | `Notification` mit `idle_prompt` (60-s-Erinnerung) | keine Änderung |
+  | `SessionEnd` | beendet |
+
+  Ereignisse mit `session_id` aktualisieren die gemerkte Claude-Gesprächs-ID (wichtig nach `/clear`).
+- **Vertrauensfrage beim Start:** Claude fragt bei unbekannten Ordnern (Startordner und `--add-dir`), ob man ihnen
+  vertraut, und führt erst danach Hooks aus. Solange eine Claude-Sitzung `starting` ist, prüft der Lese-Thread die
+  letzten `TRUST_SCAN_BYTES` der Ausgabe (`shows_trust_prompt`: Steuersequenzen werden zu Leerraum, dann Suche nach
+  `TRUST_PHRASES`) und setzt `needs_input`. Nach der Antwort kommt `SessionStart` und der Status folgt wieder den Hooks.
+- **Speicher:** Verlauf im Kern höchstens `SCROLLBACK_BYTES` (4 MB), in der Ansicht xterm `scrollback` 5.000 Zeilen.
+- **„Zuletzt angefasst“** (`lastActivity`) ändert sich bei jedem Statuswechsel und jeder Eingabe. Daraus entsteht der
+  Archivier-Vorschlag nach einem Tag; `snoozedUntil` stellt ihn zurück. Beides übersteht Neustarts.
+- **Neustart:** Beim Beenden speichert `kill_all` die offenen Sitzungen in `sessions.json`, beim Start setzt
+  `resume_saved_sessions` sie fort (Claude mit `--resume`, sofern das Gespräch gespeichert ist).
+
+## Archiv und Wiedervorlage
+
+- **Archivieren** speichert den Eintrag (Titel, Projekt, Claude-ID, eigene Ordner, Plan) und beendet die Sitzung.
+  **Fortsetzen** startet sie mit derselben ID und `--resume` neu.
+- **Wächter** (`reminders::start_watcher`): Thread, startet 20 s nach App-Start, dann jede Minute:
+  1. Wiedervorlagen mit `remindAt <= jetzt` → `due`, Mitteilung.
+  2. Prüfaufträge, deren Intervall abgelaufen ist (`check_due`) → nacheinander ausführen.
+- **Claude im Hintergrund** (`archive::ask_claude`):
+  `claude -p --resume <ID> --fork-session --no-session-persistence --output-format json --disallowedTools Edit Write NotebookEdit -- <Frage>`.
+  `--fork-session` arbeitet auf einer Kopie, `--no-session-persistence` speichert die Kopie nicht. Zeitlimit 10 min
+  für Prüfungen, 3 min für Vorschläge.
+- **Antwortformat:** Die Prompts verlangen eine JSON-Zeile. Prüfung: `{"neu": bool, "zusammenfassung": "…"}`,
+  Vorschlag: `{"notiz": "…", "tage": n|null, "pruefung": "…"|null}`. `extract_json` holt das letzte JSON-Objekt aus
+  dem Antworttext. Nur `"neu": true` setzt die Meldung.
+
+## Kanban und Worktrees
+
+- **Start** (`tasks::start_task`): Ist das Arbeitsverzeichnis Teil eines Git-Repos (`git rev-parse --show-toplevel`),
+  entsteht `git worktree add -b ai-cockpit/<slug>-<id6> <repo>/.worktrees/<slug>-<id6>`. `/.worktrees/` wird in
+  `.git/info/exclude` eingetragen (lokal, ohne Änderung an `.gitignore`). Ohne Commit gibt `start_task` den Fehler
+  `NO_COMMIT` zurück; die Oberfläche fragt nach und ruft `initial_commit` (`git add -A`, `git commit -m "Erster Stand"`),
+  dann erneut `start_task`. Lag das Arbeitsverzeichnis in einem
+  Unterordner des Repos, startet die Sitzung im selben Unterordner des Worktrees (Pfade werden vorher aufgelöst, weil
+  macOS z. B. `/var` auf `/private/var` umleitet). Ohne Git läuft die Aufgabe im Projektordner.
+- Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
+- **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
+- **Übernehmen** (`merge_task`): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
+  `git merge --no-ff` in den aktuellen Branch des Haupt-Repos (bei Fehler `git merge --abort`), danach Sitzung
+  beenden, `git worktree remove`, `git branch -d`.
+- **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`.
+
+## Anzeige außerhalb des Fensters
+
+`indicators::refresh` wird nach jeder Änderung an Sitzungen oder Archiv aufgerufen. Es zeichnet nur neu, wenn sich
+Sichtbares geändert hat (Hooks feuern bei jedem Werkzeug):
+- Menüleisten-Titel `◆ ?n ⏰n ⟳n ✓n` und Menü (fällige Wiedervorlagen, Sitzungen nach Dringlichkeit, Öffnen, Beenden).
+  Ein Klick schickt `focus-session` bzw. `show-overview` an das Hauptfenster.
+- Dock-Zahl = Rückfragen + fällige Wiedervorlagen.
+
+Mac-Mitteilungen bei Rückfrage/fertig kommen aus der Oberfläche (`notify.ts`, nur Hauptfenster, abhängig von den
+Einstellungen), Mitteilungen zu Wiedervorlagen aus dem Kern (`reminders.rs`).
+
+## Aktualisieren
+
+`build.rs` bettet beim Bauen drei Werte ein: den Quellordner (`AI_COCKPIT_SOURCE_DIR`), einen Fingerabdruck des
+Quellcodes (`AI_COCKPIT_SOURCE_HASH`, FNV-1a über Pfade und Inhalte) und die Bauzeit. Welche Dateien zählen, steht in
+`src-tauri/src/source_hash.rs`. Diese Datei nutzen `build.rs` (per `include!`) und die App, damit beide gleich rechnen.
+Ein Test prüft, dass der eingebettete Wert zum Quellcode passt.
+
+- `check_update`: rechnet den Fingerabdruck neu; weicht er ab, ist ein Update verfügbar (dazu: Zahl der seit dem
+  Bauen geänderten Dateien). In der Dev-Version (`debug_assertions`) immer „kein Update“.
+- `start_update`: `$SHELL -l -c 'npm install && npm run app:build'` im Quellordner, Ausgabe zeilenweise als
+  `update-progress`, Abschluss als `update-state`. Ergebnis: `src-tauri/target/release/bundle/macos/AI-Cockpit.app`.
+- `install_update`: startet ein `/bin/sh`-Skript, das wartet, bis die App beendet ist, das laufende `.app`-Paket
+  ersetzt (altes als `*.alt` zur Sicherheit, bei Fehler zurück) und es mit `open` startet. Dann `app.exit(0)`, wobei
+  `kill_all` die Sitzungen für das Fortsetzen speichert.
+
+Für die Community folgt später der Tauri-Updater mit signierten GitHub Releases.
+
+## Ereignisse (Kern → Fenster)
+
+| Ereignis | Wann |
+|---|---|
+| `pty-output` | Neue Terminalausgabe (Base64) |
+| `sessions-changed` | Sitzung gestartet oder entfernt |
+| `session-status` | Status/Angaben einer Sitzung geändert |
+| `settings-changed` | Einstellungen gespeichert |
+| `archive-changed` | Archiv geändert (auch „prüft gerade“) |
+| `tasks-changed` | Aufgaben geändert |
+| `focus-session` / `show-overview` | Klick im Menüleisten-Menü |
+| `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |
+
+## Aussehen
+
+`theme.ts` setzt aus der aktiven Variante des Farbschemas elf CSS-Variablen (`--bg`, `--panel`, `--accent` …);
+alle weiteren Farben (Hover, Auswahl, Buttons) leitet `App.css` per `color-mix` ab. Bei „System“ folgt die Variante
+`prefers-color-scheme`, die Titelleiste per `window.setTheme(null)`; bei Hell/Dunkel wird sie fest gesetzt.
+Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 16 Terminalfarben je Variante.
+
+## Tests
+
+```bash
+cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck
+npx tsc --noEmit             # Typprüfung der Oberfläche
+```
