@@ -153,7 +153,9 @@ Ein Test prüft, dass der eingebettete Wert zum Quellcode passt.
   `kill_all` die Sitzungen für das Fortsetzen speichert.
 
 ### Verteilung an andere (Installationsskript)
-- `scripts/release.sh` baut die Universal-App (`--target universal-apple-darwin`), packt sie mit `ditto` als
+- `scripts/release.sh` baut die Universal-App (`--target universal-apple-darwin`), signiert das ganze Paket ad-hoc
+  (`codesign --force --deep --sign -`; ohne das wäre nur die Programmdatei signiert und eine im Browser geladene ZIP
+  gälte als „beschädigt“), packt sie mit `ditto` als
   `release/download/AI-Cockpit-<version>-macos-universal.zip` und schreibt `latest.txt` (`VERSION`, `FILE`, `SHA256`,
   `DATE`). `--upload` lädt beides per `scp` auf den Server (erst ZIP, dann `latest.txt`).
 - `website/ai-cockpit/install.sh` (ausgeliefert als https://comanu.de/ai-cockpit/install.sh) liest `latest.txt`

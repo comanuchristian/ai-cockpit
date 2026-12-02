@@ -29,6 +29,12 @@ npm run tauri -- build --bundles app --target universal-apple-darwin
 APP="$ROOT/src-tauri/target/universal-apple-darwin/release/bundle/macos/AI-Cockpit.app"
 [ -d "$APP" ] || { echo "✗ $APP fehlt"; exit 1; }
 
+# Ganzes Paket ad-hoc signieren (ohne Apple-Konto). Sonst ist nur die Programmdatei signiert,
+# und macOS meldet bei einer im Browser geladenen ZIP „beschädigt“ statt „nicht verifiziert“
+# (das sich per Rechtsklick → Öffnen umgehen lässt). Ersetzt später die echte Signatur + Notarisierung.
+codesign --force --deep --sign - "$APP"
+codesign --verify --deep --strict "$APP"
+
 mkdir -p "$OUT"
 rm -f "$OUT/$FILE"
 # ditto erhält Signatur, Rechte und erweiterte Attribute (zip -r würde das Paket beschädigen).
