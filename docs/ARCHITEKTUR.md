@@ -34,6 +34,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
+| `src-tauri/src/usage.rs` | Nutzung des Claude-Abos: Anmeldedaten von Claude Code lesen, `api/oauth/usage` per `curl` abfragen, 60 s Zwischenspeicher |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
 | `src/Sidebar.tsx` | Projektbaum mit Drag & Drop, Rechtsklick-Menü (Umbenennen, Farbe → `ColorPopover`, Eine Ebene höher, Verschieben nach, Löschen) und Statusanzeigen. Verschieben läuft nur im Frontend über `onMove` (setzt `parentId`, speichert per `persist`), kein neuer Rust-Befehl. Ablegeziel: Ordner → hinein, Projekt → dessen Ordner, freie Fläche/Leiste „oberste Ebene“/„Übersicht“ → oberste Ebene (`parentId: null`). Zielprüfung in `canMoveTo` (nicht in sich selbst/eigene Unterordner/bisherigen Ort). Zeilen stoppen das Ereignis (`stopPropagation`), damit der Baum darunter nicht zusätzlich „oberste Ebene“ auslöst |
@@ -45,6 +46,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/colors.ts` / `src/ColorPicker.tsx` | Farbmarkierung: feste Palette (unabhängig vom Farbschema), Vererbung vom Ordner (`effectiveColor`) / Farbfelder und Rechtsklick-Auswahl |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
+| `src/UsagePanel.tsx` | Anzeige „Claude-Nutzung“ unten in der Seitenleiste (alle 5 min und bei Fensterfokus) |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bauausgabe |
 | `src/platform.ts` | Mac oder nicht: Befehlstaste (⌘/Strg), Bezeichnungen |
@@ -181,6 +183,26 @@ Sichtbares geändert hat (Hooks feuern bei jedem Werkzeug):
 Mac-Mitteilungen bei Rückfrage/fertig kommen aus der Oberfläche (`notify.ts`, nur Hauptfenster, abhängig von den
 Einstellungen), Mitteilungen zu Wiedervorlagen aus dem Kern (`reminders.rs`).
 
+## Nutzung des Abos
+
+`usage::subscription_usage` (Tauri-Befehl, `force` umgeht den Zwischenspeicher) liefert dieselben Zahlen wie `/usage`
+in Claude Code:
+
+1. **Anmeldedaten:** macOS-Schlüsselbund (`security find-generic-password -s "Claude Code-credentials" -w`), sonst
+   `$CLAUDE_CONFIG_DIR/.credentials.json` bzw. `~/.claude/.credentials.json` (Windows/Linux). Gebraucht wird
+   `claudeAiOauth.accessToken`; `subscriptionType` (z. B. „max“) erscheint in der Überschrift.
+2. **Abfrage:** `GET https://api.anthropic.com/api/oauth/usage` mit `anthropic-beta: oauth-2025-04-20`, per `curl`
+   (keine HTTP-Bibliothek nötig; Windows hat `curl.exe` seit 10/1803). Die Kopfzeilen samt Token gehen über stdin
+   (`-H @-`), damit das Token nicht in der Prozessliste steht.
+3. **Auswertung:** Jedes Objekt auf oberster Ebene mit `utilization` (Prozent) ist eine Grenze (`five_hour`,
+   `seven_day`, `seven_day_opus`, `seven_day_sonnet` …, `null` = gilt nicht fürs Abo, `extra_usage` nur wenn
+   eingeschaltet). Unbekannte Schlüssel werden mit ihrem Namen angezeigt, damit neue Grenzen nicht verschwinden.
+
+Entscheidung: Das Cockpit erneuert abgelaufene Tokens **nicht** selbst. Das Erneuern tauscht das Refresh-Token und
+könnte Claude Code abmelden. Ist das Token abgelaufen, meldet die Anzeige das; sobald eine Claude-Sitzung läuft,
+erneuert Claude Code es. Der Endpunkt ist nicht offiziell dokumentiert (Claude Code und verbreitete Statuszeilen-Tools
+nutzen ihn); ändert er sich, zeigt die Anzeige nur eine Fehlermeldung, der Rest der App ist nicht betroffen.
+
 ## Aktualisieren
 
 `build.rs` bettet beim Bauen drei Werte ein: den Quellordner (`AI_COCKPIT_SOURCE_DIR`), einen Fingerabdruck des
@@ -272,6 +294,6 @@ Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 1
 ## Tests
 
 ```bash
-cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json
+cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json, Nutzungsantwort/Anmeldedaten
 npx tsc --noEmit             # Typprüfung der Oberfläche
 ```

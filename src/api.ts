@@ -249,3 +249,24 @@ export function daysFromNow(n: number): number {
   d.setHours(9, 0, 0, 0);
   return Math.floor(d.getTime() / 1000);
 }
+
+/** Eine Nutzungsgrenze des Claude-Abos (siehe src-tauri/src/usage.rs) */
+export interface UsageWindow {
+  key: string;
+  label: string;
+  /** Verbraucht in Prozent (0–100) */
+  percent: number;
+  /** Zurücksetzen (ISO 8601), falls bekannt */
+  resetsAt: string | null;
+}
+
+export interface UsageReport {
+  plan: string | null;
+  windows: UsageWindow[];
+  fetchedAt: number;
+}
+
+/** Nutzung des Claude-Abos; `force` umgeht den 60-s-Zwischenspeicher im Kern. */
+export function subscriptionUsage(force = false): Promise<UsageReport> {
+  return invoke("subscription_usage", { force });
+}
