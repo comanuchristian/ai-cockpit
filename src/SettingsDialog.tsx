@@ -2,11 +2,13 @@ import { useEffect } from "react";
 import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
 import { THEMES, ThemeVariant } from "./themes";
 import { UpdateInfo } from "./api";
+import { isMac, systemName, trayName } from "./platform";
+import { Icon, IconName } from "./Icons";
 
-const APPEARANCES: { id: Appearance; label: string; hint: string }[] = [
-  { id: "system", label: "◐ System", hint: "folgt macOS (hell am Tag, dunkel bei Nacht)" },
-  { id: "light", label: "☀ Hell", hint: "immer die helle Variante" },
-  { id: "dark", label: "☾ Dunkel", hint: "immer die dunkle Variante" },
+const APPEARANCES: { id: Appearance; icon: IconName; label: string; hint: string }[] = [
+  { id: "system", icon: "monitor", label: "System", hint: `folgt ${systemName} (hell am Tag, dunkel bei Nacht)` },
+  { id: "light", icon: "sun", label: "Hell", hint: "immer die helle Variante" },
+  { id: "dark", icon: "moon", label: "Dunkel", hint: "immer die dunkle Variante" },
 ];
 
 /** Kleine Vorschau einer Variante: Baum, Liste, Terminal. */
@@ -65,7 +67,7 @@ export function SettingsDialog({
                 className={settings.appearance === a.id ? "on" : ""}
                 onClick={() => updateSettings({ appearance: a.id })}
               >
-                {a.label}
+                <Icon name={a.icon} /> {a.label}
               </button>
             ))}
           </div>
@@ -93,7 +95,7 @@ export function SettingsDialog({
           </label>
           <p className="muted small">
             Nicht, wenn du die Sitzung gerade vor dir hast. Den Stand aller Sitzungen zeigt
-            zusätzlich das ◆ in der Menüleiste (? Rückfrage · ⟳ arbeitet · ✓ fertig).
+            zusätzlich das ◆ {trayName} (? Rückfrage · ⟳ arbeitet · ✓ fertig).
           </p>
 
           <h3>Version</h3>
@@ -103,7 +105,9 @@ export function SettingsDialog({
             </p>
           ) : update && !update.sourceFound ? (
             <p className="muted small">
-              Installierte Version ohne Quellcode. Neue Versionen: den Installationsbefehl erneut ausführen.
+              {isMac
+                ? "Installierte Version ohne Quellcode. Neue Versionen: den Installationsbefehl erneut ausführen."
+                : "Installierte Version ohne Quellcode. Neue Versionen: den neuen Installer ausführen."}
             </p>
           ) : (
             <div className="actions" style={{ alignItems: "center" }}>
