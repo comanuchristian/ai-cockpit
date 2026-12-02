@@ -39,6 +39,8 @@ function loadViews(): Record<string, ViewMode> {
   }
 }
 import "./App.css";
+import { modKey, shortcut } from "./platform";
+import { Icon } from "./Icons";
 
 const params = new URLSearchParams(window.location.search);
 const windowSessionId = params.get("session");
@@ -49,7 +51,7 @@ function StatusDot({ s }: { s: SessionInfo }) {
   return <span className={`dot ${cls}`} title={statusLabel(s)} />;
 }
 
-/** Temporäres Terminal: per Button (oder ⌘J) ein- und ausklappbar, nicht in der Übersicht. */
+/** Temporäres Terminal: per Button (oder ⌘J / Strg+J) ein- und ausklappbar, nicht in der Übersicht. */
 interface TempTerminal {
   id: string;
   projectId: string;
@@ -98,15 +100,15 @@ export default function App() {
   const [tempOpen, setTempOpen] = useState(false);
   const toggleTempRef = useRef<() => void>(() => {});
 
-  // ⌘, öffnet die Einstellungen (wie in allen Mac-Apps), ⌘J das temporäre Terminal.
+  // ⌘, (Windows: Strg+,) öffnet die Einstellungen, ⌘J (Strg+J) das temporäre Terminal.
   // In der Capture-Phase, damit das Terminal die Taste nicht vorher schluckt.
   useEffect(() => {
     if (windowSessionId) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && e.key === ",") {
+      if (modKey(e) && e.key === ",") {
         e.preventDefault();
         setSettingsOpen(true);
-      } else if (e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "j") {
+      } else if (modKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "j") {
         e.preventDefault();
         e.stopPropagation();
         toggleTempRef.current();
@@ -367,13 +369,13 @@ export default function App() {
   const idleHint = (list: SessionInfo[]) =>
     list.length > 0 && (
       <div className="idle-hint">
-        <div className="idle-title">💤 Seit über einem Tag nicht angefasst – archivieren?</div>
+        <div className="idle-title"><Icon name="sleep" /> Seit über einem Tag nicht angefasst – archivieren?</div>
         {list.map((s) => (
           <div key={s.id} className="idle-row">
             <span className="idle-name" title={nodePath(nodes, s.projectId)}>
               {s.title} <span className="muted">· {ago(s.lastActivity)}</span>
             </span>
-            <button onClick={() => setArchiveTarget({ session: s })}>🗄 Archivieren …</button>
+            <button onClick={() => setArchiveTarget({ session: s })}><Icon name="archive" /> Archivieren …</button>
             <button title="Morgen wieder fragen" onClick={() => api.snoozeSession(s.id, nowSec() + DAY)}>
               Später
             </button>
@@ -469,13 +471,13 @@ export default function App() {
       title={
         temp
           ? tempOpen
-            ? "Temporäres Terminal minimieren (⌘J)"
-            : "Temporäres Terminal wieder öffnen (⌘J)"
-          : "Temporäres Terminal öffnen (⌘J) – im Ordner dieser Sitzung, verschwindet beim Schließen"
+            ? `Temporäres Terminal minimieren (${shortcut("J")})`
+            : `Temporäres Terminal wieder öffnen (${shortcut("J")})`
+          : `Temporäres Terminal öffnen (${shortcut("J")}) – im Ordner dieser Sitzung, verschwindet beim Schließen`
       }
       onClick={toggleTemp}
     >
-      ⌨ Terminal
+      <Icon name="terminal" /> Terminal
     </button>
   );
 
@@ -485,10 +487,10 @@ export default function App() {
     return (
       <div className="segmented small-seg">
         <button className={v === "list" ? "on" : ""} onClick={() => setView(project.id, "list")}>
-          ☰ Liste
+          <Icon name="list" /> Liste
         </button>
         <button className={v === "kanban" ? "on" : ""} onClick={() => setView(project.id, "kanban")}>
-          ▦ Kanban{open ? ` (${open})` : ""}
+          <Icon name="kanban" /> Kanban{open ? ` (${open})` : ""}
         </button>
       </div>
     );
@@ -515,7 +517,7 @@ export default function App() {
           api.openSessionWindow(s.id, s.title);
         }}
       >
-        ⧉
+        <Icon name="window" />
       </button>
       {s.status !== "exited" && (
         <button
@@ -525,7 +527,7 @@ export default function App() {
             setArchiveTarget({ session: s });
           }}
         >
-          🗄
+          <Icon name="archive" />
         </button>
       )}
       <button
@@ -536,7 +538,7 @@ export default function App() {
           closeSession(s);
         }}
       >
-        ✕
+        <Icon name="x" />
       </button>
     </div>
   );
@@ -592,11 +594,11 @@ export default function App() {
         onSettings={() => setSettingsOpen(true)}
         updateLabel={
           update.info?.ready
-            ? "↻ Update bereit – neu starten"
+            ? <><Icon name="restart" /> Update bereit – neu starten</>
             : update.info?.building
-              ? "⏳ Update wird gebaut …"
+              ? <><Icon name="hourglass" /> Update wird gebaut …</>
               : update.info?.available
-                ? "⬆ Update verfügbar"
+                ? <><Icon name="update" /> Update verfügbar</>
                 : null
         }
         onUpdate={() => setUpdateOpen(true)}
@@ -613,7 +615,7 @@ export default function App() {
       {kanban && selected && (
         <section className="kanban-area">
           <div className="kanban-top">
-            <h2>◆ {nodePath(nodes, selected.id)}</h2>
+            <h2 className="with-icon"><Icon name="project" /> {nodePath(nodes, selected.id)}</h2>
             {viewToggle(selected)}
           </div>
           <KanbanBoard
@@ -630,7 +632,7 @@ export default function App() {
             <p>Lege Ordner für deine Bereiche an und darin Projekte mit ihren Verzeichnissen.</p>
             <div className="actions">
               <button className="primary" onClick={() => setWizardParent(null)}>
-                ◆ Erstes Projekt anlegen
+                <Icon name="project" /> Erstes Projekt anlegen
               </button>
             </div>
           </div>
@@ -649,7 +651,7 @@ export default function App() {
 
         {selected?.kind === "group" && (
           <>
-            <h2>📁 {nodePath(nodes, selected.id)}</h2>
+            <h2 className="with-icon"><Icon name="folder" /> {nodePath(nodes, selected.id)}</h2>
             <p className="muted">
               Ordner zum Sortieren. Lege darin Projekte an (Button „+ Projekt“ unten links).
             </p>
@@ -671,18 +673,18 @@ export default function App() {
         {selected?.kind === "project" && (
           <>
             <div className="kanban-top">
-              <h2>◆ {nodePath(nodes, selected.id)}</h2>
+              <h2 className="with-icon"><Icon name="project" /> {nodePath(nodes, selected.id)}</h2>
               {viewToggle(selected)}
             </div>
             <div className="actions">
               <button className="primary" onClick={() => startSession(selected, "claude")}>
-                ▶ Claude starten
+                <Icon name="play" /> Claude starten
               </button>
               <button
                 title="Dauerhaftes Terminal: eigene Sitzung wie ein Chat, bleibt in der Liste und wird nach einem Neustart wieder geöffnet"
                 onClick={() => startSession(selected, "shell")}
               >
-                ▶ Terminal
+                <Icon name="terminal" /> Terminal
               </button>
             </div>
             <h3>Verknüpfte Ordner</h3>
@@ -691,8 +693,8 @@ export default function App() {
             )}
             {selected.folders.map((f, i) => (
               <div className="folder-row" key={f}>
-                <span title={f}>
-                  {i === 0 ? "🏠 " : "📂 "}
+                <span className="with-icon" title={f}>
+                  <Icon name={i === 0 ? "home" : "folderOpen"} />
                   {shortPath(f)}
                 </span>
                 {i > 0 && (
@@ -702,7 +704,7 @@ export default function App() {
                       updateFolders(selected, [f, ...selected.folders.filter((x) => x !== f)])
                     }
                   >
-                    🏠
+                    <Icon name="home" />
                   </button>
                 )}
                 <button
@@ -710,11 +712,11 @@ export default function App() {
                   title="Verknüpfung lösen"
                   onClick={() => updateFolders(selected, selected.folders.filter((x) => x !== f))}
                 >
-                  ✕
+                  <Icon name="x" />
                 </button>
               </div>
             ))}
-            <button onClick={() => addFolders(selected)}>+ Ordner verknüpfen</button>
+            <button onClick={() => addFolders(selected)}><Icon name="link" /> Ordner verknüpfen</button>
             <h3>Sitzungen</h3>
             {(byProject.get(selected.id) ?? []).length === 0 && <p className="muted">Keine.</p>}
             {archivePanel((e) => e.projectId === selected.id, false, "due")}
@@ -741,10 +743,10 @@ export default function App() {
             <p className="muted">Noch nichts angelegt. Womit möchtest du beginnen?</p>
             <div className="actions">
               <button className="primary" onClick={() => addNode("group", null)}>
-                📁 Ordner erstellen
+                <Icon name="folderPlus" /> Ordner erstellen
               </button>
               <button className="primary" onClick={() => addNode("project", null)}>
-                ◆ Projekt erstellen
+                <Icon name="project" /> Projekt erstellen
               </button>
             </div>
           </div>
@@ -765,9 +767,11 @@ export default function App() {
             <div
               className="temp-term-bar"
               onClick={() => !tempOpen && setTempOpen(true)}
-              title={tempOpen ? undefined : "Klicken zum Öffnen (⌘J)"}
+              title={tempOpen ? undefined : `Klicken zum Öffnen (${shortcut("J")})`}
             >
-              <span>⌨ Terminal (temporär)</span>
+              <span className="with-icon">
+                <Icon name="terminal" /> Terminal (temporär)
+              </span>
               <span className="muted">· {temp.where}</span>
               <span className="spacer" />
               {nodes.some((n) => n.id === temp.projectId) && (
@@ -778,17 +782,17 @@ export default function App() {
                     keepTemp();
                   }}
                 >
-                  📌 Behalten
+                  <Icon name="pin" /> Behalten
                 </button>
               )}
               <button
-                title={tempOpen ? "Minimieren (⌘J)" : "Öffnen (⌘J)"}
+                title={tempOpen ? `Minimieren (${shortcut("J")})` : `Öffnen (${shortcut("J")})`}
                 onClick={(e) => {
                   e.stopPropagation();
                   setTempOpen((o) => !o);
                 }}
               >
-                {tempOpen ? "▾" : "▴"}
+                <Icon name={tempOpen ? "chevronDown" : "chevronUp"} />
               </button>
               <button
                 className="danger"
@@ -798,7 +802,7 @@ export default function App() {
                   closeTemp();
                 }}
               >
-                ✕
+                <Icon name="x" />
               </button>
             </div>
             <div className="temp-term-body" style={tempOpen ? undefined : { display: "none" }}>

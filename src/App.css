@@ -43,6 +43,10 @@ button {
   padding: 5px 10px;
   font: inherit;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 button:hover { background: var(--button-hover); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -59,8 +63,9 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .tree-row:hover { background: var(--hover); }
 .tree-row.selected { background: var(--select); }
 .tree-row.drop-target { outline: 1px solid var(--accent); }
-.tree-row .twisty { width: 10px; color: var(--muted); }
-.tree-row .icon { width: 16px; text-align: center; }
+.tree-row .twisty { width: 12px; display: flex; color: var(--muted); }
+.tree-row .icon { width: 16px; display: flex; justify-content: center; color: var(--muted); }
+.tree-row.selected .icon { color: var(--text); }
 .tree-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 3px; font: inherit; padding: 1px 4px; }
 .overview-row { margin-top: 8px; font-weight: 600; }
@@ -228,6 +233,13 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .sidebar-actions button { white-space: nowrap; padding: 5px 8px; }
 
 /* Aktualisieren */
-.update-banner { margin: 0 8px 6px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; text-align: left; }
+.update-banner { justify-content: flex-start; margin: 0 8px 6px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; text-align: left; }
 .build-log { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; max-height: 220px; overflow: auto; font: 11px/1.4 Menlo, monospace; white-space: pre-wrap; word-break: break-all; margin: 10px 0 0; }
 code { font-family: Menlo, monospace; font-size: 12px; }
+
+/* Symbole (Icons.tsx): SVG-Striche in Textfarbe, an der Schriftlinie ausgerichtet */
+.ic { flex-shrink: 0; vertical-align: -0.22em; }
+.with-icon { display: flex; align-items: center; gap: 6px; }
+span.with-icon { display: inline-flex; }
+.session-title > .ic, .idle-title > .ic { margin-right: 2px; color: var(--muted); }
+.wizard-steps span { display: inline-flex; align-items: center; gap: 4px; }

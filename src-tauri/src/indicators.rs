@@ -1,5 +1,6 @@
 //! Status außerhalb des Fensters, damit man ihn auch in anderen Apps sieht:
 //! - Menüleiste: Zähler (? Rückfragen, ⏰ Wiedervorlagen, ⟳ arbeiten, ✓ fertig) und ein Menü mit allen Sitzungen
+//! - Windows: Symbol im Infobereich der Taskleiste (Text geht dort nicht, Zähler im Tooltip)
 //! - Dock: Zahl der offenen Rückfragen plus fälligen Wiedervorlagen am App-Symbol
 
 use crate::sessions::{SessionInfo, Status};
@@ -16,11 +17,17 @@ const TRAY_ID: &str = "status";
 static LAST: Mutex<String> = Mutex::new(String::new());
 
 pub fn setup(app: &AppHandle) -> tauri::Result<()> {
-    TrayIconBuilder::with_id(TRAY_ID)
+    let mut tray = TrayIconBuilder::with_id(TRAY_ID)
         .title("◆")
         .tooltip("AI-Cockpit")
-        .on_menu_event(|app, e| on_menu(app, e.id().as_ref()))
-        .build(app)?;
+        .on_menu_event(|app, e| on_menu(app, e.id().as_ref()));
+    // Ohne Symbol erscheint auf Windows/Linux nichts im Infobereich (Text zeigt nur macOS).
+    if !cfg!(target_os = "macos") {
+        if let Some(icon) = app.default_window_icon() {
+            tray = tray.icon(icon.clone());
+        }
+    }
+    tray.build(app)?;
     refresh(app);
     Ok(())
 }
@@ -110,6 +117,9 @@ pub fn refresh(app: &AppHandle) {
     let _ = app.run_on_main_thread(move || {
         if let Some(tray) = app2.tray_by_id(TRAY_ID) {
             let _ = tray.set_title(Some(&title));
+            if !cfg!(target_os = "macos") {
+                let _ = tray.set_tooltip(Some(&format!("AI-Cockpit {}", title.trim_start_matches('◆').trim())));
+            }
             if let Ok(menu) = build_menu(&app2, &list, &due) {
                 let _ = tray.set_menu(Some(menu));
             }

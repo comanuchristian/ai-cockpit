@@ -30,6 +30,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Zusammenführen, Verwerfen |
+| `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
@@ -38,16 +39,21 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts mit Chat-Bereich |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
-| `src/SettingsDialog.tsx` | Einstellungen (⚙ / ⌘,) |
+| `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
+| `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bauausgabe |
+| `src/platform.ts` | Mac oder nicht: Befehlstaste (⌘/Strg), Bezeichnungen |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns, Hilfsfunktionen |
+| `scripts/release.sh` | Release bauen (Universal-App als ZIP + `latest.txt`), optional hochladen |
+| `website/` | Landingpage, Stile und Installationsskript für die Download-Seite (Einbau: `website/README.md`) |
 
 ## Datenablage
 
 Alles liegt im App-Datenordner `~/Library/Application Support/de.neufeld.aicockpit/`
+(Windows: `%APPDATA%\de.neufeld.aicockpit\`)
 (Dev-Version: `de.neufeld.aicockpit.dev`). JSON-Dateien werden **atomar** geschrieben (erst `*.json.tmp`, dann
 umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 
@@ -68,10 +74,17 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 
 - Jede Sitzung ist ein **PTY** (Pseudo-Terminal, `portable-pty`) mit einer Login-Shell. Claude wird über
   `$SHELL -l -i -c 'exec claude "$@"'` gestartet, damit `PATH` wie im normalen Terminal gesetzt ist.
+  **Windows** (`platform.rs`, `session_command`): keine Login-Shell. Claude wird direkt gestartet (`claude_program`:
+  PATH mit PATHEXT, sonst `%USERPROFILE%\.local\bin\claude.exe` oder `%APPDATA%\npm\claude.cmd`), Terminals mit
+  `pwsh`/`powershell.exe -NoLogo`. Das PTY ist dort ConPTY (über `portable-pty`). Hintergrundprogramme (`git`,
+  `claude -p`) starten mit `CREATE_NO_WINDOW`, damit kein Konsolenfenster aufblitzt.
 - Claude bekommt `--settings claude-hooks.json`, `--name <Titel>`, `--session-id <neue ID>` bzw. `--resume <ID>`
   und `--add-dir` für weitere Ordner. Kanban-Aufgaben bekommen zusätzlich die Aufgabe als erste Nachricht (nach `--`).
 - **Status aus Hooks:** Jeder Hook hängt sein JSON an `$AI_COCKPIT_EVENTS` an (ohne die Variable tut er nichts, also
-  auch nicht außerhalb des Cockpits). Ein Thread pro Sitzung liest die Datei alle 400 ms (`status_for_event`):
+  auch nicht außerhalb des Cockpits). Auf macOS/Linux ist der Hook ein Shell-Einzeiler; auf Windows ruft er die App
+  selbst auf (`"C:/…/ai-cockpit.exe" --hook`). `main.rs` prüft das als Erstes (`run_hook_if_requested`), hängt stdin an
+  die Datei an und beendet sich ohne Fenster. Grund: Claude Code führt Hooks auf Windows je nach Einrichtung in Git
+  Bash oder cmd aus; der Aufruf mit Pfad in Anführungszeichen und `/` funktioniert in beiden. Ein Thread pro Sitzung liest die Datei alle 400 ms (`status_for_event`):
 
   | Hook | Status |
   |---|---|
@@ -118,16 +131,23 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 
 - **Start** (`tasks::start_task`): Ist das Arbeitsverzeichnis Teil eines Git-Repos (`git rev-parse --show-toplevel`),
   entsteht `git worktree add -b ai-cockpit/<slug>-<id6> <repo>/.worktrees/<slug>-<id6>`. `/.worktrees/` wird in
-  `.git/info/exclude` eingetragen (lokal, ohne Änderung an `.gitignore`). Ohne Commit gibt `start_task` den Fehler
-  `NO_COMMIT` zurück; die Oberfläche fragt nach und ruft `initial_commit` (`git add -A`, `git commit -m "Erster Stand"`),
-  dann erneut `start_task`. Lag das Arbeitsverzeichnis in einem
+  `.git/info/exclude` eingetragen (lokal, ohne Änderung an `.gitignore`). Hat das Repo noch keinen Commit, legt
+  `create_worktree` ihn automatisch an (`git add -A`, `git commit -m "Erster Stand"`; ohne eingerichtete Git-Identität
+  mit `AI-Cockpit <ai-cockpit@localhost>`), erst nach dem Eintrag in `info/exclude`. Lag das Arbeitsverzeichnis in einem
   Unterordner des Repos, startet die Sitzung im selben Unterordner des Worktrees (Pfade werden vorher aufgelöst, weil
   macOS z. B. `/var` auf `/private/var` umleitet). Ohne Git läuft die Aufgabe im Projektordner.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
+- **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
+  `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Nur dann zeigt die
+  Karte „Übernehmen“.
 - **Übernehmen** (`merge_task`): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
   `git merge --no-ff` in den aktuellen Branch des Haupt-Repos (bei Fehler `git merge --abort`), danach Sitzung
-  beenden, `git worktree remove`, `git branch -d`.
+  beenden, `git worktree remove`, `git branch -d`. Konflikte (`git diff --name-only --diff-filter=U` vor dem Abbruch)
+  kommen als Fehler `MERGE_CONFLICT:<Dateien je Zeile>`; andere Fehler mit stdout und stderr (Git meldet Konflikte
+  auf stdout). Die Oberfläche bietet dann `resolve_conflicts` an: `start_task` (fortsetzen), ein Thread wartet bis
+  Status `waiting` (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen,
+  committen) plus Enter ins Terminal.
 - **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`.
 
 ## Anzeige außerhalb des Fensters
@@ -137,6 +157,8 @@ Sichtbares geändert hat (Hooks feuern bei jedem Werkzeug):
 - Menüleisten-Titel `◆ ?n ⏰n ⟳n ✓n` und Menü (fällige Wiedervorlagen, Sitzungen nach Dringlichkeit, Öffnen, Beenden).
   Ein Klick schickt `focus-session` bzw. `show-overview` an das Hauptfenster.
 - Dock-Zahl = Rückfragen + fällige Wiedervorlagen.
+- Windows/Linux: Der Titel wird dort nicht angezeigt; das Symbol bekommt deshalb das App-Icon und die Zähler stehen im
+  Tooltip. `set_badge_count` wirkt auf Windows nicht (Fehler wird ignoriert).
 
 Mac-Mitteilungen bei Rückfrage/fertig kommen aus der Oberfläche (`notify.ts`, nur Hauptfenster, abhängig von den
 Einstellungen), Mitteilungen zu Wiedervorlagen aus dem Kern (`reminders.rs`).
@@ -156,7 +178,24 @@ Ein Test prüft, dass der eingebettete Wert zum Quellcode passt.
   ersetzt (altes als `*.alt` zur Sicherheit, bei Fehler zurück) und es mit `open` startet. Dann `app.exit(0)`, wobei
   `kill_all` die Sitzungen für das Fortsetzen speichert.
 
-Für die Community folgt später der Tauri-Updater mit signierten GitHub Releases.
+Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ein Update und `start_update` lehnt ab.
+
+### Verteilung an andere (Installationsskript)
+- `scripts/release.sh` baut die Universal-App (`--target universal-apple-darwin`), signiert das ganze Paket ad-hoc
+  (`codesign --force --deep --sign -`; ohne das wäre nur die Programmdatei signiert und eine im Browser geladene ZIP
+  gälte als „beschädigt“), packt sie mit `ditto` als
+  `release/download/AI-Cockpit-<version>-macos-universal.zip` und schreibt `latest.txt` (`VERSION`, `FILE`, `SHA256`,
+  `DATE`). `--upload` lädt beides per `scp` auf den Server (erst ZIP, dann `latest.txt`).
+- `website/ai-cockpit/install.sh` (ausgeliefert als https://comanu.de/ai-cockpit/install.sh) liest `latest.txt`
+  (nur gelesen, nicht ausgeführt), prüft die Prüfsumme, beendet auf Nachfrage die laufende App
+  (`tell application id "de.neufeld.aicockpit" to quit`) und tauscht das Paket in `/Applications` (sonst
+  `~/Applications`). Per `curl` geladen trägt die ZIP kein Quarantäne-Kennzeichen, deshalb startet die noch nicht
+  notarisierte App ohne Gatekeeper-Sperre.
+- So installierte Apps finden ihren Quellordner nicht (`sourceFound: false`); die Einstellungen verweisen dann auf den
+  Installationsbefehl.
+- Landingpage `website/ai-cockpit.html` und Einbau in die Website: `website/README.md`.
+
+Später: Tauri-Updater mit signierten, notarisierten GitHub Releases.
 
 ## Ereignisse (Kern → Fenster)
 
@@ -176,6 +215,8 @@ Für die Community folgt später der Tauri-Updater mit signierten GitHub Release
 `theme.ts` setzt aus der aktiven Variante des Farbschemas elf CSS-Variablen (`--bg`, `--panel`, `--accent` …);
 alle weiteren Farben (Hover, Auswahl, Buttons) leitet `App.css` per `color-mix` ab. Bei „System“ folgt die Variante
 `prefers-color-scheme`, die Titelleiste per `window.setTheme(null)`; bei Hell/Dunkel wird sie fest gesetzt.
+App-Symbol: Quelle `src-tauri/icons/app-icon.svg`; alle Größen (`.icns`, `.ico`, PNGs) erzeugt `npx tauri icon src-tauri/icons/app-icon.svg` (danach die erzeugten Ordner `android/`, `ios/` und `64x64.png` löschen, sie werden nicht gebraucht).
+
 Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 16 Terminalfarben je Variante.
 
 ## Tests
