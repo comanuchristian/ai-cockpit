@@ -29,7 +29,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review → Zusammenführen → Push), Verwerfen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review + Doku → Zusammenführen → Push), Übernehmen (Doku → Zusammenführen), Verwerfen |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
@@ -144,18 +144,22 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
   `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Nur dann zeigt die
   Karte „Übernehmen“.
-- **Übernehmen** (`merge_task`): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
+- **Übernehmen** (`merge_task`): läuft wie „Abschließen“ (gemeinsam über `request`, siehe unten), nur mit
+  `task.finishMode = merge` und `merge_prompt`: Claude dokumentiert die Sitzung nach den Vorgaben des Projekts
+  (`DOC_INSTRUCTION`, steckt auch in `finish_prompt`) und committet. Danach ruft `complete` das eigentliche `merge`,
+  aber ohne `push`.
+- **`merge`** (intern): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
   `git merge --no-ff` in den aktuellen Branch des Haupt-Repos (bei Fehler `git merge --abort`), danach Sitzung
   beenden, `git worktree remove`, `git branch -d`. Konflikte (`git diff --name-only --diff-filter=U` vor dem Abbruch)
   kommen als Fehler `MERGE_CONFLICT:<Dateien je Zeile>`; andere Fehler mit stdout und stderr (Git meldet Konflikte
-  auf stdout). Die Oberfläche bietet dann `resolve_conflicts` an: `start_task` (fortsetzen), ein Thread wartet bis
-  Status `waiting` (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen,
-  committen) plus Enter ins Terminal.
-- **Abschließen** (`finish_task`): setzt `task.finish = requested` und schickt `finish_prompt` (Review gegen
-  `git diff <base>...HEAD`, beheben, committen; einzeilig) an Claude: bei laufender, wartender Sitzung per
+  auf stdout). `complete` speichert die Dateien in `task.conflicts`; die Karte zeigt dann „Konflikte lösen“ →
+  `resolve_conflicts` (leert `conflicts`): `start_task` (fortsetzen), ein Thread wartet bis Status `waiting`
+  (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen, committen) plus Enter ins Terminal.
+- **Abschließen** (`finish_task` → `request`): setzt `task.finish = requested`, `finishMode = complete` und schickt
+  `finish_prompt` (Review gegen `git diff <base>...HEAD`, beheben, dokumentieren, committen; einzeilig) an Claude: bei laufender, wartender Sitzung per
   `type_into` (bracketed paste, Enter 400 ms später), sonst beim Fortsetzen als Startnachricht (`claude --resume … -- <text>`).
   `Sessions::set_status` ruft bei jedem Statuswechsel `tasks::on_session_status`: `requested` + „arbeitet“ →
-  `reviewing`; `reviewing` + „wartet“ → in eigenem Thread `complete`: `merge` wie oben, danach `push`
+  `reviewing`; `reviewing` + „wartet“ → in eigenem Thread `complete`: `merge` wie oben, danach (nur `complete`) `push`
   (`git push` bei Upstream, sonst `git push -u origin <ziel>`, ohne Remote nichts; `GIT_TERMINAL_PROMPT=0`).
   Ohne Worktree nur `state = done`. Fehler landen in `task.finishError` und als Mac-Mitteilung; Sitzungsende während
   des Abschlusses bricht ihn ab. `cancel_finish` setzt nur den Stand zurück.
