@@ -148,7 +148,10 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
   **Windows:** Alle Git-Aufrufe laufen mit `-c core.longpaths=true` (`git_cmd()`), und vor dem Anlegen wird
   `core.longpaths=true` in die Repo-Konfiguration geschrieben (gilt für alle Worktrees, also auch für Claudes eigene
   Git-Befehle). Sonst scheitert der Checkout tief verschachtelter Dateien an der 260-Zeichen-Grenze („Filename too long“).
-  Schlägt `worktree add` fehl, werden halb angelegter Worktree und Branch wieder entfernt.
+  Schlägt `worktree add` fehl, werden halb angelegter Worktree und (selbst angelegter) Branch wieder entfernt.
+  Reste eines früheren Versuchs stören nicht: Vor dem Anlegen `git worktree prune`, ein vorhandener Ordner
+  `.worktrees/<name>` wird entfernt, und ein schon vorhandener Branch `ai-cockpit/<name>` wird weiterverwendet
+  (`git worktree add <pfad> <branch>` statt `-b`), sodass Commits darauf erhalten bleiben.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
