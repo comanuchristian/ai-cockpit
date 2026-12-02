@@ -31,7 +31,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |
 | `src-tauri/src/usage.rs`, `src/UsagePanel.tsx` | Nutzung des Claude-Abos (% der 5-h-/Wochengrenze) unten in der Seitenleiste |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht, Terminalbereich |
-| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop |
+| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Rechtsklick-Menü (Umbenennen, Farbe, Verschieben, Löschen) |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ (Bereich → Name → Ordner → Zusammenfassung) |
 | `src/themes.ts` | Farbschemata (je hell + dunkel, inkl. 16 Terminalfarben) – neues Schema hier ergänzen |
 | `src/theme.ts` | Einstellungen Farbschema + Erscheinungsbild (System/Hell/Dunkel), CSS-Variablen, xterm-Farben |

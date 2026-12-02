@@ -262,6 +262,23 @@ export default function App() {
   const updateFolders = (project: TreeNode, folders: string[]) =>
     persist(nodes.map((n) => (n.id === project.id ? { ...n, folders } : n)));
 
+  // Verknüpfung lösen nur nach Rückfrage – ein Fehlklick soll keinen Ordner verlieren.
+  const unlinkFolder = async (project: TreeNode, folder: string) => {
+    const isWorkdir = project.folders[0] === folder;
+    const ok = await ask(
+      `Verknüpfung zu „${shortPath(folder)}“ wirklich lösen?` +
+        (isWorkdir
+          ? project.folders.length > 1
+            ? "\n\nDas ist das Arbeitsverzeichnis – der nächste Ordner wird dann zum Arbeitsverzeichnis."
+            : "\n\nDas ist das einzige Verzeichnis – ohne Ordner lässt sich Claude nicht starten."
+          : "") +
+        "\n\nDer Ordner auf der Festplatte bleibt unangetastet.",
+      { title: "Verknüpfung lösen", kind: "warning", okLabel: "Lösen", cancelLabel: "Abbrechen" }
+    );
+    if (!ok) return;
+    updateFolders(project, project.folders.filter((x) => x !== folder));
+  };
+
   const startSession = async (project: TreeNode, agent: Agent) => {
     if (agent === "claude" && project.folders.length === 0) {
       alert("Bitte zuerst mindestens einen Ordner mit dem Projekt verknüpfen.");
@@ -771,7 +788,7 @@ export default function App() {
                 <button
                   className="danger"
                   title="Verknüpfung lösen"
-                  onClick={() => updateFolders(selected, selected.folders.filter((x) => x !== f))}
+                  onClick={() => unlinkFolder(selected, f)}
                 >
                   <Icon name="x" />
                 </button>

@@ -53,9 +53,17 @@ Reihenfolge für ein Release mit Windows:
 3. `scripts/release.sh --upload` – lädt Mac-ZIP, Windows-Installer und `latest.txt` hoch.
 4. Geänderte Seite ins Website-Repo kopieren (Schritt 1 unten), dort committen und pushen.
 
+Abkürzung (so bei 0.1.1 gemacht): Der Tag darf auch auf einem Kanban-Branch sitzen (Branch pushen,
+`git tag v0.1.1 && git push origin v0.1.1`); das Cockpit führt mit `merge --no-ff` zusammen, der getaggte
+Commit landet also unverändert in `main`. Statt auf den ganzen Workflow (Mac-Teil ~11 Min.) zu warten, reicht der
+fertige Windows-Teil (~8 Min.): `gh run download <Lauf-ID> -n Windows -D <Ordner>`, dann
+`scripts/release.sh --upload --windows <Ordner>/AI-Cockpit-Windows-Setup.exe`. Die Mac-ZIP baut das Skript lokal.
+Neue Version statt Nachreichen zur alten: Mac- und Windows-Paket kommen so aus demselben Quellstand
+(`latest.txt` hat zwar getrennte `WIN_VERSION`, aber gleiche Versionen sind übersichtlicher).
+
 ## Einmalig: in comanu.de einbauen
 
-**Erledigt am 02.12.2026** (Website-Commit `377b8a2`, Volume auf dem Server eingehängt, Release 0.1.0 hochgeladen).
+**Erledigt am 02.12.2026** (Website-Commit `377b8a2`, Volume auf dem Server eingehängt, Release 0.1.0 hochgeladen; 0.1.1 mit Windows-Installer am selben Tag, Website-Commit `ccd740d`).
 Nach Änderungen an Seite, Stilen oder Skript: Schritt 1 wiederholen, im Website-Repo committen und pushen.
 Zur Nachvollziehbarkeit hier die Schritte:
 

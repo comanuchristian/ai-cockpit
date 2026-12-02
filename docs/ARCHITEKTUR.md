@@ -36,7 +36,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/usage.rs` | Nutzung des Claude-Abos: Anmeldedaten von Claude Code lesen, `api/oauth/usage` per `curl` abfragen, 60 s Zwischenspeicher |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
-| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Statusanzeigen. Ablegeziel (`dropTarget`): Ordner → hinein, Projekt → dessen Ordner, freie Fläche/„Übersicht“ → oberste Ebene (`parentId: null`). Zeilen stoppen das Ereignis (`stopPropagation`), damit der Baum darunter nicht zusätzlich „oberste Ebene“ auslöst |
+| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop, Rechtsklick-Menü (Umbenennen, Farbe → `ColorPopover`, Eine Ebene höher, Verschieben nach, Löschen) und Statusanzeigen. Verschieben läuft nur im Frontend über `onMove` (setzt `parentId`, speichert per `persist`), kein neuer Rust-Befehl. Ablegeziel: Ordner → hinein, Projekt → dessen Ordner, freie Fläche/Leiste „oberste Ebene“/„Übersicht“ → oberste Ebene (`parentId: null`). Zielprüfung in `canMoveTo` (nicht in sich selbst/eigene Unterordner/bisherigen Ort). Zeilen stoppen das Ereignis (`stopPropagation`), damit der Baum darunter nicht zusätzlich „oberste Ebene“ auslöst |
 | `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts oder aller Projekte (`project = null`, mit Projektzuordnung je Karte) mit Chat-Bereich |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |

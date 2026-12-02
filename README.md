@@ -42,7 +42,7 @@ Aktualisieren: den neuen Installer über die alte Version installieren. Projekte
 
 
 ## Funktionen (v0.1)
-- **Projektbaum wie ein Dateisystem:** Ordner beliebig verschachteln, per Drag & Drop verschieben, per Doppelklick umbenennen.
+- **Projektbaum wie ein Dateisystem:** Ordner beliebig verschachteln, per Drag & Drop oder Rechtsklick verschieben, per Klick auf den Namen umbenennen.
 - **Projekte mit mehreren verknüpften Ordnern.** Der erste Ordner ist das Arbeitsverzeichnis, die weiteren werden Claude per `--add-dir` freigegeben.
 - **Assistent „Neues Projekt“:** Bereich wählen, Namen vergeben, Ordner verknüpfen, optional Claude direkt starten.
 - **Sitzungen starten:** Claude Code oder ein normales Terminal, direkt im Projekt. Beim Beenden der App gespeichert und beim nächsten Start fortgesetzt (Claude mit `claude --resume`). Dazu ein **temporäres Terminal** per Button „Terminal“ oder ⌘J (Strg+J), das unten aufklappt, sich minimieren lässt und nicht gespeichert wird.
