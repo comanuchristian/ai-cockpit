@@ -419,8 +419,9 @@ impl Sessions {
             claude_args.push("--add-dir".into());
             claude_args.push(extra.clone());
         }
-        // Nur bei neuen Gesprächen; beim Fortsetzen kennt Claude die Aufgabe schon.
-        if let (Some(p), None) = (&opt.initial_prompt, &resume) {
+        // Startnachricht (Aufrufer geben beim Fortsetzen nur dann eine mit, wenn sie neu ist,
+        // z. B. den Abschluss einer Kanban-Aufgabe).
+        if let Some(p) = &opt.initial_prompt {
             claude_args.push("--".into());
             claude_args.push(p.clone());
         }
@@ -616,6 +617,7 @@ impl Sessions {
             }
             let _ = app.emit("session-status", info);
             crate::indicators::refresh(app);
+            crate::tasks::on_session_status(app, id, status);
         }
     }
 

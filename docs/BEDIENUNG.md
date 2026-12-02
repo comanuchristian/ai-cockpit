@@ -141,6 +141,17 @@ Liste zusätzlich mit den Erklärungen der Optionen über dem Terminal. Geantwor
 Zahl, dann Enter); danach verschwindet die Liste.
 
 **Abschließen:**
+- **✓ Abschließen** (in „Prüfen“, empfohlen): erledigt den Rest in einem Rutsch.
+  1. Claude bekommt in der Sitzung den Auftrag für ein **vollständiges Review** aller Änderungen des Branches,
+     behebt gefundene Probleme, lässt Tests/Builds laufen und **committet**. Die Karte zeigt „Abschluss: Review läuft“.
+     Rückfragen stellt Claude dabei wie gewohnt (Spalte „Rückfrage“).
+  2. Ist Claude fertig, **führt das Cockpit den Branch zusammen** (wie „Übernehmen“) und **pusht** den Ziel-Branch:
+     in seinen Upstream, sonst nach `origin`. Ohne Remote wird nicht gepusht.
+  3. Eine Mac-Mitteilung meldet das Ergebnis. Klappt etwas nicht (z. B. noch nicht committete Änderungen, Konflikt,
+     Push abgelehnt), steht der Grund rot auf der Karte; dann in der Sitzung klären (bei Konflikten über
+     „Übernehmen“ → „Claude lösen lassen“) und erneut abschließen.
+  Erscheint wie „Übernehmen“ nur, wenn die Aufgabe etwas geändert hat. Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
+  fortgesetzt. **Abbrechen** beendet den Abschluss (die Sitzung läuft weiter).
 - **⤵ Übernehmen:** erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
   steht auf der Karte „keine Änderungen“). Führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
   Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten (dieselben Stellen wurden
@@ -148,7 +159,8 @@ Zahl, dann Enter); danach verschwindet die Liste.
   die betroffenen Dateien und bietet **„Claude lösen lassen“** an: Claude holt in der Aufgabe den aktuellen Stand,
   löst die Konflikte und committet. Läuft die Sitzung nicht, wird sie fortgesetzt; der Auftrag geht raus, sobald
   Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach noch einmal „Übernehmen“.
-- **✓ Erledigt:** abschließen ohne Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
+  Ohne Review, ohne Push.
+- **✓ Erledigt:** nur als erledigt markieren, ohne Review und Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**.
 
 ## 6. Einstellungen
