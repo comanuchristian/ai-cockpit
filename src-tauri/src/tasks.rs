@@ -5,6 +5,10 @@
 //! Worktrees liegen in `<repo>/.worktrees/<name>` und werden lokal über
 //! `.git/info/exclude` ignoriert (keine Änderung an Dateien des Repos).
 //! Weil sie im Repo liegen, gilt Claudes Ordner-Vertrauen des Repos auch dort.
+//!
+//! „Abschließen“ läuft in Schritten: Das Cockpit schickt Claude den Auftrag für Review und
+//! Commit (`finish_prompt`). Sobald Claude damit fertig ist (Sitzung erst „arbeitet“, dann
+//! wieder „wartet“, siehe `on_session_status`), führt das Cockpit den Branch zusammen und pusht.
 
 use crate::sessions::{claude_transcript_exists, hook_settings_json, SessionInfo, StartOptions};
 use crate::AppState;
@@ -13,7 +17,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_notification::NotificationExt;
 
 fn now() -> u64 {
     SystemTime::now()
@@ -31,6 +36,16 @@ pub enum TaskState {
     Started,
     /// Vom Nutzer als erledigt markiert
     Done,
+}
+
+/// Stand von „Abschließen“ (Review → Commit → Zusammenführen → Push)
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Finish {
+    /// Auftrag an Claude geschickt, Claude hat noch nicht angefangen
+    Requested,
+    /// Claude prüft und committet; wird es danach wieder „wartet“, folgt der Rest
+    Reviewing,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -61,6 +76,11 @@ pub struct Task {
     pub base_branch: Option<String>,
     #[serde(default)]
     pub merged: bool,
+    #[serde(default)]
+    pub finish: Option<Finish>,
+    /// Letzter Fehler beim Abschließen (z. B. Push abgelehnt), zur Anzeige auf der Karte
+    #[serde(default)]
+    pub finish_error: Option<String>,
 }
 
 #[derive(Default)]
@@ -105,6 +125,8 @@ impl TaskStore {
 
 fn git(dir: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new("git")
+        // Kein Terminal da: Git soll nicht auf eine Passworteingabe warten (Push).
+        .env("GIT_TERMINAL_PROMPT", "0")
         .arg("-C")
         .arg(dir)
         .args(args)
@@ -173,6 +195,24 @@ fn create_worktree(task: &Task, workdir: &str) -> Result<Option<(String, String,
     Ok(Some((repo, wt_s, branch, base, cwd)))
 }
 
+/// Ziel-Branch fürs Pushen: der Upstream, sonst `origin`. Ohne Remote kein Push.
+/// Gibt eine Meldung für die Oberfläche zurück.
+fn push(repo: &str, target: &str) -> Result<String, String> {
+    if target.is_empty() || target == "HEAD" {
+        return Ok("Nicht gepusht (kein Branch ausgecheckt).".into());
+    }
+    if git(repo, &["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]).is_ok() {
+        git(repo, &["push"]).map_err(|e| format!("Push fehlgeschlagen: {e}"))?;
+        return Ok(format!("„{target}“ gepusht."));
+    }
+    let remotes = git(repo, &["remote"])?;
+    if remotes.lines().any(|r| r.trim() == "origin") {
+        git(repo, &["push", "-u", "origin", target]).map_err(|e| format!("Push fehlgeschlagen: {e}"))?;
+        return Ok(format!("„{target}“ nach origin gepusht."));
+    }
+    Ok("Nicht gepusht (kein Remote eingerichtet).".into())
+}
+
 fn task_prompt(t: &Task) -> String {
     let mut p = format!("Aufgabe aus dem Kanban-Board des AI-Cockpits: {}\n", t.title);
     if !t.description.trim().is_empty() {
@@ -186,6 +226,33 @@ fn task_prompt(t: &Task) -> String {
         );
     }
     p
+}
+
+/// Auftrag für den Abschluss: Review, Probleme beheben, committen. Eine Zeile, weil er bei
+/// laufender Sitzung ins Terminal getippt wird (ein Zeilenumbruch würde ihn vorzeitig absenden).
+fn finish_prompt(t: &Task) -> String {
+    match (&t.branch, &t.base_branch) {
+        (Some(branch), Some(base)) => format!(
+            "Abschluss der Aufgabe „{}“. 1) Führe ein vollständiges Review aller Änderungen dieses Branches durch \
+             (`git diff {base}...HEAD` und nicht committete Änderungen): Fehler, Randfälle, Sicherheit, Tests, \
+             Dokumentation. 2) Behebe gefundene Probleme und lass vorhandene Tests und Builds laufen. \
+             3) Committe alles auf `{branch}`, bis `git status` sauber ist. Rückfragen nur mit AskUserQuestion; \
+             solange etwas offen ist, nicht committen. Nicht selbst mergen oder pushen: Sobald du fertig bist, \
+             führt das Cockpit den Branch automatisch ins Haupt-Repository zusammen und pusht. \
+             Fasse zum Schluss kurz zusammen, was das Review ergeben hat.",
+            t.title
+        ),
+        _ => format!(
+            "Abschluss der Aufgabe „{}“. Führe ein vollständiges Review deiner Änderungen durch (Fehler, Randfälle, \
+             Sicherheit, Tests, Dokumentation), behebe gefundene Probleme und lass vorhandene Tests und Builds \
+             laufen. Rückfragen nur mit AskUserQuestion. Fasse zum Schluss kurz zusammen, was das Review ergeben hat.",
+            t.title
+        ),
+    }
+}
+
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    let _ = app.notification().builder().title(title).body(body).show();
 }
 
 // ---------- Befehle ----------
@@ -220,6 +287,8 @@ pub fn create_task(app: AppHandle, state: State<AppState>, project_id: String, t
         branch: None,
         base_branch: None,
         merged: false,
+        finish: None,
+        finish_error: None,
     };
     state.tasks.lock().unwrap().put(t.clone())?;
     changed(&app);
@@ -253,14 +322,20 @@ pub fn set_task_state(app: AppHandle, state: State<AppState>, id: String, task_s
 /// Hat die Aufgabe schon ein Gespräch, wird es fortgesetzt.
 #[tauri::command]
 pub fn start_task(app: AppHandle, state: State<AppState>, id: String) -> Result<SessionInfo, String> {
-    let mut t = state.tasks.lock().unwrap().get(&id)?;
+    start(&app, &state, &id, None)
+}
+
+/// Startet oder setzt die Sitzung der Aufgabe fort. `prompt`: Nachricht beim Fortsetzen
+/// (neue Gespräche bekommen immer die Aufgabe selbst).
+fn start(app: &AppHandle, state: &AppState, id: &str, prompt: Option<String>) -> Result<SessionInfo, String> {
+    let mut t = state.tasks.lock().unwrap().get(id)?;
     // Läuft schon: nichts tun
     if let Some(sid) = &t.session_id {
         if let Some((info, _)) = state.sessions.meta(sid) {
             if info.status != crate::sessions::Status::Exited {
                 return Ok(info);
             }
-            let _ = state.sessions.close(&app, sid);
+            let _ = state.sessions.close(app, sid);
         }
     }
     let project_folders = state
@@ -297,7 +372,7 @@ pub fn start_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
             started_at: None,
             last_activity: None,
             snoozed_until: 0,
-            initial_prompt: if resume.is_some() { None } else { Some(task_prompt(&t)) },
+            initial_prompt: if resume.is_some() { prompt } else { Some(task_prompt(&t)) },
             claude_id: resume,
             project_id: t.project_id.clone(),
             title: format!("☰ {}", t.title),
@@ -312,8 +387,15 @@ pub fn start_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
     t.session_id = Some(info.id.clone());
     t.claude_id = state.sessions.meta(&info.id).and_then(|(_, c)| c);
     t.state = TaskState::Started;
-    state.tasks.lock().unwrap().put(t)?;
-    changed(&app);
+    // Abschluss-Stand ggf. inzwischen gesetzt: aus dem Speicher übernehmen, nicht überschreiben
+    let mut store = state.tasks.lock().unwrap();
+    if let Ok(cur) = store.get(id) {
+        t.finish = cur.finish;
+        t.finish_error = cur.finish_error;
+    }
+    store.put(t)?;
+    drop(store);
+    changed(app);
     Ok(info)
 }
 
@@ -343,7 +425,13 @@ pub fn initial_commit(state: State<AppState>, id: String) -> Result<String, Stri
 /// Branch der Aufgabe ins Haupt-Repo zusammenführen und Worktree aufräumen.
 #[tauri::command]
 pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<String, String> {
-    let mut t = state.tasks.lock().unwrap().get(&id)?;
+    let (_, target) = merge(&app, &state, &id)?;
+    Ok(format!("In „{target}“ zusammengeführt."))
+}
+
+/// Führt zusammen und räumt auf. Gibt (Repo, Ziel-Branch) zurück.
+fn merge(app: &AppHandle, state: &AppState, id: &str) -> Result<(String, String), String> {
+    let mut t = state.tasks.lock().unwrap().get(id)?;
     let (Some(repo), Some(wt), Some(branch)) = (t.repo.clone(), t.worktree.clone(), t.branch.clone()) else {
         return Err("Diese Aufgabe hat keinen Worktree.".into());
     };
@@ -361,7 +449,7 @@ pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
     }
     // Aufräumen: Sitzung beenden, Worktree und Branch entfernen
     if let Some(sid) = &t.session_id {
-        let _ = state.sessions.close(&app, sid);
+        let _ = state.sessions.close(app, sid);
     }
     let _ = git(&repo, &["worktree", "remove", &wt]);
     let _ = git(&repo, &["branch", "-d", &branch]);
@@ -370,9 +458,151 @@ pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
     t.worktree = None;
     t.folders = vec![];
     t.session_id = None;
+    t.finish = None;
+    t.finish_error = None;
+    state.tasks.lock().unwrap().put(t)?;
+    changed(app);
+    Ok((repo, target))
+}
+
+/// „Abschließen“: Claude bekommt den Auftrag für Review und Commit. Ist Claude damit fertig,
+/// führt `on_session_status` zusammen und pusht (ohne Worktree: nur als erledigt markieren).
+#[tauri::command]
+pub fn finish_task(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+    use crate::sessions::Status;
+    let mut t = state.tasks.lock().unwrap().get(&id)?;
+    if t.merged {
+        return Err("Diese Aufgabe ist schon zusammengeführt.".into());
+    }
+    let prompt = finish_prompt(&t);
+    let running = t
+        .session_id
+        .as_deref()
+        .and_then(|sid| state.sessions.meta(sid))
+        .map(|(info, _)| info)
+        .filter(|info| info.status != Status::Exited);
+    if let Some(info) = &running {
+        if info.status != Status::Waiting {
+            return Err("Claude ist in dieser Sitzung noch beschäftigt oder wartet auf eine Antwort. \
+                        Bitte abschließen, wenn die Sitzung fertig ist."
+                .into());
+        }
+    }
+    // Stand vor dem Absenden setzen, damit der Statuswechsel nicht verpasst wird.
+    t.finish = Some(Finish::Requested);
+    t.finish_error = None;
     state.tasks.lock().unwrap().put(t)?;
     changed(&app);
-    Ok(format!("In „{target}“ zusammengeführt."))
+
+    let result = match running {
+        Some(info) => type_into(&state, &info.id, &prompt),
+        None => start(&app, &state, &id, Some(prompt)).map(|_| ()),
+    };
+    if let Err(e) = result {
+        set_finish(&app, &state, &id, None, Some(e.clone()));
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// Abschluss abbrechen (die Sitzung selbst läuft weiter).
+#[tauri::command]
+pub fn cancel_finish(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+    set_finish(&app, &state, &id, None, None);
+    Ok(())
+}
+
+fn set_finish(app: &AppHandle, state: &AppState, id: &str, finish: Option<Finish>, error: Option<String>) {
+    let mut store = state.tasks.lock().unwrap();
+    if let Ok(mut t) = store.get(id) {
+        t.finish = finish;
+        t.finish_error = error;
+        let _ = store.put(t);
+    }
+    drop(store);
+    changed(app);
+}
+
+/// Nachricht in eine laufende Claude-Sitzung tippen und absenden. Als „Einfügen“ (bracketed
+/// paste) und Enter etwas später, damit Claude Code den Text nicht als Tastendrücke deutet.
+fn type_into(state: &AppState, session_id: &str, text: &str) -> Result<(), String> {
+    state.sessions.write(session_id, &format!("\x1b[200~{text}\x1b[201~"))?;
+    let sessions = state.sessions.clone();
+    let sid = session_id.to_string();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let _ = sessions.write(&sid, "\r");
+    });
+    Ok(())
+}
+
+/// Vom Sitzungskern bei jedem Statuswechsel aufgerufen: treibt „Abschließen“ voran.
+pub fn on_session_status(app: &AppHandle, session_id: &str, status: crate::sessions::Status) {
+    use crate::sessions::Status;
+    let state = app.state::<AppState>();
+    let mut store = state.tasks.lock().unwrap();
+    let Some(t) = store
+        .tasks
+        .iter_mut()
+        .find(|t| t.session_id.as_deref() == Some(session_id) && t.finish.is_some())
+    else {
+        return;
+    };
+    let id = t.id.clone();
+    let mut finalize = false;
+    match (t.finish, status) {
+        (Some(Finish::Requested), Status::Working) => t.finish = Some(Finish::Reviewing),
+        (Some(Finish::Reviewing), Status::Waiting) => {
+            t.finish = None;
+            finalize = true;
+        }
+        (_, Status::Exited) => {
+            t.finish = None;
+            t.finish_error = Some("Die Sitzung wurde beendet, bevor der Abschluss fertig war.".into());
+        }
+        _ => return,
+    }
+    let _ = store.save();
+    drop(store);
+    changed(app);
+    if finalize {
+        let app = app.clone();
+        // Git (vor allem Push) kann dauern: nicht im Thread der Statusüberwachung.
+        std::thread::spawn(move || complete(&app, &id));
+    }
+}
+
+/// Letzter Schritt von „Abschließen“: zusammenführen und pushen, Ergebnis als Mitteilung.
+fn complete(app: &AppHandle, id: &str) {
+    let state = app.state::<AppState>();
+    let Ok(t) = state.tasks.lock().unwrap().get(id) else { return };
+    let result = if t.worktree.is_some() {
+        merge(app, &state, id).map(|(repo, target)| {
+            let pushed = push(&repo, &target);
+            (format!("In „{target}“ zusammengeführt."), pushed)
+        })
+    } else {
+        let mut store = state.tasks.lock().unwrap();
+        let mut done = t.clone();
+        done.state = TaskState::Done;
+        let r = store.put(done);
+        drop(store);
+        changed(app);
+        r.map(|_| ("Review fertig, als erledigt markiert.".to_string(), Ok(String::new())))
+    };
+    match result {
+        Ok((msg, Ok(pushed))) => {
+            notify(app, &format!("Abgeschlossen: {}", t.title), format!("{msg} {pushed}").trim());
+        }
+        Ok((msg, Err(e))) => {
+            set_finish(app, &state, id, None, Some(e.clone()));
+            notify(app, &format!("Abgeschlossen, Push fehlgeschlagen: {}", t.title), &format!("{msg}\n{e}"));
+        }
+        Err(e) => {
+            set_finish(app, &state, id, None, Some(e.clone()));
+            notify(app, &format!("Abschließen nicht möglich: {}", t.title), &e);
+        }
+    }
 }
 
 /// Aufgabe löschen. Mit Worktree: Sitzung beenden, Worktree und Branch verwerfen.
@@ -414,7 +644,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false,
+            base_branch: None, merged: false, finish: None, finish_error: None,
         };
         let (repo, wt, branch, _base, cwd) =
             create_worktree(&task, &sub.to_string_lossy()).unwrap().unwrap();
@@ -430,6 +660,47 @@ mod tests {
         fs::create_dir_all(&plain).unwrap();
         assert!(create_worktree(&task, &plain.to_string_lossy()).unwrap().is_none());
         let _ = fs::remove_dir_all(&plain);
+    }
+
+    #[test]
+    fn pushen() {
+        let dir = std::env::temp_dir().join(format!("aic-push-{}", uuid::Uuid::new_v4()));
+        let remote = dir.join("remote.git");
+        let local = dir.join("local");
+        fs::create_dir_all(&local).unwrap();
+        let (r, l) = (remote.to_string_lossy().to_string(), local.to_string_lossy().to_string());
+        git(&dir.to_string_lossy(), &["init", "-q", "--bare", &r]).unwrap();
+        git(&l, &["init", "-q", "-b", "main"]).unwrap();
+        fs::write(local.join("a.txt"), "x").unwrap();
+        git(&l, &["add", "."]).unwrap();
+        git(&l, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]).unwrap();
+        // Ohne Remote: nichts tun
+        assert!(push(&l, "main").unwrap().contains("kein Remote"));
+        // Mit origin, ohne Upstream: setzt Upstream
+        git(&l, &["remote", "add", "origin", &r]).unwrap();
+        assert!(push(&l, "main").unwrap().contains("origin"));
+        assert_eq!(git(&r, &["rev-parse", "main"]).unwrap(), git(&l, &["rev-parse", "HEAD"]).unwrap());
+        // Mit Upstream: einfacher Push
+        fs::write(local.join("b.txt"), "y").unwrap();
+        git(&l, &["add", "."]).unwrap();
+        git(&l, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "b"]).unwrap();
+        assert!(push(&l, "main").unwrap().starts_with("„main“ gepusht"));
+        assert_eq!(git(&r, &["rev-parse", "main"]).unwrap(), git(&l, &["rev-parse", "HEAD"]).unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn abschluss_auftrag_einzeilig() {
+        let mut t = Task {
+            id: "x".into(), project_id: "p".into(), title: "T".into(), description: String::new(),
+            created_at: 0, state: TaskState::Started, session_id: None, claude_id: None, folders: vec![],
+            repo: None, worktree: None, branch: Some("ai-cockpit/t".into()), base_branch: Some("main".into()),
+            merged: false, finish: None, finish_error: None,
+        };
+        let p = finish_prompt(&t);
+        assert!(!p.contains('\n') && p.contains("main...HEAD") && p.contains("ai-cockpit/t"));
+        t.branch = None;
+        assert!(!finish_prompt(&t).contains('\n'));
     }
 
     #[test]

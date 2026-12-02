@@ -126,10 +126,20 @@ Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wah
 bearbeiten und starten bzw. fortsetzen.
 
 **Abschließen:**
+- **✓ Abschließen** (in „Prüfen“, empfohlen): erledigt den Rest in einem Rutsch.
+  1. Claude bekommt in der Sitzung den Auftrag für ein **vollständiges Review** aller Änderungen des Branches,
+     behebt gefundene Probleme, lässt Tests/Builds laufen und **committet**. Die Karte zeigt „🔍 Abschluss: Review läuft“.
+     Rückfragen stellt Claude dabei wie gewohnt (Spalte „Rückfrage“).
+  2. Ist Claude fertig, **führt das Cockpit den Branch zusammen** (wie „Übernehmen“) und **pusht** den Ziel-Branch:
+     in seinen Upstream, sonst nach `origin`. Ohne Remote wird nicht gepusht.
+  3. Eine Mac-Mitteilung meldet das Ergebnis. Klappt etwas nicht (z. B. noch nicht committete Änderungen, Konflikt,
+     Push abgelehnt), steht der Grund rot auf der Karte; dann in der Sitzung klären und erneut abschließen.
+  Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
+  fortgesetzt. **⏹** bricht den Abschluss ab (die Sitzung läuft weiter).
 - **⤵ Übernehmen:** führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
   Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten bricht es ab, ohne etwas zu
-  ändern. Dann Claude in der Sitzung bitten, den Konflikt zu lösen.
-- **✓ Erledigt:** abschließen ohne Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
+  ändern. Dann Claude in der Sitzung bitten, den Konflikt zu lösen. Ohne Review, ohne Push.
+- **Erledigt:** nur als erledigt markieren, ohne Review und Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**.
 
 ## 6. Einstellungen

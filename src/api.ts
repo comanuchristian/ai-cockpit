@@ -72,6 +72,10 @@ export interface Task {
   branch: string | null;
   baseBranch: string | null;
   merged: boolean;
+  /** „Abschließen“ läuft: Auftrag geschickt bzw. Claude prüft und committet */
+  finish: "requested" | "reviewing" | null;
+  /** Letzter Fehler beim Abschließen */
+  finishError: string | null;
 }
 
 /** Stand der Aktualisierung (siehe src-tauri/src/update.rs) */
@@ -128,6 +132,9 @@ export const api = {
   /** Ersten Commit im Repo der Aufgabe anlegen (Fehler "NO_COMMIT" von startTask). */
   initialCommit: (id: string) => invoke<string>("initial_commit", { id }),
   mergeTask: (id: string) => invoke<string>("merge_task", { id }),
+  /** Review + Commit durch Claude, danach automatisch zusammenführen und pushen */
+  finishTask: (id: string) => invoke<void>("finish_task", { id }),
+  cancelFinish: (id: string) => invoke<void>("cancel_finish", { id }),
   deleteTask: (id: string) => invoke<void>("delete_task", { id }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   startUpdate: () => invoke<void>("start_update"),

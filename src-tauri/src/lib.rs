@@ -249,6 +249,8 @@ pub fn run() {
             tasks::start_task,
             tasks::initial_commit,
             tasks::merge_task,
+            tasks::finish_task,
+            tasks::cancel_finish,
             tasks::delete_task,
             update::check_update,
             update::start_update,

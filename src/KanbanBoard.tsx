@@ -9,7 +9,7 @@ const COLUMNS: { id: Column; label: string; hint: string }[] = [
   { id: "open", label: "Offen", hint: "Noch nicht gestartet" },
   { id: "working", label: "In Arbeit", hint: "Claude arbeitet" },
   { id: "question", label: "Rückfrage", hint: "Claude wartet auf dich" },
-  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und übernehmen" },
+  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und abschließen (Review, Commit, Push)" },
   { id: "done", label: "Erledigt", hint: "" },
 ];
 
@@ -82,6 +82,22 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
       await message(msg, { title: "Zusammengeführt" });
     });
 
+  const finish = (t: Task) =>
+    run(t.id, async () => {
+      const ok = await ask(
+        `Aufgabe „${t.title}“ abschließen?\n\n` +
+          (t.worktree
+            ? "1. Claude macht in der Sitzung ein vollständiges Review, behebt Probleme und committet.\n" +
+              "2. Danach führt das Cockpit den Branch automatisch ins Haupt-Repository zusammen und pusht " +
+              "(wenn ein Remote eingerichtet ist). Sitzung und Worktree werden entfernt."
+            : "Claude macht in der Sitzung ein vollständiges Review und behebt Probleme. Danach wird die Aufgabe als erledigt markiert."),
+        { title: "Abschließen", kind: "info", okLabel: "Abschließen", cancelLabel: "Abbrechen" }
+      );
+      if (!ok) return;
+      await api.finishTask(t.id);
+      setSelected(t.id);
+    });
+
   const remove = (t: Task) =>
     run(t.id, async () => {
       const ok = await ask(
@@ -111,7 +127,9 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           {t.branch && !t.merged && <span title={t.worktree ?? ""}>⎇ {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span>✓ zusammengeführt</span>}
           {t.state !== "open" && !t.branch && !t.merged && <span>ohne Worktree</span>}
+          {t.finish && <span>🔍 Abschluss: Review läuft</span>}
         </div>
+        {t.finishError && <div className="kanban-card-error">{t.finishError}</div>}
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === t.id && <span className="muted small">…</span>}
           {col === "open" && (
@@ -120,9 +138,29 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             </button>
           )}
           {col === "review" && !s && t.state === "started" && <button onClick={() => start(t)}>▶ Weiter</button>}
-          {col === "review" && t.worktree && <button onClick={() => merge(t)}>⤵ Übernehmen</button>}
+          {col === "review" && !t.finish && !t.merged && (
+            <button
+              className="primary"
+              title="Review und Commit durch Claude, dann zusammenführen und pushen"
+              onClick={() => finish(t)}
+            >
+              ✓ Abschließen
+            </button>
+          )}
+          {t.finish && (
+            <button title="Abschluss abbrechen (Sitzung läuft weiter)" onClick={() => run(t.id, () => api.cancelFinish(t.id))}>
+              ⏹
+            </button>
+          )}
+          {col === "review" && t.worktree && (
+            <button title="Ohne Review zusammenführen, nicht pushen" onClick={() => merge(t)}>
+              ⤵ Übernehmen
+            </button>
+          )}
           {col === "review" && (
-            <button onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}>✓ Erledigt</button>
+            <button title="Nur als erledigt markieren" onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}>
+              Erledigt
+            </button>
           )}
           {col === "done" && !t.merged && t.worktree && <button onClick={() => merge(t)}>⤵ Übernehmen</button>}
           {col === "done" && (
