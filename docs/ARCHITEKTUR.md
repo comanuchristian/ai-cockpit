@@ -174,6 +174,21 @@ Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ei
 
 Für die Community folgt später der Tauri-Updater mit signierten GitHub Releases.
 
+## Veröffentlichen (GitHub-Releases)
+
+`.github/workflows/release.yml` läuft bei einem Tag `v*` (oder von Hand mit Tag-Angabe):
+- Job `build` (Matrix `macos-latest`, `windows-latest`): `npm ci`, dann
+  macOS `tauri build --target universal-apple-darwin --bundles dmg` mit `signingIdentity "-"` (ad hoc signiert,
+  kein Apple-Zertifikat nötig; ohne Signatur meldet macOS heruntergeladene Apps als „beschädigt“),
+  Windows `tauri build --bundles nsis`. Die Pakete werden in `AI-Cockpit-macOS.dmg` bzw.
+  `AI-Cockpit-Windows-Setup.exe` umbenannt (feste Namen für `releases/latest/download/…`-Links).
+- Job `release`: legt das Release mit automatischen Notizen an (falls nötig) und lädt beide Dateien hoch
+  (`gh release upload --clobber`, ein erneuter Lauf ersetzt sie).
+
+Solche Builds betten den Quellordner des CI-Rechners ein. Den gibt es beim Nutzer nicht, also ist
+`source_found` falsch, und der Einstellungsdialog zeigt statt des Update-Buttons einen Link auf die Releases
+(`RELEASES_URL` in `SettingsDialog.tsx`, geöffnet über `tauri-plugin-opener`).
+
 ## Ereignisse (Kern → Fenster)
 
 | Ereignis | Wann |

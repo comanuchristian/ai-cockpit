@@ -1,9 +1,13 @@
 import { useEffect } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
 import { THEMES, ThemeVariant } from "./themes";
 import { UpdateInfo } from "./api";
 import { systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
+
+/** Download-Seite der fertigen Pakete (vom Workflow `.github/workflows/release.yml` erzeugt). */
+const RELEASES_URL = "https://github.com/comanuchristian/ai-cockpit/releases/latest";
 
 const APPEARANCES: { id: Appearance; icon: IconName; label: string; hint: string }[] = [
   { id: "system", icon: "monitor", label: "System", hint: `folgt ${systemName} (hell am Tag, dunkel bei Nacht)` },
@@ -104,7 +108,13 @@ export function SettingsDialog({
               Entwicklungsversion – sie aktualisiert sich über <code>npm run app:dev</code> selbst.
             </p>
           ) : update && !update.sourceFound ? (
-            <p className="muted small">Quellcode nicht gefunden ({update.sourceDir}), Aktualisieren nicht möglich.</p>
+            <p className="muted small">
+              Installiert aus einem Download (Quellcode nicht auf diesem Rechner). Neue Versionen gibt es unter{" "}
+              <a href="#" onClick={(e) => { e.preventDefault(); openUrl(RELEASES_URL); }}>
+                GitHub-Releases
+              </a>
+              .
+            </p>
           ) : (
             <div className="actions" style={{ alignItems: "center" }}>
               <span className="muted small" style={{ flex: 1 }}>

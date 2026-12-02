@@ -63,6 +63,14 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `cargo check --target x86_64-pc-windows-msvc` auf dem Mac geprüft (ohne Warnungen).
       **Noch offen:** Test auf einem echten Windows-Rechner (Start, Claude-Sitzung, Hook-Status, Kanban-Worktree,
       Prüfauftrag); falls Claude Hooks dort in PowerShell ausführt, braucht der Hook-Befehl ein vorangestelltes `&`.
+- [x] Download für Mac und Windows (02.12.): Workflow `.github/workflows/release.yml` baut bei einem Tag `v*` auf
+      GitHub das `.dmg` (universal, ad hoc signiert) und den Windows-Installer (NSIS) und hängt sie mit festen Namen
+      an ein Release. Feste Links für die Website:
+      `https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-macOS.dmg` und
+      `…/AI-Cockpit-Windows-Setup.exe`. README-Abschnitt „Installieren“ (inkl. Hinweisen zu Gatekeeper/SmartScreen),
+      Einstellungsdialog verlinkt bei heruntergeladenen Versionen auf die Releases.
+      **Noch offen:** erstes Release auslösen (`git tag v0.1.0 && git push origin v0.1.0`) und Lauf prüfen;
+      danach auf der Website des Entwicklers (`produkte.html#ai-cockpit`) zwei Download-Buttons mit diesen Links setzen.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

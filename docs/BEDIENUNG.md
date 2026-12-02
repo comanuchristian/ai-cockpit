@@ -165,6 +165,11 @@ In der Entwicklungsversion (`npm run app:dev`) gibt es das nicht, sie aktualisie
 Unter Windows gibt es den Button noch nicht: dort `npm run app:build:windows` ausführen und den Installer aus
 `src-tauri/target/release/bundle/nsis/` starten.
 
+**Heruntergeladene Version** (`.dmg` bzw. `Setup.exe` von GitHub-Releases, siehe README „Installieren“): Sie hat
+keinen Quellcode auf dem Rechner und damit keinen Update-Button. Unter Zahnrad → „Version“ steht stattdessen ein Link
+zu den Releases; die neue Version herunterladen und über die alte installieren. Projekte, Einstellungen und
+Sitzungen bleiben erhalten.
+
 ## 8. Speicher
 
 AI-Cockpit begrenzt den Verlauf bewusst: höchstens 4 MB pro Sitzung im Kern und 5.000 Zeilen pro Terminal-Ansicht.
