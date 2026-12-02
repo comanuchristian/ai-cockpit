@@ -71,8 +71,13 @@ export function TerminalView({ sessionId, visible }: Props) {
       file
         .arrayBuffer()
         .then((buf) => api.savePastedImage(bytesToB64(new Uint8Array(buf)), file.type))
-        .then((path) => term.paste(path))
-        .catch((err) => term.write(`\r\n\x1b[31mBild nicht eingefügt: ${err}\x1b[0m\r\n`));
+        .then((path) => {
+          // Sitzung inzwischen geschlossen: nichts mehr einfügen
+          if (!disposed) term.paste(path);
+        })
+        .catch((err) => {
+          if (!disposed) term.write(`\r\n\x1b[31mBild nicht eingefügt: ${err}\x1b[0m\r\n`);
+        });
     };
     ref.current!.addEventListener("paste", onPaste, true);
     const pasteEl = ref.current!;
