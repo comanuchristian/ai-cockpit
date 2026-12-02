@@ -108,6 +108,12 @@ export interface UpdateInfo {
   available: boolean;
   builtAt: number;
   changedFiles: number;
+  /** "source": aus dem Quellcode bauen (macOS); "release": Installer von GitHub (Windows) */
+  mode: "source" | "release";
+  /** Laufende Version, z. B. "0.1.1" */
+  version: string;
+  /** Neueste Version auf GitHub (nur "release"), null = unbekannt/offline */
+  latest: string | null;
   building: boolean;
   ready: boolean;
   error: string | null;
