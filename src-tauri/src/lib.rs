@@ -1,5 +1,6 @@
 mod archive;
 mod indicators;
+mod paste;
 pub mod platform;
 mod reminders;
 mod sessions;
@@ -282,6 +283,7 @@ pub fn run() {
             start_temp_terminal,
             keep_session,
             write_session,
+            paste::save_pasted_image,
             resize_session,
             session_buffer,
             close_session,

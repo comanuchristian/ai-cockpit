@@ -47,6 +47,10 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
   (Stecknadel) wird daraus ein dauerhaftes Terminal.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
+- **Bilder einfügen:** Ein Bild in der Zwischenablage (z. B. Bildschirmfoto mit ⌘⇧⌃4) mit **⌘V** (Windows: **Strg+V**)
+  ins Terminal einfügen. AI-Cockpit legt es als Datei im Temp-Ordner ab und fügt den Pfad ein; Claude Code hängt das
+  Bild daraus an („[Image #1]“). Abgelegte Bilder werden nach einem Tag gelöscht. Enthält die Zwischenablage auch Text,
+  wird der Text eingefügt.
 - **Beenden:** ✕ an der Sitzung.
 - **App beenden:** Die Sitzungen enden mit der App, werden beim nächsten Start aber **automatisch fortgesetzt**:
   Claude-Gespräche mit ihrem Verlauf (`claude --resume`), Terminals als neue Shell im selben Ordner.
