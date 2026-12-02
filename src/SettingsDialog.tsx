@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
 import { THEMES, ThemeVariant } from "./themes";
 import { UpdateInfo } from "./api";
-import { systemName, trayName } from "./platform";
+import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 
 const APPEARANCES: { id: Appearance; icon: IconName; label: string; hint: string }[] = [
@@ -104,7 +104,11 @@ export function SettingsDialog({
               Entwicklungsversion – sie aktualisiert sich über <code>npm run app:dev</code> selbst.
             </p>
           ) : update && !update.sourceFound ? (
-            <p className="muted small">Quellcode nicht gefunden ({update.sourceDir}), Aktualisieren nicht möglich.</p>
+            <p className="muted small">
+              {isMac
+                ? "Installierte Version ohne Quellcode. Neue Versionen: den Installationsbefehl erneut ausführen."
+                : "Installierte Version ohne Quellcode. Neue Versionen: den neuen Installer ausführen."}
+            </p>
           ) : (
             <div className="actions" style={{ alignItems: "center" }}>
               <span className="muted small" style={{ flex: 1 }}>

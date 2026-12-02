@@ -23,3 +23,6 @@ CLAUDE.local.md
 *.njsproj
 *.sln
 *.sw?
+
+# Release-Ausgabe von scripts/release.sh
+release
