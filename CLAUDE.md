@@ -25,7 +25,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src-tauri/src/archive.rs` | Archiv: Einträge, Fälligkeit, Claude im Hintergrund fragen (`--fork-session --no-session-persistence`) |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter (jede Minute: Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht, Zusammenführen |
-| `src-tauri/src/update.rs` | Aktualisieren per Button: Quellcode-Fingerabdruck (`source_hash.rs`, eingebettet von `build.rs`), bauen, Paket tauschen, neu starten |
+| `src-tauri/src/update.rs` | Aktualisieren per Button: macOS aus dem Quellcode (Fingerabdruck `source_hash.rs`, bauen, Paket tauschen); Windows über GitHub-Releases (Installer laden, still installieren); neu starten |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows (Shell/`claude`, Hook-Befehl, `--hook`-Modus); Gegenstück `src/platform.ts` |
 | `src-tauri/src/indicators.rs` | Menüleiste (◆ ?Rückfragen ⟳arbeiten ✓fertig + Sitzungsmenü) und Dock-Zahl |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |

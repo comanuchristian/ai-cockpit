@@ -75,6 +75,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       „Could not reset index file to revision 'HEAD'“ ab (260-Zeichen-Grenze, Worktree liegt tiefer als das Repo).
       Git läuft unter Windows jetzt mit `core.longpaths=true` (Aufruf + Repo-Konfiguration); ein gescheiterter
       Versuch räumt Worktree und Branch wieder ab.
+- [x] Windows: Aktualisieren per Button (02.12., ab 0.1.2): Prüft das neueste GitHub-Release (Umleitung von
+      `/releases/latest`, 15 min Zwischenspeicher), lädt `AI-Cockpit-Windows-Setup.exe` und installiert beim Neustart
+      still (`/S`) per PowerShell, danach Neustart. Version auf 0.1.2 gesetzt. **Noch offen:** Test auf echtem Windows
+      (erst möglich, wenn nach 0.1.2 eine weitere Version veröffentlicht ist).
 - [x] Landingpage + Installation (02.12.): `website/ai-cockpit.html` (im Stil der Firmenwebsite, nutzt deren CSS/JS),
       Installationsskript `website/ai-cockpit/install.sh` (`curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash`:
       Version aus `latest.txt`, SHA-256-Prüfung, laufende App auf Nachfrage beenden, Tausch in `/Applications`, Hinweis

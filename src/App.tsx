@@ -647,7 +647,7 @@ export default function App() {
           update.info?.ready
             ? <><Icon name="restart" /> Update bereit – neu starten</>
             : update.info?.building
-              ? <><Icon name="hourglass" /> Update wird gebaut …</>
+              ? <><Icon name="hourglass" /> Update wird {update.info.mode === "release" ? "geladen" : "gebaut"} …</>
               : update.info?.available
                 ? <><Icon name="update" /> Update verfügbar</>
                 : null
