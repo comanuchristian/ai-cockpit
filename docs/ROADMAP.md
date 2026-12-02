@@ -133,7 +133,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Auswahl per Rechtsklick im Baum oder in der Projekt-/Ordneransicht, Projekte erben die Farbe ihres Ordners.
       Sichtbar am Baumsymbol, als Streifen an Sitzungs- und Archivzeilen, im Kopf der Sitzung und in der
       Kanban-Gesamtübersicht als eingefärbtes Projektsymbol (kein Streifen, den nutzt dort die Spalte „Rückfrage“).
-      Noch nicht in der Menüleiste (Sitzungsmenü; macOS-Menüs können keine Textfarben).
+      Noch nicht in der Menüleiste (Sitzungsmenü; die Tauri-Menüs bieten keine Textfarben).
       Entscheidung: feste Palette statt Farbwähler und unabhängig vom Farbschema, damit ein Projekt überall gleich
       aussieht; Anzeige als Streifen, damit sie nicht mit den Statusfarben (Punkt) verwechselt wird.
       Test: `farbe_optional_und_abwaertskompatibel` (`store.rs`). Nur per Typprüfung/Tests geprüft, **noch in der
