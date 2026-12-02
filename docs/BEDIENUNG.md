@@ -135,6 +135,11 @@ Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wah
 **Chatten:** Klick auf eine Karte öffnet rechts die Sitzung. Ohne laufende Sitzung lässt sich dort die Aufgabe
 bearbeiten und starten bzw. fortsetzen.
 
+**Rückfragen mit Auswahl:** Stellt Claude Fragen mit Antwortmöglichkeiten, zeigt die Karte in der Spalte *Rückfrage*
+alle Fragen samt Optionen, auch wenn es mehrere sind (○ = eine Antwort, ☐ = mehrere möglich). Geöffnet steht die
+Liste zusätzlich mit den Erklärungen der Optionen über dem Terminal. Geantwortet wird im Terminal (Pfeiltasten oder
+Zahl, dann Enter); danach verschwindet die Liste.
+
 **Abschließen:**
 - **⤵ Übernehmen:** erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
   steht auf der Karte „keine Änderungen“). Führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach

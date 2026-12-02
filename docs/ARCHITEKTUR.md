@@ -95,6 +95,9 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
   | `Notification` mit `idle_prompt` (60-s-Erinnerung) | keine Änderung |
   | `SessionEnd` | beendet |
 
+  Bei `PreToolUse` mit `AskUserQuestion` übernimmt der Kern `tool_input.questions` (Frage, Stichwort, `multiSelect`,
+  Optionen) in `SessionInfo.questions` (`questions_for_event`). Jedes Ereignis, das nicht selbst Rückfrage ist
+  (Antwort `PostToolUse`, neue Eingabe, `Stop`, Ende), leert die Liste. Die Kanban-Karte und der Chat-Bereich zeigen sie an.
   Ereignisse mit `session_id` aktualisieren die gemerkte Claude-Gesprächs-ID (wichtig nach `/clear`).
 - **Terminals** (`agent: "shell"`) bekommen keine Hooks und bleiben auf `starting`; die Oberfläche zeigt sie als
   „Terminal“ (`statusLabel`) und zählt sie nicht als „arbeitet“.

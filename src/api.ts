@@ -27,6 +27,18 @@ export interface SessionInfo {
   snoozedUntil: number;
   /** Temporäres Terminal (ein-/ausklappbar, nicht in der Übersicht) */
   temporary: boolean;
+  /** Offene Rückfrage von Claude (AskUserQuestion), sonst leer */
+  questions: Question[];
+}
+
+/** Eine Frage, die Claude mit Antwortmöglichkeiten stellt */
+export interface Question {
+  question: string;
+  /** Kurzes Stichwort zur Frage */
+  header: string;
+  /** Mehrfachauswahl möglich (sonst genau eine Antwort) */
+  multiSelect: boolean;
+  options: { label: string; description: string }[];
 }
 
 /** Archivierte Sitzung mit Wiedervorlage (siehe src-tauri/src/archive.rs) */

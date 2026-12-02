@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { api, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
+import { api, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey } from "./platform";
 import { Icon } from "./Icons";
@@ -115,7 +115,11 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           {s && <span className={`dot ${s.status}`} title={STATUS_LABEL[s.status]} />}
           {t.title}
         </div>
-        {t.description && <div className="kanban-card-desc">{t.description}</div>}
+        {col === "question" && s?.questions?.length ? (
+          <QuestionList questions={s.questions} compact />
+        ) : (
+          t.description && <div className="kanban-card-desc">{t.description}</div>
+        )}
         <div className="kanban-card-meta">
           {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
@@ -205,6 +209,12 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
               <Icon name="x" />
             </button>
           </div>
+          {running && session!.questions?.length > 0 && (
+            <div className="kanban-questions">
+              <QuestionList questions={session!.questions} />
+              <div className="muted small">Antworten im Terminal darunter: Pfeiltasten oder Zahl, dann Enter.</div>
+            </div>
+          )}
           {running ? (
             <div className="terminals">
               <TerminalView key={session!.id} sessionId={session!.id} visible />
@@ -219,6 +229,36 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Offene Rückfragen von Claude mit allen Antwortmöglichkeiten auf einen Blick. */
+function QuestionList({ questions, compact }: { questions: Question[]; compact?: boolean }) {
+  return (
+    <div className={"question-list" + (compact ? " compact" : "")}>
+      {questions.map((q, i) => (
+        <div key={i} className="question">
+          <div className="question-text">
+            {questions.length > 1 && <span className="question-no">{i + 1}.</span>}
+            {q.question}
+            <span className="question-kind" title={q.multiSelect ? "Mehrere Antworten möglich" : "Eine Antwort"}>
+              {q.multiSelect ? "Mehrfachauswahl" : "Einfachauswahl"}
+            </span>
+          </div>
+          <ol className="question-options">
+            {q.options.map((o, j) => (
+              <li key={j}>
+                <span className="question-mark">{q.multiSelect ? "☐" : "○"}</span>
+                <span>
+                  {o.label}
+                  {!compact && o.description && <span className="muted"> – {o.description}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
     </div>
   );
 }
