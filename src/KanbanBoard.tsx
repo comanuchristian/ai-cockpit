@@ -41,6 +41,8 @@ interface Props {
 export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject }: Props) {
   const overview = !project;
   const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
+  // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
+  const projectExists = (id: string) => nodes.some((n) => n.id === id);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -142,16 +144,23 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
           t.description && <div className="kanban-card-desc">{t.description}</div>
         )}
         {overview && (
-          <div className="kanban-card-project" title={`Projekt: ${projectName(t.projectId)} – klicken zum Öffnen`}>
-            <button
-              className="link-button with-icon"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenProject?.(t.projectId);
-              }}
-            >
-              <Icon name="project" /> {projectName(t.projectId)}
-            </button>
+          <div className="kanban-card-project">
+            {projectExists(t.projectId) ? (
+              <button
+                className="link-button"
+                title={`Projekt: ${projectName(t.projectId)} – klicken zum Öffnen`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenProject?.(t.projectId);
+                }}
+              >
+                <Icon name="project" /> <span className="ellipsis">{projectName(t.projectId)}</span>
+              </button>
+            ) : (
+              <span className="muted">
+                <Icon name="project" /> {projectName(t.projectId)}
+              </span>
+            )}
           </div>
         )}
         <div className="kanban-card-meta">

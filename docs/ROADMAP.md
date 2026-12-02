@@ -88,6 +88,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Projektauswahl. Kein Backend-Umbau nötig (`KanbanBoard` mit `project = null`).
       Entscheidung: dasselbe Board wiederverwenden statt eigener Übersichtskomponente, damit alle Aktionen
       (Starten, Abschließen, Übernehmen, Konflikte) an einer Stelle gepflegt werden.
+      Aufgaben gelöschter Projekte (bleiben in `tasks.json`) erscheinen dort als „(Projekt gelöscht)“ ohne Link und
+      lassen sich löschen; Starten scheitert bei ihnen mit Meldung.
       **Noch offen:** in `npm run app:dev` ansehen (bisher nur Typprüfung); Kanban auch für Ordner (Bereiche) und
       ein Projektfilter im Gesamt-Board wären mögliche nächste Schritte.
 
