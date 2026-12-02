@@ -80,6 +80,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (auch mehrere Fragen, Einfach-/Mehrfachauswahl) stehen auf der Karte und über dem Terminal der Aufgabe.
       Antworten weiterhin im Terminal; Antworten per Klick wäre ein möglicher nächster Schritt.
 
+- [x] Kanban: Abschließen (02.12.): Button „✓ Abschließen“ in „Prüfen“ schickt Claude den Auftrag für ein
+      vollständiges Review mit Commit; ist Claude fertig, führt das Cockpit den Branch zusammen und pusht den
+      Ziel-Branch (Upstream bzw. `origin`). Fehler stehen auf der Karte und kommen als Mitteilung. Startnachrichten
+      gehen jetzt auch beim Fortsetzen einer Sitzung (`initial_prompt` mit `--resume`). Tests: `pushen`,
+      `abschluss_auftrag_einzeilig`. **Noch im echten Ablauf testen** (Dev-Version).
+
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
 - **Arbeitsweise seit 02.12.:** AI-Cockpit wird in AI-Cockpit entwickelt. Gearbeitet wird in der installierten
@@ -108,6 +114,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
   Werkzeugen und Freigaben ab; im Hintergrund kann niemand Erlaubnis-Abfragen bestätigen.
 - Kanban: Zusammenführen geht in den gerade ausgecheckten Branch des Haupt-Repos; bei Konflikten wird abgebrochen
   und nichts geändert (dann in der Sitzung lösen lassen). Kein Drag & Drop zwischen Spalten, Steuerung über Buttons.
+- Kanban-Abschluss: Beendet man die App (oder aktualisiert sie), während Claude das Review macht, wird der Abschluss
+  abgebrochen und muss neu angestoßen werden. Erkennt der Kern „arbeitet“ nicht (sehr schnelle Antwort innerhalb
+  von 0,4 s), bleibt die Karte auf „Review läuft“; dann „Abbrechen“ und erneut abschließen. Endet Claude mit einer Frage im
+  normalen Text, aber sauber committet, wird trotzdem zusammengeführt.
 - Nach `/clear` in einer Aufgabe merkt sich die Aufgabe noch die alte Gesprächs-ID für „Weiter“.
 - Bricht man Claude mit Esc ab, meldet Claude Code kein `Stop`. Die Sitzung zeigt dann „arbeitet“, bis die nächste Eingabe kommt.
 - Endet Claude mit einer Frage im normalen Text (ohne Auswahldialog), erscheint das als „fertig“, nicht als Rückfrage.

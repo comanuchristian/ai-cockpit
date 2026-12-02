@@ -86,6 +86,10 @@ export interface Task {
   branch: string | null;
   baseBranch: string | null;
   merged: boolean;
+  /** „Abschließen“ läuft: Auftrag geschickt bzw. Claude prüft und committet */
+  finish: "requested" | "reviewing" | null;
+  /** Letzter Fehler beim Abschließen */
+  finishError: string | null;
   /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
   hasChanges: boolean;
 }
@@ -145,6 +149,9 @@ export const api = {
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
   mergeTask: (id: string) => invoke<string>("merge_task", { id }),
+  /** Review + Commit durch Claude, danach automatisch zusammenführen und pushen */
+  finishTask: (id: string) => invoke<void>("finish_task", { id }),
+  cancelFinish: (id: string) => invoke<void>("cancel_finish", { id }),
   /** Claude in der Aufgabe die Konflikte lösen lassen (Fehler "MERGE_CONFLICT:…" von mergeTask). */
   resolveConflicts: (id: string, files: string[]) => invoke<void>("resolve_conflicts", { id, files }),
   deleteTask: (id: string) => invoke<void>("delete_task", { id }),

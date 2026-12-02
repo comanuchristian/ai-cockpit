@@ -211,6 +211,7 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .col-question .kanban-card { border-left: 3px solid var(--orange); }
 .kanban-card-title { font-weight: 600; display: flex; align-items: center; gap: 6px; word-break: break-word; }
 .kanban-card-desc { font-size: 12px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
+.kanban-card-error { font-size: 12px; color: var(--red); margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
 .kanban-card-meta { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kanban-card-meta:empty { display: none; }
 .kanban-card-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
