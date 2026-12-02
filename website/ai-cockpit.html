@@ -4,20 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI-Cockpit – alle KI-Agenten-Sitzungen in einem Cockpit | comanu</title>
-  <meta name="description" content="AI-Cockpit ist eine kostenlose Open-Source-App für macOS: Claude-Code-Sitzungen nach Projekten sortiert, mit Status auf einen Blick, Wiedervorlage und Kanban mit eigenen Git-Worktrees. Mit einem Befehl installiert.">
+  <meta name="description" content="AI-Cockpit ist eine kostenlose Open-Source-App für macOS und Windows: Claude-Code-Sitzungen nach Projekten sortiert, mit Status auf einen Blick, Wiedervorlage und Kanban mit eigenen Git-Worktrees. Mit einem Befehl installiert.">
   <link rel="canonical" href="https://comanu.de/ai-cockpit">
   <!-- Open Graph -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://comanu.de/ai-cockpit">
   <meta property="og:title" content="AI-Cockpit – alle KI-Agenten-Sitzungen in einem Cockpit">
-  <meta property="og:description" content="Kostenlose Open-Source-App für macOS: Claude-Code-Sitzungen nach Projekten sortiert, mit Status auf einen Blick. Mit einem Befehl installiert.">
+  <meta property="og:description" content="Kostenlose Open-Source-App für macOS und Windows: Claude-Code-Sitzungen nach Projekten sortiert, mit Status auf einen Blick.">
   <meta property="og:image" content="https://comanu.de/assets/img/og-image.png">
   <meta property="og:locale" content="de_DE">
   <meta property="og:site_name" content="comanu">
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="AI-Cockpit – alle KI-Agenten-Sitzungen in einem Cockpit">
-  <meta name="twitter:description" content="Kostenlose Open-Source-App für macOS: Claude-Code-Sitzungen nach Projekten sortiert, mit Status auf einen Blick.">
+  <meta name="twitter:description" content="Kostenlose Open-Source-App für macOS und Windows: Claude-Code-Sitzungen nach Projekten sortiert, mit Status auf einen Blick.">
   <meta name="twitter:image" content="https://comanu.de/assets/img/og-image.png">
   <link rel="icon" type="image/png" href="assets/img/logo/signet_favicon.png">
   <link rel="apple-touch-icon" href="assets/img/logo/signet_iOS_touch.png">
@@ -35,7 +35,7 @@
         "name": "AI-Cockpit",
         "description": "Projektorientiertes Cockpit für KI-Agenten-Sitzungen (Claude Code): Sitzungen nach Projekten sortiert, Status aus Claude-Code-Hooks, Archiv mit Wiedervorlage, Kanban mit eigenen Git-Worktrees.",
         "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "macOS",
+        "operatingSystem": "macOS, Windows",
         "url": "https://comanu.de/ai-cockpit",
         "downloadUrl": "https://comanu.de/ai-cockpit/install.sh",
         "license": "https://opensource.org/licenses/MIT",
@@ -46,7 +46,7 @@
         "featureList": [
           "Projektbaum mit verschachtelten Ordnern und mehreren Verzeichnissen je Projekt",
           "Status jeder Sitzung aus Claude-Code-Hooks: Rückfrage, arbeitet, fertig",
-          "Menüleiste, Dock-Zahl und Mac-Mitteilungen",
+          "Menüleiste, Dock-Zahl und Mac-Mitteilungen (Windows: Infobereich der Taskleiste)",
           "Archiv mit Wiedervorlage und Prüfauftrag",
           "Kanban je Projekt, jede Aufgabe in einem eigenen Git-Worktree",
           "Begrenzter Speicher je Sitzung"
@@ -88,7 +88,7 @@
       <nav class="crumbs" aria-label="Brotkrumen"><a href="index.html">Startseite</a> / <a href="produkte.html">Produkte</a> / <span>AI-Cockpit</span></nav>
       <div class="split ac-hero">
         <div>
-          <span class="kicker">Open Source · kostenlos · macOS</span>
+          <span class="kicker">Open Source · kostenlos · macOS &amp; Windows</span>
           <h1 id="h-seite">Alle KI&#8209;Agenten. <span class="accent">Ein Cockpit.</span></h1>
           <span class="bar"></span>
           <p class="lead">Wer mit mehreren Claude-Code-Sitzungen gleichzeitig arbeitet, verliert schnell den Überblick: Welche wartet auf mich, welche ist fertig, zu welchem Projekt gehört dieses Terminal? AI-Cockpit sortiert alle Sitzungen nach Projekten – so, wie Sie ohnehin arbeiten – und zeigt auf einen Blick, wo Sie gebraucht werden.</p>
@@ -96,7 +96,7 @@
             <a href="#installieren" class="btn btn-light">Jetzt installieren <span class="arr"></span></a>
             <a href="#funktionen" class="btn btn-ghost">Was es kann</a>
           </div>
-          <p class="ac-meta" id="versionHint">MIT-Lizenz · für Apple Silicon und Intel</p>
+          <p class="ac-meta" id="versionHint">MIT-Lizenz · Mac (Apple Silicon und Intel) und Windows</p>
         </div>
 
         <!-- Nachgebaute Oberfläche (kein Bildschirmfoto): zeigt Projektbaum und Sitzungsübersicht -->
@@ -158,7 +158,7 @@
         <div class="card reveal" style="--i:2"><span class="card-icon" aria-hidden="true">06</span><h3>Fortsetzen nach Neustart</h3><p>Beim Beenden werden alle Sitzungen gespeichert und beim nächsten Start mit <code>claude --resume</code> fortgesetzt.</p></div>
         <div class="card reveal" style="--i:0"><span class="card-icon" aria-hidden="true">07</span><h3>Eigene Fenster</h3><p>Jede Sitzung lässt sich in ein eigenes Fenster lösen, etwa für den zweiten Bildschirm.</p></div>
         <div class="card reveal" style="--i:1"><span class="card-icon" aria-hidden="true">08</span><h3>Zehn Farbschemata</h3><p>Hell und dunkel, inklusive Terminalfarben – von GitHub über Solarized bis Dracula. Auf Wunsch folgt das Cockpit dem Erscheinungsbild von macOS.</p></div>
-        <div class="card reveal" style="--i:2"><span class="card-icon" aria-hidden="true">09</span><h3>Läuft nur bei Ihnen</h3><p>Kein Konto, kein Server, keine Messung. AI-Cockpit selbst sendet nichts – es startet nur Claude Code auf Ihrem Mac.</p></div>
+        <div class="card reveal" style="--i:2"><span class="card-icon" aria-hidden="true">09</span><h3>Läuft nur bei Ihnen</h3><p>Kein Konto, kein Server, keine Messung. AI-Cockpit selbst sendet nichts – es startet nur Claude Code auf Ihrem Rechner.</p></div>
       </div>
     </div>
   </section>
@@ -169,8 +169,9 @@
       <span class="kicker reveal">Installieren</span>
       <h2 class="title reveal" id="h-installieren">In einer Minute <span class="accent">startklar</span></h2>
       <span class="bar reveal-bar"></span>
-      <p class="intro reveal">Sie brauchen einen Mac mit macOS 11 oder neuer und <a href="https://docs.anthropic.com/de/docs/claude-code/overview" target="_blank" rel="noopener">Claude Code</a>. Das Installationsskript prüft beides und sagt Bescheid, falls etwas fehlt.</p>
+      <p class="intro reveal">Sie brauchen einen Mac mit macOS 11 oder neuer bzw. einen PC mit Windows 10/11 und <a href="https://docs.anthropic.com/de/docs/claude-code/overview" target="_blank" rel="noopener">Claude Code</a>. <a href="#windows">Direkt zu Windows</a></p>
 
+      <h3 class="ac-os reveal" id="mac">Mac</h3>
       <ol class="ac-steps">
         <li class="reveal" style="--i:0">
           <h3>Terminal öffnen</h3>
@@ -190,9 +191,26 @@
         </li>
       </ol>
 
+      <h3 class="ac-os reveal" id="windows">Windows 10/11</h3>
+      <ol class="ac-steps">
+        <li class="reveal" style="--i:0">
+          <h3>Installer herunterladen</h3>
+          <p><a class="btn btn-light" href="https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-Windows-Setup.exe">Für Windows herunterladen <span class="arr"></span></a></p>
+          <p>Immer die neueste Version, bereitgestellt über GitHub-Releases.</p>
+        </li>
+        <li class="reveal" style="--i:1">
+          <h3>Installer ausführen</h3>
+          <p>Der Installer ist noch nicht signiert. Zeigt Windows „Der Computer wurde durch Windows geschützt“: auf <b>Weitere Informationen</b> und dann <b>Trotzdem ausführen</b> klicken.</p>
+        </li>
+        <li class="reveal" style="--i:2">
+          <h3>AI-Cockpit starten</h3>
+          <p>Über das Startmenü. Der Status aller Sitzungen steht zusätzlich im Infobereich der Taskleiste.</p>
+        </li>
+      </ol>
+
       <div class="grid-2 ac-alt">
         <div class="card reveal" style="--i:0">
-          <h4 class="card-label">Ohne Terminal</h4>
+          <h4 class="card-label">Mac ohne Terminal</h4>
           <p class="card-sub">App als ZIP herunterladen</p>
           <p>Entpacken und <b>AI-Cockpit</b> in den Programme-Ordner ziehen. Die App ist noch nicht bei Apple notarisiert: Beim ersten Start deshalb mit <b>Rechtsklick → Öffnen</b> starten und bestätigen.</p>
           <p><a class="btn btn-ghost" id="zipLink" href="ai-cockpit/download/">ZIP herunterladen <span class="arr"></span></a></p>
@@ -200,13 +218,13 @@
         <div class="card reveal" style="--i:1">
           <h4 class="card-label">Für Entwickler</h4>
           <p class="card-sub">Aus dem Quellcode bauen</p>
-          <p>Mit Rust, Node.js ≥ 20 und den Xcode Command Line Tools:</p>
+          <p>Mit Rust, Node.js ≥ 20 und den Xcode Command Line Tools (Windows: Visual Studio Build Tools, <code>npm run app:build:windows</code>):</p>
           <div class="ac-cmd small"><code>npm install &amp;&amp; npm run app:build</code></div>
           <p>Gebaut aus dem Quellcode, erkennt die App Änderungen daran selbst und aktualisiert sich per Knopfdruck. Das öffentliche Repository auf GitHub folgt.</p>
         </div>
       </div>
 
-      <p class="ac-note reveal"><b>Aktualisieren:</b> denselben Befehl einfach erneut ausführen. Ihre Projekte, Einstellungen und Sitzungen bleiben erhalten.</p>
+      <p class="ac-note reveal"><b>Aktualisieren:</b> auf dem Mac denselben Befehl einfach erneut ausführen, unter Windows den neuen Installer. Ihre Projekte, Einstellungen und Sitzungen bleiben erhalten.</p>
     </div>
   </section>
 
@@ -220,11 +238,11 @@
       </div>
       <div class="faq">
         <details class="reveal" style="--i:0"><summary>Was kostet AI-Cockpit?</summary><div class="answer"><div><p>Nichts. AI-Cockpit ist Open Source unter der MIT-Lizenz. Für Claude Code selbst brauchen Sie ein Konto bei Anthropic (Abo oder API-Schlüssel) – daran ändert AI-Cockpit nichts.</p></div></div></details>
-        <details class="reveal" style="--i:1"><summary>Welche Daten verlassen meinen Mac?</summary><div class="answer"><div><p>Durch AI-Cockpit keine. Projekte, Einstellungen und Archiv liegen unter <code>~/Library/Application Support/de.neufeld.aicockpit/</code>. Claude Code kommuniziert wie gewohnt mit Anthropic.</p></div></div></details>
+        <details class="reveal" style="--i:1"><summary>Welche Daten verlassen meinen Rechner?</summary><div class="answer"><div><p>Durch AI-Cockpit keine. Projekte, Einstellungen und Archiv liegen unter <code>~/Library/Application Support/de.neufeld.aicockpit/</code> (Windows: <code>%APPDATA%\de.neufeld.aicockpit\</code>). Claude Code kommuniziert wie gewohnt mit Anthropic.</p></div></div></details>
         <details class="reveal" style="--i:2"><summary>Verändert AI-Cockpit meine Claude-Einstellungen?</summary><div class="answer"><div><p>Nein. Es startet Claude Code mit einer eigenen Hook-Datei (<code>--settings</code>). Außerhalb des Cockpits tun diese Hooks nichts, Ihre <code>~/.claude</code>-Einstellungen bleiben unverändert.</p></div></div></details>
-        <details class="reveal" style="--i:3"><summary>Gibt es AI-Cockpit für Windows oder Linux?</summary><div class="answer"><div><p>Noch nicht. Der Mac kommt zuerst; Windows ist geplant. Unterstützung für weitere Agenten wie Codex oder Gemini CLI ebenfalls.</p></div></div></details>
+        <details class="reveal" style="--i:3"><summary>Gibt es AI-Cockpit für Windows oder Linux?</summary><div class="answer"><div><p>Für Windows 10/11 ja, als Installer (siehe <a href="#windows">Installieren</a>). Statt Menüleiste und Dock zeigt dort der Infobereich der Taskleiste den Status, Tastenkürzel nutzen Strg statt ⌘. Linux ist noch nicht geplant; Unterstützung für weitere Agenten wie Codex oder Gemini CLI schon.</p></div></div></details>
         <details class="reveal" style="--i:4"><summary>Was ist ein Git-Worktree?</summary><div class="answer"><div><p>Eine zweite Arbeitskopie desselben Repositories in einem eigenen Ordner, auf einem eigenen Branch. So können mehrere Agenten gleichzeitig an verschiedenen Aufgaben arbeiten, ohne sich gegenseitig Dateien zu überschreiben.</p></div></div></details>
-        <details class="reveal" style="--i:5"><summary>Wie deinstalliere ich AI-Cockpit?</summary><div class="answer"><div><p>App aus dem Programme-Ordner in den Papierkorb ziehen. Wer auch die Daten entfernen möchte, löscht zusätzlich den Ordner <code>~/Library/Application Support/de.neufeld.aicockpit/</code>.</p></div></div></details>
+        <details class="reveal" style="--i:5"><summary>Wie deinstalliere ich AI-Cockpit?</summary><div class="answer"><div><p>Mac: App aus dem Programme-Ordner in den Papierkorb ziehen. Windows: Einstellungen → Apps → AI-Cockpit → Deinstallieren. Wer auch die Daten entfernen möchte, löscht zusätzlich den Ordner <code>~/Library/Application Support/de.neufeld.aicockpit/</code>.</p></div></div></details>
       </div>
     </div>
   </section>
@@ -274,7 +292,7 @@
         var get = function (k) { var m = t.match(new RegExp('^' + k + '=(.+)$', 'm')); return m ? m[1].trim() : ''; };
         var v = get('VERSION'), f = get('FILE');
         if (!/^[0-9A-Za-z.\-]+$/.test(v) || !/^[0-9A-Za-z.\-]+\.zip$/.test(f)) return;
-        document.getElementById('versionHint').textContent = 'Version ' + v + ' · MIT-Lizenz · für Apple Silicon und Intel';
+        document.getElementById('versionHint').textContent = 'Version ' + v + ' · MIT-Lizenz · Mac (Apple Silicon und Intel) und Windows';
         document.getElementById('zipLink').href = 'ai-cockpit/download/' + f;
       })
       .catch(function () {});

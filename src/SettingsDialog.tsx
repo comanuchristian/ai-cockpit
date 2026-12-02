@@ -1,9 +1,13 @@
 import { useEffect } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
 import { THEMES, ThemeVariant } from "./themes";
 import { UpdateInfo } from "./api";
 import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
+
+/** Download-Seite der fertigen Pakete (vom Workflow `.github/workflows/release.yml` erzeugt). */
+const RELEASES_URL = "https://github.com/comanuchristian/ai-cockpit/releases/latest";
 
 const APPEARANCES: { id: Appearance; icon: IconName; label: string; hint: string }[] = [
   { id: "system", icon: "monitor", label: "System", hint: `folgt ${systemName} (hell am Tag, dunkel bei Nacht)` },
@@ -105,9 +109,17 @@ export function SettingsDialog({
             </p>
           ) : update && !update.sourceFound ? (
             <p className="muted small">
-              {isMac
-                ? "Installierte Version ohne Quellcode. Neue Versionen: den Installationsbefehl erneut ausführen."
-                : "Installierte Version ohne Quellcode. Neue Versionen: den neuen Installer ausführen."}
+              {isMac ? (
+                "Installierte Version ohne Quellcode. Neue Versionen: den Installationsbefehl erneut ausführen."
+              ) : (
+                <>
+                  Installierte Version ohne Quellcode. Neue Versionen: den neuen Installer von{" "}
+                  <a href="#" onClick={(e) => { e.preventDefault(); openUrl(RELEASES_URL); }}>
+                    GitHub-Releases
+                  </a>{" "}
+                  ausführen.
+                </>
+              )}
             </p>
           ) : (
             <div className="actions" style={{ alignItems: "center" }}>

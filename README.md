@@ -17,7 +17,11 @@ Lebensbereichen sortiert, und ein Projekt kann aus **mehreren Ordnern** bestehen
 
 **Dokumentation:** [Bedienung](docs/BEDIENUNG.md) · [Architektur](docs/ARCHITEKTUR.md) · [Roadmap](docs/ROADMAP.md)
 
-## Installation (macOS)
+## Installation
+Mehr dazu und alle Wege auf [comanu.de/ai-cockpit](https://comanu.de/ai-cockpit). Voraussetzung ist jeweils
+[Claude Code](https://docs.anthropic.com/de/docs/claude-code/overview).
+
+### macOS
 Im Terminal:
 
 ```bash
@@ -25,9 +29,17 @@ curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash
 ```
 
 Das Skript lädt die aktuelle Version (Apple Silicon und Intel), prüft die Prüfsumme und legt die App nach
-`/Applications`. Aktualisieren: denselben Befehl erneut ausführen. Voraussetzung ist
-[Claude Code](https://docs.anthropic.com/de/docs/claude-code/overview). Mehr dazu und Download als ZIP:
-[comanu.de/ai-cockpit](https://comanu.de/ai-cockpit).
+`/Applications`. Aktualisieren: denselben Befehl erneut ausführen. Alternativ als ZIP von der Website oder als
+`.dmg` unter [GitHub-Releases](https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-macOS.dmg) (beim ersten Start *Rechtsklick → Öffnen* bzw.
+*Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“*).
+
+### Windows 10/11
+Installer herunterladen und ausführen:
+[AI-Cockpit-Windows-Setup.exe](https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-Windows-Setup.exe) (immer die neueste Version von
+[GitHub-Releases](https://github.com/comanuchristian/ai-cockpit/releases/latest)). Der Installer ist noch nicht
+signiert; zeigt SmartScreen „Der Computer wurde durch Windows geschützt“: *Weitere Informationen → Trotzdem ausführen*.
+Aktualisieren: den neuen Installer über die alte Version installieren. Projekte und Einstellungen bleiben erhalten.
+
 
 ## Funktionen (v0.1)
 - **Projektbaum wie ein Dateisystem:** Ordner beliebig verschachteln, per Drag & Drop verschieben, per Doppelklick umbenennen.
@@ -48,7 +60,7 @@ AI-Cockpit läuft auch unter Windows 10/11. Unterschiede zum Mac:
 - Der Status steht im **Infobereich der Taskleiste** (◆-Symbol unten rechts, Zähler im Tooltip, Klick zeigt das Sitzungsmenü). Eine Zahl am Taskleisten-Symbol wie im Dock gibt es nicht.
 - Tastenkürzel mit **Strg** statt ⌘ (z. B. Strg+, für die Einstellungen). Im Terminal kopiert Strg+C markierten Text (ohne Markierung bricht es wie gewohnt ab), Strg+V fügt ein.
 - Terminal-Sitzungen laufen in **PowerShell** (PowerShell 7, falls installiert). Claude Code wird direkt gestartet (`claude.exe` vom Installer oder `claude.cmd` von npm, gesucht im PATH).
-- **Aktualisieren per Button** gibt es noch nicht; neue Versionen baut man mit `npm run app:build:windows` und installiert sie mit dem erzeugten Installer.
+- **Aktualisieren per Button** gibt es noch nicht; neue Versionen lädt man unter Releases herunter oder baut sie mit `npm run app:build:windows` und installiert sie mit dem erzeugten Installer.
 
 Voraussetzungen: [Claude Code für Windows](https://code.claude.com/docs/en/setup) inkl. Git for Windows (Git Bash), Microsoft Edge WebView2 (bei Windows 11 vorhanden).
 
@@ -81,6 +93,21 @@ npm run tauri build   # alle Pakete des Systems (.app / .dmg bzw. .msi / .exe)
 scripts/release.sh    # macOS: Universal-App als ZIP + latest.txt für das Installationsskript (siehe website/README.md)
 cd src-tauri && cargo test   # Tests des Rust-Kerns
 ```
+
+### Neue Version veröffentlichen
+Mac (Installationsbefehl/ZIP auf comanu.de): `scripts/release.sh --upload`, siehe `website/README.md`.
+
+Windows (und zusätzlich `.dmg`): Der Workflow `.github/workflows/release.yml` baut auf GitHub das Mac-Paket (`.dmg`, universal) und den
+Windows-Installer (`.exe`) und hängt beide an ein Release. Auslöser ist ein Versions-Tag:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+oder von Hand unter *Actions → Release → Run workflow*. Die Dateien haben feste Namen
+(`AI-Cockpit-macOS.dmg`, `AI-Cockpit-Windows-Setup.exe`), damit Download-Links auf
+`…/releases/latest/download/<datei>` immer die neueste Version liefern. Vorher die Version in
+`package.json`, `src-tauri/tauri.conf.json` und `src-tauri/Cargo.toml` anheben.
 
 ### Produktiv- und Entwicklungsversion nebeneinander
 AI-Cockpit lässt sich gut in AI-Cockpit entwickeln. Dafür arbeitest du in der installierten
