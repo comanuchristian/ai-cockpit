@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { api, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
+import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey } from "./platform";
 import { Icon } from "./Icons";
+import { effectiveColor } from "./colors";
 
 type Column = "open" | "working" | "question" | "review" | "done";
 
@@ -11,7 +12,7 @@ const COLUMNS: { id: Column; label: string; hint: string }[] = [
   { id: "open", label: "Offen", hint: "Noch nicht gestartet" },
   { id: "working", label: "In Arbeit", hint: "Claude arbeitet" },
   { id: "question", label: "Rückfrage", hint: "Claude wartet auf dich" },
-  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und abschließen (Review, Commit, Push)" },
+  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und abschließen (Review, Doku, Commit, Push)" },
   { id: "done", label: "Erledigt", hint: "" },
 ];
 
@@ -27,13 +28,28 @@ function columnOf(t: Task, sessions: SessionInfo[]): Column {
 }
 
 interface Props {
-  project: TreeNode;
+  /** Projekt der Ansicht; null = Gesamtübersicht über alle Projekte. */
+  project: TreeNode | null;
   tasks: Task[];
   sessions: SessionInfo[];
+  /** Nur Gesamtübersicht: alle Knoten (Projektauswahl beim Anlegen, Projektpfad auf den Karten). */
+  nodes?: TreeNode[];
+  /** Nur Gesamtübersicht: Klick auf die Projektzuordnung öffnet das Projekt. */
+  onOpenProject?: (projectId: string) => void;
 }
 
-/** Kanban-Ansicht eines Projekts: jede Aufgabe löst eine eigene Sitzung (bei Git im eigenen Worktree). */
-export function KanbanBoard({ project, tasks, sessions }: Props) {
+/** Kanban-Ansicht eines Projekts oder aller Projekte: jede Aufgabe löst eine eigene Sitzung (bei Git im eigenen Worktree). */
+export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject }: Props) {
+  const overview = !project;
+  const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
+  // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
+  const projectExists = (id: string) => nodes.some((n) => n.id === id);
+  /** Projektsymbol in der Projektfarbe (kein Streifen: den nutzt die Spalte „Rückfrage“) */
+  const projectIcon = (id: string) => (
+    <span className="ic-wrap" style={{ color: effectiveColor(nodes, id) ?? undefined }}>
+      <Icon name="project" />
+    </span>
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -62,33 +78,31 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
   const merge = (t: Task) =>
     run(t.id, async () => {
       const ok = await ask(
-        `Änderungen von „${t.title}“ (Branch ${t.branch}) ins Haupt-Repository übernehmen?\n\n` +
-          "Danach werden Sitzung, Worktree und Branch entfernt.",
-        { title: "Zusammenführen", kind: "info" }
+        `Änderungen von „${t.title}“ (Branch ${t.branch}) nur zusammenführen – ohne Review und ohne Push?\n\n` +
+          "1. Claude dokumentiert in der Sitzung alles, was dabei entstanden ist (nach den Vorgaben des Projekts), " +
+          "und committet.\n" +
+          "2. Danach führt das Cockpit den Branch zusammen (ohne Push) und entfernt Sitzung, Worktree und Branch.",
+        { title: "Nur zusammenführen", kind: "info", okLabel: "Zusammenführen", cancelLabel: "Abbrechen" }
       );
       if (!ok) return;
-      let msg: string;
-      try {
-        msg = await api.mergeTask(t.id);
-      } catch (e) {
-        const err = String(e);
-        if (!err.startsWith("MERGE_CONFLICT:")) throw e;
-        // Konflikt: Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen lassen.
-        const files = err.slice("MERGE_CONFLICT:".length).split("\n").filter(Boolean);
-        const fix = await ask(
-          "Die Aufgabe lässt sich nicht automatisch übernehmen: Seit ihrem Start wurden dieselben Stellen auch im " +
-            "Haupt-Repository geändert (Konflikt). Es wurde nichts verändert.\n\nBetroffen:\n" +
-            files.map((f) => `• ${f}`).join("\n") +
-            "\n\nSoll Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen? " +
-            "Danach noch einmal „Übernehmen“.",
-          { title: "Konflikt beim Übernehmen", kind: "warning", okLabel: "Claude lösen lassen", cancelLabel: "Abbrechen" }
-        );
-        if (!fix) return;
-        await api.resolveConflicts(t.id, files);
-        setSelected(t.id);
-        return;
-      }
-      await message(msg, { title: "Zusammengeführt" });
+      await api.mergeTask(t.id);
+      setSelected(t.id);
+    });
+
+  // Konflikt beim Zusammenführen: Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen lassen.
+  const resolve = (t: Task) =>
+    run(t.id, async () => {
+      const fix = await ask(
+        "Die Aufgabe lässt sich nicht automatisch zusammenführen: Seit ihrem Start wurden dieselben Stellen auch im " +
+          "Haupt-Repository geändert (Konflikt). Es wurde nichts verändert.\n\nBetroffen:\n" +
+          t.conflicts.map((f) => `• ${f}`).join("\n") +
+          "\n\nSoll Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen? " +
+          `Danach noch einmal „${t.finishMode === "merge" ? "Nur zusammenführen" : "Abschließen"}“.`,
+        { title: "Konflikt beim Zusammenführen", kind: "warning", okLabel: "Claude lösen lassen", cancelLabel: "Abbrechen" }
+      );
+      if (!fix) return;
+      await api.resolveConflicts(t.id, t.conflicts);
+      setSelected(t.id);
     });
 
   const finish = (t: Task) =>
@@ -96,10 +110,10 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
       const ok = await ask(
         `Aufgabe „${t.title}“ abschließen?\n\n` +
           (t.worktree
-            ? "1. Claude macht in der Sitzung ein vollständiges Review, behebt Probleme und committet.\n" +
+            ? "1. Claude macht in der Sitzung ein vollständiges Review, behebt Probleme, dokumentiert und committet.\n" +
               "2. Danach führt das Cockpit den Branch automatisch ins Haupt-Repository zusammen und pusht " +
               "(wenn ein Remote eingerichtet ist). Sitzung und Worktree werden entfernt."
-            : "Claude macht in der Sitzung ein vollständiges Review und behebt Probleme. Danach wird die Aufgabe als erledigt markiert."),
+            : "Claude macht in der Sitzung ein vollständiges Review, behebt Probleme und dokumentiert. Danach wird die Aufgabe als erledigt markiert."),
         { title: "Abschließen", kind: "info", okLabel: "Abschließen", cancelLabel: "Abbrechen" }
       );
       if (!ok) return;
@@ -136,12 +150,36 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
         ) : (
           t.description && <div className="kanban-card-desc">{t.description}</div>
         )}
+        {overview && (
+          <div className="kanban-card-project">
+            {projectExists(t.projectId) ? (
+              <button
+                className="link-button"
+                title={`Projekt: ${projectName(t.projectId)} – klicken zum Öffnen`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenProject?.(t.projectId);
+                }}
+              >
+                {projectIcon(t.projectId)} <span className="ellipsis">{projectName(t.projectId)}</span>
+              </button>
+            ) : (
+              <span className="muted">
+                {projectIcon(t.projectId)} {projectName(t.projectId)}
+              </span>
+            )}
+          </div>
+        )}
         <div className="kanban-card-meta">
           {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
           {t.state !== "open" && !t.branch && !t.merged && <span>ohne Worktree</span>}
           {t.state !== "open" && t.worktree && !t.merged && !t.hasChanges && <span>keine Änderungen</span>}
-          {t.finish && <span className="with-icon"><Icon name="search" /> Abschluss: Review läuft</span>}
+          {t.finish && (
+            <span className="with-icon">
+              <Icon name="search" /> {t.finishMode === "merge" ? "Zusammenführen: Doku läuft" : "Abschluss: Review läuft"}
+            </span>
+          )}
         </div>
         {t.finishError && <div className="kanban-card-error">{t.finishError}</div>}
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
@@ -162,13 +200,25 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             </button>
           )}
           {t.finish && (
-            <button title="Abschluss abbrechen (Sitzung läuft weiter)" onClick={() => run(t.id, () => api.cancelFinish(t.id))}>
+            <button
+              title={(t.finishMode === "merge" ? "Zusammenführen" : "Abschluss") + " abbrechen (Sitzung läuft weiter)"}
+              onClick={() => run(t.id, () => api.cancelFinish(t.id))}
+            >
               Abbrechen
             </button>
           )}
-          {col === "review" && t.worktree && t.hasChanges && (
-            <button title="Ohne Review zusammenführen, nicht pushen" onClick={() => merge(t)}>
-              <Icon name="merge" /> Übernehmen
+          {!t.finish && t.conflicts?.length > 0 && t.worktree && (
+            <button title="Claude holt den aktuellen Stand und löst die Konflikte" onClick={() => resolve(t)}>
+              <Icon name="merge" /> Konflikte lösen
+            </button>
+          )}
+          {col === "review" && !t.finish && t.worktree && t.hasChanges && (
+            <button
+              className="subtle"
+              title="Ohne Review und ohne Push: Claude dokumentiert und committet, dann wird zusammengeführt"
+              onClick={() => merge(t)}
+            >
+              Nur zusammenführen
             </button>
           )}
           {col === "review" && (
@@ -176,7 +226,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
               <Icon name="check" /> Erledigt
             </button>
           )}
-          {col === "done" && !t.merged && t.worktree && t.hasChanges && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
+          {col === "done" && !t.finish && !t.merged && t.worktree && t.hasChanges && <button className="subtle" title="Ohne Review und ohne Push: Claude dokumentiert und committet, dann wird zusammengeführt" onClick={() => merge(t)}>Nur zusammenführen</button>}
           {col === "done" && (
             <button title="Wieder öffnen" onClick={() => run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"))}>
               <Icon name="undo" />
@@ -207,10 +257,12 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
               {c.id === "open" &&
                 (adding ? (
                   <NewTask
+                    projects={overview ? nodes.filter((n) => n.kind === "project") : undefined}
+                    projectName={projectName}
                     onCancel={() => setAdding(false)}
-                    onCreate={async (title, desc, startNow) => {
+                    onCreate={async (projectId, title, desc, startNow) => {
                       setAdding(false);
-                      const t = await api.createTask(project.id, title, desc).catch((e) => {
+                      const t = await api.createTask(project?.id ?? projectId, title, desc).catch((e) => {
                         message(String(e), { kind: "warning" });
                         return null;
                       });
@@ -236,6 +288,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             <span className="muted small">
               {session ? STATUS_LABEL[session.status] : task.state === "open" ? "nicht gestartet" : "Sitzung beendet"}
               {task.branch && !task.merged && <> · <Icon name="branch" /> {task.branch}</>}
+              {overview && <> · {projectIcon(task.projectId)} {projectName(task.projectId)}</>}
             </span>
             <span style={{ flex: 1 }} />
             {session && running && (
@@ -301,14 +354,55 @@ function QuestionList({ questions, compact }: { questions: Question[]; compact?:
   );
 }
 
+const LAST_PROJECT_KEY = "ai-cockpit.kanban.lastProject";
+
 function NewTask(p: {
+  /** Gesamtübersicht: Projekte zur Auswahl; sonst steht das Projekt fest. */
+  projects?: TreeNode[];
+  projectName: (id: string) => string;
   onCancel: () => void;
-  onCreate: (title: string, description: string, startNow: boolean) => void;
+  onCreate: (projectId: string, title: string, description: string, startNow: boolean) => void;
 }) {
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
+  // Zuletzt gewähltes Projekt vorschlagen – nur Bequemlichkeit, daher localStorage.
+  const [projectId, setProjectId] = useState(() => {
+    if (!p.projects) return "";
+    let last = "";
+    try {
+      last = localStorage.getItem(LAST_PROJECT_KEY) ?? "";
+    } catch {
+      /* egal */
+    }
+    return p.projects.some((n) => n.id === last) ? last : p.projects[0]?.id ?? "";
+  });
+  const sorted = (p.projects ?? [])
+    .map((n) => ({ id: n.id, label: p.projectName(n.id) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const ready = !!title.trim() && (!p.projects || !!projectId);
+  const create = (startNow: boolean) => {
+    if (!ready) return;
+    if (p.projects) {
+      try {
+        localStorage.setItem(LAST_PROJECT_KEY, projectId);
+      } catch {
+        /* egal */
+      }
+    }
+    p.onCreate(projectId, title, desc, startNow);
+  };
   return (
     <div className="kanban-new">
+      {p.projects && (
+        <select value={projectId} onChange={(e) => setProjectId(e.target.value)} title="Projekt der Aufgabe">
+          {sorted.length === 0 && <option value="">Noch kein Projekt angelegt</option>}
+          {sorted.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
       <input
         autoFocus
         placeholder="Was soll erledigt werden?"
@@ -316,7 +410,7 @@ function NewTask(p: {
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") p.onCancel();
-          if (e.key === "Enter" && title.trim()) p.onCreate(title, desc, modKey(e));
+          if (e.key === "Enter") create(modKey(e));
         }}
       />
       <textarea
@@ -327,10 +421,10 @@ function NewTask(p: {
         onKeyDown={(e) => e.key === "Escape" && p.onCancel()}
       />
       <div className="kanban-card-actions">
-        <button disabled={!title.trim()} onClick={() => p.onCreate(title, desc, false)}>
+        <button disabled={!ready} onClick={() => create(false)}>
           Anlegen
         </button>
-        <button className="primary" disabled={!title.trim()} onClick={() => p.onCreate(title, desc, true)}>
+        <button className="primary" disabled={!ready} onClick={() => create(true)}>
           <Icon name="play" /> Anlegen &amp; starten
         </button>
         <button onClick={p.onCancel}>Abbrechen</button>

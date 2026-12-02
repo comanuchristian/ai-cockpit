@@ -34,15 +34,16 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ (Bereich → Name → Ordner → Zusammenfassung) |
 | `src/themes.ts` | Farbschemata (je hell + dunkel, inkl. 16 Terminalfarben) – neues Schema hier ergänzen |
 | `src/theme.ts` | Einstellungen Farbschema + Erscheinungsbild (System/Hell/Dunkel), CSS-Variablen, xterm-Farben |
+| `src/colors.ts`, `src/ColorPicker.tsx` | Projektfarben (feste Palette, Vererbung vom Ordner) und Farbauswahl |
 | `src/Icons.tsx` | SVG-Symbole der Oberfläche (statt Emojis) – neues Symbol hier ergänzen; App-Symbol: `src-tauri/icons/app-icon.svg` |
 | `src/SettingsDialog.tsx` | Einstellungsdialog (⚙ unten links oder ⌘,) |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/ArchiveDialog.tsx`, `src/ArchivePanel.tsx` | Archivieren mit Wiedervorlage/Prüfauftrag/Vorschlag; Anzeige „Meldet sich“ und Archiv |
-| `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt (Umschalter Liste/Kanban) |
+| `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt und in der Gesamtübersicht (Umschalter Liste/Kanban) |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns |
 | `website/` | Landingpage comanu.de/ai-cockpit + `ai-cockpit/install.sh`; Einbau in die Website: `website/README.md` |
-| `scripts/release.sh` | Release: Universal-App als ZIP + `latest.txt` (`--upload` lädt auf den Server) |
+| `scripts/release.sh` | Release: Universal-App als ZIP, Windows-Installer aus dem GitHub-Release, `latest.txt` (`--upload` lädt auf den Server) |
 
 ## Befehle
 ```bash

@@ -9,6 +9,8 @@ export interface TreeNode {
   name: string;
   folders: string[];
   order: number;
+  /** Farbmarkierung (Schlüssel aus colors.ts), fehlt = keine eigene Farbe */
+  color?: string | null;
 }
 
 export type Status = "starting" | "working" | "waiting" | "needs_input" | "exited";
@@ -86,10 +88,14 @@ export interface Task {
   branch: string | null;
   baseBranch: string | null;
   merged: boolean;
-  /** „Abschließen“ läuft: Auftrag geschickt bzw. Claude prüft und committet */
+  /** „Abschließen“/„Nur zusammenführen“ läuft: Auftrag geschickt bzw. Claude arbeitet daran */
   finish: "requested" | "reviewing" | null;
-  /** Letzter Fehler beim Abschließen */
+  /** complete = Abschließen (Review, zusammenführen, pushen), merge = Nur zusammenführen (dokumentieren, zusammenführen) */
+  finishMode: "complete" | "merge";
+  /** Letzter Fehler beim Abschließen/Nur zusammenführen */
   finishError: string | null;
+  /** Dateien mit Konflikten beim letzten Zusammenführen (dann „Konflikte lösen“ anbieten) */
+  conflicts: string[];
   /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
   hasChanges: boolean;
 }
@@ -148,11 +154,12 @@ export const api = {
     invoke<void>("update_task", { id, title, description }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
-  mergeTask: (id: string) => invoke<string>("merge_task", { id }),
+  /** Nur zusammenführen: Claude dokumentiert und committet, danach führt das Cockpit zusammen (ohne Push). */
+  mergeTask: (id: string) => invoke<void>("merge_task", { id }),
   /** Review + Commit durch Claude, danach automatisch zusammenführen und pushen */
   finishTask: (id: string) => invoke<void>("finish_task", { id }),
   cancelFinish: (id: string) => invoke<void>("cancel_finish", { id }),
-  /** Claude in der Aufgabe die Konflikte lösen lassen (Fehler "MERGE_CONFLICT:…" von mergeTask). */
+  /** Claude in der Aufgabe die Konflikte lösen lassen (Dateien aus `task.conflicts`). */
   resolveConflicts: (id: string, files: string[]) => invoke<void>("resolve_conflicts", { id, files }),
   deleteTask: (id: string) => invoke<void>("delete_task", { id }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),

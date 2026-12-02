@@ -9,6 +9,7 @@
 //! „Abschließen“ läuft in Schritten: Das Cockpit schickt Claude den Auftrag für Review und
 //! Commit (`finish_prompt`). Sobald Claude damit fertig ist (Sitzung erst „arbeitet“, dann
 //! wieder „wartet“, siehe `on_session_status`), führt das Cockpit den Branch zusammen und pusht.
+//! „Nur zusammenführen“ läuft genauso, nur dokumentiert Claude vorher (statt Review) und es wird nicht gepusht.
 
 use crate::sessions::{claude_transcript_exists, hook_settings_json, SessionInfo, StartOptions};
 use crate::AppState;
@@ -48,6 +49,16 @@ pub enum Finish {
     Reviewing,
 }
 
+/// Was nach Claudes Schritt passiert: „Abschließen“ (Review, zusammenführen, pushen) oder
+/// „Nur zusammenführen“ (dokumentieren, zusammenführen, nicht pushen).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum FinishMode {
+    #[default]
+    Complete,
+    Merge,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
@@ -78,9 +89,14 @@ pub struct Task {
     pub merged: bool,
     #[serde(default)]
     pub finish: Option<Finish>,
+    #[serde(default)]
+    pub finish_mode: FinishMode,
     /// Letzter Fehler beim Abschließen (z. B. Push abgelehnt), zur Anzeige auf der Karte
     #[serde(default)]
     pub finish_error: Option<String>,
+    /// Dateien mit Konflikten beim letzten Zusammenführen; die Karte bietet dann „Konflikte lösen“ an
+    #[serde(default)]
+    pub conflicts: Vec<String>,
     /// Nur für die Oberfläche, beim Auflisten berechnet: Gibt es im Worktree etwas zu übernehmen
     /// (neue Commits auf dem Branch oder noch nicht committete Änderungen)?
     #[serde(default, skip_deserializing)]
@@ -247,6 +263,26 @@ fn task_prompt(t: &Task) -> String {
     p
 }
 
+/// Gemeinsamer Doku-Teil für „Abschließen“ und „Nur zusammenführen“: Claude soll alles festhalten, was in der
+/// Sitzung entstanden ist, nach den Vorgaben des Projekts. Eine Zeile (siehe `finish_prompt`).
+const DOC_INSTRUCTION: &str = "Dokumentiere alles, was in dieser Sitzung gemacht wurde, nach den Vorgaben des Projekts \
+     (CLAUDE.md, README, AGENTS.md o. Ä.: z. B. Roadmap/Changelog, Bedienungs- und Technik-Doku, Kommentare): neue \
+     Funktionen, geänderte Abläufe, Entscheidungen samt Begründung, offene Punkte und bekannte Grenzen. Gibt es keine \
+     Vorgaben, ergänze die vorhandene Doku (sonst das README) knapp. Ist schon alles dokumentiert, ändere nichts.";
+
+/// Auftrag für „Nur zusammenführen“: dokumentieren und committen, danach führt das Cockpit zusammen.
+/// Eine Zeile, weil er bei laufender Sitzung ins Terminal getippt wird.
+fn merge_prompt(t: &Task) -> String {
+    let branch = t.branch.as_deref().unwrap_or("diesem Branch");
+    format!(
+        "Die Aufgabe „{}“ wird gleich ins Haupt-Repository übernommen. 1) {DOC_INSTRUCTION} \
+         2) Committe alles auf `{branch}`, bis `git status` sauber ist. Rückfragen nur mit AskUserQuestion; \
+         solange etwas offen ist, nicht committen. Nicht selbst mergen oder pushen: Sobald du fertig bist, \
+         führt das Cockpit den Branch automatisch zusammen. Fasse zum Schluss kurz zusammen, was du dokumentiert hast.",
+        t.title
+    )
+}
+
 /// Auftrag für den Abschluss: Review, Probleme beheben, committen. Eine Zeile, weil er bei
 /// laufender Sitzung ins Terminal getippt wird (ein Zeilenumbruch würde ihn vorzeitig absenden).
 fn finish_prompt(t: &Task) -> String {
@@ -255,7 +291,7 @@ fn finish_prompt(t: &Task) -> String {
             "Abschluss der Aufgabe „{}“. 1) Führe ein vollständiges Review aller Änderungen dieses Branches durch \
              (`git diff {base}...HEAD` und nicht committete Änderungen): Fehler, Randfälle, Sicherheit, Tests, \
              Dokumentation. 2) Behebe gefundene Probleme und lass vorhandene Tests und Builds laufen. \
-             3) Committe alles auf `{branch}`, bis `git status` sauber ist. Rückfragen nur mit AskUserQuestion; \
+             3) {DOC_INSTRUCTION} 4) Committe alles auf `{branch}`, bis `git status` sauber ist. Rückfragen nur mit AskUserQuestion; \
              solange etwas offen ist, nicht committen. Nicht selbst mergen oder pushen: Sobald du fertig bist, \
              führt das Cockpit den Branch automatisch ins Haupt-Repository zusammen und pusht. \
              Fasse zum Schluss kurz zusammen, was das Review ergeben hat.",
@@ -264,7 +300,7 @@ fn finish_prompt(t: &Task) -> String {
         _ => format!(
             "Abschluss der Aufgabe „{}“. Führe ein vollständiges Review deiner Änderungen durch (Fehler, Randfälle, \
              Sicherheit, Tests, Dokumentation), behebe gefundene Probleme und lass vorhandene Tests und Builds \
-             laufen. Rückfragen nur mit AskUserQuestion. Fasse zum Schluss kurz zusammen, was das Review ergeben hat.",
+             laufen. {DOC_INSTRUCTION} Rückfragen nur mit AskUserQuestion. Fasse zum Schluss kurz zusammen, was das Review ergeben hat.",
             t.title
         ),
     }
@@ -324,7 +360,9 @@ pub fn create_task(app: AppHandle, state: State<AppState>, project_id: String, t
         base_branch: None,
         merged: false,
         finish: None,
+        finish_mode: FinishMode::Complete,
         finish_error: None,
+        conflicts: vec![],
         has_changes: false,
     };
     state.tasks.lock().unwrap().put(t.clone())?;
@@ -461,7 +499,8 @@ pub fn resolve_conflicts(app: AppHandle, state: State<AppState>, id: String, fil
     let repo = t.repo.clone().ok_or("Diese Aufgabe hat keinen Worktree.")?;
     let target = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "main".into());
     let prompt = conflict_prompt(&target, &files);
-    let info = start_task(app, state.clone(), id)?;
+    let info = start_task(app.clone(), state.clone(), id.clone())?;
+    set_conflicts(&app, &state, &id, vec![]);
     let sessions = state.sessions.clone();
     std::thread::spawn(move || {
         use crate::sessions::Status;
@@ -488,11 +527,25 @@ pub fn resolve_conflicts(app: AppHandle, state: State<AppState>, id: String, fil
     Ok(())
 }
 
-/// Branch der Aufgabe ins Haupt-Repo zusammenführen und Worktree aufräumen.
+/// „Nur zusammenführen“: Claude dokumentiert die Sitzung und committet; ist Claude fertig, führt
+/// `on_session_status` → `complete` den Branch zusammen (ohne Push).
 #[tauri::command]
-pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<String, String> {
-    let (_, target) = merge(&app, &state, &id)?;
-    Ok(format!("In „{target}“ zusammengeführt."))
+pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+    let t = state.tasks.lock().unwrap().get(&id)?;
+    if t.worktree.is_none() {
+        return Err("Diese Aufgabe hat keinen Worktree.".into());
+    }
+    request(&app, &state, &id, FinishMode::Merge, merge_prompt(&t))
+}
+
+fn set_conflicts(app: &AppHandle, state: &AppState, id: &str, files: Vec<String>) {
+    let mut store = state.tasks.lock().unwrap();
+    if let Ok(mut t) = store.get(id) {
+        t.conflicts = files;
+        let _ = store.put(t);
+    }
+    drop(store);
+    changed(app);
 }
 
 /// Führt zusammen und räumt auf. Gibt (Repo, Ziel-Branch) zurück.
@@ -545,6 +598,7 @@ fn merge(app: &AppHandle, state: &AppState, id: &str) -> Result<(String, String)
     t.session_id = None;
     t.finish = None;
     t.finish_error = None;
+    t.conflicts = vec![];
     state.tasks.lock().unwrap().put(t)?;
     changed(app);
     Ok((repo, target))
@@ -554,12 +608,20 @@ fn merge(app: &AppHandle, state: &AppState, id: &str) -> Result<(String, String)
 /// führt `on_session_status` zusammen und pusht (ohne Worktree: nur als erledigt markieren).
 #[tauri::command]
 pub fn finish_task(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
+    let t = state.tasks.lock().unwrap().get(&id)?;
+    request(&app, &state, &id, FinishMode::Complete, finish_prompt(&t))
+}
+
+/// Schickt Claude den Auftrag für Abschließen bzw. „Nur zusammenführen“ und merkt sich den Stand.
+fn request(app: &AppHandle, state: &AppState, id: &str, mode: FinishMode, prompt: String) -> Result<(), String> {
     use crate::sessions::Status;
-    let mut t = state.tasks.lock().unwrap().get(&id)?;
+    let mut t = state.tasks.lock().unwrap().get(id)?;
     if t.merged {
         return Err("Diese Aufgabe ist schon zusammengeführt.".into());
     }
-    let prompt = finish_prompt(&t);
+    if t.finish.is_some() {
+        return Err("Für diese Aufgabe läuft schon ein Abschluss bzw. eine Übernahme.".into());
+    }
     let running = t
         .session_id
         .as_deref()
@@ -569,22 +631,24 @@ pub fn finish_task(app: AppHandle, state: State<AppState>, id: String) -> Result
     if let Some(info) = &running {
         if info.status != Status::Waiting {
             return Err("Claude ist in dieser Sitzung noch beschäftigt oder wartet auf eine Antwort. \
-                        Bitte abschließen, wenn die Sitzung fertig ist."
+                        Bitte erst weitermachen, wenn die Sitzung fertig ist."
                 .into());
         }
     }
     // Stand vor dem Absenden setzen, damit der Statuswechsel nicht verpasst wird.
     t.finish = Some(Finish::Requested);
+    t.finish_mode = mode;
     t.finish_error = None;
+    t.conflicts = vec![];
     state.tasks.lock().unwrap().put(t)?;
-    changed(&app);
+    changed(app);
 
     let result = match running {
-        Some(info) => type_into(&state, &info.id, &prompt),
-        None => start(&app, &state, &id, Some(prompt)).map(|_| ()),
+        Some(info) => type_into(state, &info.id, &prompt),
+        None => start(app, state, id, Some(prompt)).map(|_| ()),
     };
     if let Err(e) = result {
-        set_finish(&app, &state, &id, None, Some(e.clone()));
+        set_finish(app, state, id, None, Some(e.clone()));
         return Err(e);
     }
     Ok(())
@@ -643,7 +707,10 @@ pub fn on_session_status(app: &AppHandle, session_id: &str, status: crate::sessi
         }
         (_, Status::Exited) => {
             t.finish = None;
-            t.finish_error = Some("Die Sitzung wurde beendet, bevor der Abschluss fertig war.".into());
+            t.finish_error = Some(match t.finish_mode {
+                FinishMode::Complete => "Die Sitzung wurde beendet, bevor der Abschluss fertig war.".into(),
+                FinishMode::Merge => "Die Sitzung wurde beendet, bevor das Zusammenführen fertig war.".into(),
+            });
         }
         _ => return,
     }
@@ -657,13 +724,16 @@ pub fn on_session_status(app: &AppHandle, session_id: &str, status: crate::sessi
     }
 }
 
-/// Letzter Schritt von „Abschließen“: zusammenführen und pushen, Ergebnis als Mitteilung.
+/// Letzter Schritt von „Abschließen“ bzw. „Nur zusammenführen“: zusammenführen (und beim Abschließen
+/// pushen), Ergebnis als Mitteilung.
 fn complete(app: &AppHandle, id: &str) {
     let state = app.state::<AppState>();
     let Ok(t) = state.tasks.lock().unwrap().get(id) else { return };
+    let merging = t.finish_mode == FinishMode::Merge;
+    let (done_title, fail_title) = if merging { ("Zusammengeführt", "Zusammenführen nicht möglich") } else { ("Abgeschlossen", "Abschließen nicht möglich") };
     let result = if t.worktree.is_some() {
         merge(app, &state, id).map(|(repo, target)| {
-            let pushed = push(&repo, &target);
+            let pushed = if merging { Ok(String::new()) } else { push(&repo, &target) };
             (format!("In „{target}“ zusammengeführt."), pushed)
         })
     } else {
@@ -677,23 +747,29 @@ fn complete(app: &AppHandle, id: &str) {
     };
     match result {
         Ok((msg, Ok(pushed))) => {
-            notify(app, &format!("Abgeschlossen: {}", t.title), format!("{msg} {pushed}").trim());
+            notify(app, &format!("{done_title}: {}", t.title), format!("{msg} {pushed}").trim());
         }
         Ok((msg, Err(e))) => {
             set_finish(app, &state, id, None, Some(e.clone()));
             notify(app, &format!("Abgeschlossen, Push fehlgeschlagen: {}", t.title), &format!("{msg}\n{e}"));
         }
         Err(e) => {
-            // Konflikte lesbar melden; lösen lassen über „Übernehmen“ (bietet die Konfliktlösung an).
+            // Konflikte lesbar melden und merken; die Karte bietet dann „Konflikte lösen“ an.
             let e = match e.strip_prefix(MERGE_CONFLICT) {
-                Some(files) => format!(
-                    "Konflikte beim Zusammenführen in: {}. Über „Übernehmen“ kann Claude sie lösen, danach erneut abschließen.",
-                    files.lines().collect::<Vec<_>>().join(", ")
-                ),
+                Some(files) => {
+                    let files: Vec<String> = files.lines().map(String::from).collect();
+                    let text = format!(
+                        "Konflikte beim Zusammenführen in: {}. Über „Konflikte lösen“ kann Claude sie lösen, danach erneut {}.",
+                        files.join(", "),
+                        if merging { "übernehmen" } else { "abschließen" }
+                    );
+                    set_conflicts(app, &state, id, files);
+                    text
+                }
                 None => e,
             };
             set_finish(app, &state, id, None, Some(e.clone()));
-            notify(app, &format!("Abschließen nicht möglich: {}", t.title), &e);
+            notify(app, &format!("{fail_title}: {}", t.title), &e);
         }
     }
 }
@@ -737,7 +813,9 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, finish: None, finish_error: None, has_changes: false,
+            base_branch: None, merged: false, finish: None, finish_mode: FinishMode::Complete, finish_error: None,
+            conflicts: vec![],
+            has_changes: false,
         };
         let (repo, wt, branch, _base, cwd) =
             create_worktree(&task, &sub.to_string_lossy()).unwrap().unwrap();
@@ -746,7 +824,7 @@ mod tests {
         assert!(Path::new(&cwd).join("a.txt").exists());
         // Worktree-Ordner taucht im Haupt-Repo nicht als Änderung auf
         assert_eq!(git(&repo, &["status", "--porcelain"]).unwrap(), "");
-        // „Übernehmen“ nur, wenn es etwas gibt: frisch nichts, nach einem Commit schon
+        // „Nur zusammenführen“ nur, wenn es etwas gibt: frisch nichts, nach einem Commit schon
         let mut t = task.clone();
         t.repo = Some(repo.clone());
         t.worktree = Some(wt.clone());
@@ -805,6 +883,7 @@ mod tests {
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
             base_branch: None, merged: false, has_changes: false, finish: None, finish_error: None,
+            finish_mode: FinishMode::Complete, conflicts: vec![],
         };
         let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
         assert_ne!(base, "HEAD");
@@ -821,12 +900,32 @@ mod tests {
             id: "x".into(), project_id: "p".into(), title: "T".into(), description: String::new(),
             created_at: 0, state: TaskState::Started, session_id: None, claude_id: None, folders: vec![],
             repo: None, worktree: None, branch: Some("ai-cockpit/t".into()), base_branch: Some("main".into()),
-            merged: false, finish: None, finish_error: None, has_changes: false,
+            merged: false, finish: None, finish_mode: FinishMode::Complete, finish_error: None, conflicts: vec![],
+            has_changes: false,
         };
         let p = finish_prompt(&t);
         assert!(!p.contains('\n') && p.contains("main...HEAD") && p.contains("ai-cockpit/t"));
         t.branch = None;
         assert!(!finish_prompt(&t).contains('\n'));
+    }
+
+    #[test]
+    fn uebernehmen_auftrag_dokumentiert() {
+        let t = Task {
+            id: "x".into(), project_id: "p".into(), title: "T".into(), description: String::new(),
+            created_at: 0, state: TaskState::Started, session_id: None, claude_id: None, folders: vec![],
+            repo: None, worktree: None, branch: Some("ai-cockpit/t".into()), base_branch: Some("main".into()),
+            merged: false, finish: None, finish_mode: FinishMode::Merge, finish_error: None, conflicts: vec![],
+            has_changes: false,
+        };
+        let p = merge_prompt(&t);
+        assert!(!p.contains('\n') && p.contains("Dokumentiere") && p.contains("ai-cockpit/t"));
+        assert!(finish_prompt(&t).contains("Dokumentiere"));
+        // Ältere tasks.json ohne die neuen Felder lassen sich weiter laden
+        let alt = r#"{"id":"a","projectId":"p","title":"T","createdAt":0,"state":"started"}"#;
+        let t: Task = serde_json::from_str(alt).unwrap();
+        assert_eq!(t.finish_mode, FinishMode::Complete);
+        assert!(t.conflicts.is_empty());
     }
 
     #[test]
