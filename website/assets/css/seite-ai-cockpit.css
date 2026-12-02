@@ -72,6 +72,11 @@ kbd { font-family: var(--font-mono); font-size: .85em; border: 1px solid rgba(25
 .ac-copy:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
 html:not(.js) .ac-copy { display: none; }
 
+/* Überschrift je Betriebssystem über den Schritten */
+.ac-os { margin-top: 3rem; font-size: 1.4rem; font-weight: 800; color: var(--on-dark); }
+.ac-os + .ac-steps { margin-top: 1.4rem; }
+#installieren .ac-steps .btn { color: var(--dark); margin-top: .4rem; }
+
 .ac-alt { margin-top: 3.2rem; }
 .ac-alt .btn { margin-top: .4rem; }
 .ac-note { margin-top: 2.4rem; color: var(--on-dark-mut); border-left: 3px solid var(--gold); padding-left: 1rem; max-width: 860px; }

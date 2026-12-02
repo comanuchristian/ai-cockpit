@@ -85,6 +85,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Ziel-Branch (Upstream bzw. `origin`). Fehler stehen auf der Karte und kommen als Mitteilung. Startnachrichten
       gehen jetzt auch beim Fortsetzen einer Sitzung (`initial_prompt` mit `--resume`). Tests: `pushen`,
       `abschluss_auftrag_einzeilig`. **Noch im echten Ablauf testen** (Dev-Version).
+- [x] Download für Mac und Windows (02.12.): Workflow `.github/workflows/release.yml` baut bei einem Tag `v*` auf
+      GitHub das `.dmg` (universal, ad hoc signiert) und den Windows-Installer (NSIS) und hängt sie mit festen Namen
+      an ein Release. Mac weiter über `install.sh`/ZIP von comanu.de (siehe oben); Windows über feste Links:
+      `https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-macOS.dmg` und
+      `…/AI-Cockpit-Windows-Setup.exe`. README-Abschnitt „Installation“ um Windows ergänzt (inkl. SmartScreen-Hinweis),
+      Einstellungsdialog verlinkt bei heruntergeladenen Versionen auf die Releases.
+      Landingpage `website/ai-cockpit.html`: Installieren mit Abschnitten „Mac“ und „Windows 10/11“ (Anker `#windows`), Windows-Button verlinkt auf
+      GitHub-Releases, FAQ/Metadaten auf „macOS und Windows“. Im Browser geprüft (schmal).
+      **Noch offen:** erstes Release auslösen (`git tag v0.1.0 && git push origin v0.1.0`) und Lauf prüfen; danach die
+      geänderte Landingpage ins Website-Repo kopieren (`website/README.md`, Schritt 1).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

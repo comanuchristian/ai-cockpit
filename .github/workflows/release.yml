@@ -1,0 +1,98 @@
+# Baut die Installationspakete für macOS und Windows und veröffentlicht sie als GitHub-Release.
+#
+# Auslöser: ein Versions-Tag (z. B. `git tag v0.1.0 && git push origin v0.1.0`) oder von Hand
+# unter „Actions → Release → Run workflow“ (dann mit Angabe des Tags).
+#
+# Die Dateien bekommen feste Namen, damit Links wie
+#   https://github.com/<besitzer>/ai-cockpit/releases/latest/download/AI-Cockpit-macOS.dmg
+# immer auf die neueste Version zeigen (z. B. für Download-Buttons auf einer Website).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag der Version (z. B. v0.1.0); wird angelegt, falls es ihn noch nicht gibt"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macOS
+          - os: windows-latest
+            name: Windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # macOS: Universal-Paket für Apple-Silicon- und Intel-Macs
+          targets: ${{ matrix.name == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      # Ohne Apple-Entwicklerzertifikat: „ad hoc“ signiert (signingIdentity "-"). macOS fragt dann beim
+      # ersten Öffnen nach („Trotzdem öffnen“), meldet die App aber nicht als beschädigt.
+      - name: Mac-App bauen (.dmg)
+        if: matrix.name == 'macOS'
+        run: |
+          npx tauri build --target universal-apple-darwin --bundles dmg \
+            --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+          mkdir -p out
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/AI-Cockpit-macOS.dmg
+
+      - name: Windows-Installer bauen (.exe)
+        if: matrix.name == 'Windows'
+        shell: bash
+        run: |
+          npx tauri build --bundles nsis
+          mkdir -p out
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe out/AI-Cockpit-Windows-Setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Release anlegen oder ergänzen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l out
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "AI-Cockpit $TAG" --generate-notes --target "$GITHUB_SHA"
+          fi
+          gh release upload "$TAG" out/* --clobber
