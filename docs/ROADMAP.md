@@ -76,6 +76,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
       Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
       macht es dauerhaft.
+- [x] Projektbaum bedienbarer (02.12.): Klick auf den Namen eines ausgewählten Eintrags benennt ihn um (verzögert,
+      Doppelklick geht weiter). Verschieben: Ablegen auf einem Projekt = in dessen Ordner, Ablageleiste „oberste Ebene“
+      beim Ziehen, zugeklappte Ordner klappen beim Verweilen auf, ungültige Ziele werden nicht hervorgehoben.
+      Rechtsklick-Menü: Umbenennen, Eine Ebene höher, Verschieben nach (alle Ordner), Löschen.
 - [x] Kanban: Rückfragen mit Auswahl direkt auf der Karte (02.12.): Fragen und Optionen aus `AskUserQuestion`
       (auch mehrere Fragen, Einfach-/Mehrfachauswahl) stehen auf der Karte und über dem Terminal der Aufgabe.
       Antworten weiterhin im Terminal; Antworten per Klick wäre ein möglicher nächster Schritt.

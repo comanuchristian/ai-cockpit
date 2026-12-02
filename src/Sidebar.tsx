@@ -1,4 +1,4 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { TreeNode, SessionInfo, isDescendant } from "./api";
 import { shortcut } from "./platform";
 import { Icon } from "./Icons";
@@ -40,6 +40,40 @@ export function Sidebar(p: Props) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  /** Id des gerade gezogenen Eintrags (für Ablagezone und Zielprüfung) */
+  const [dragging, setDragging] = useState<string | null>(null);
+  /** Rechtsklick-Menü: Eintrag und Position */
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  // Klick auf den Namen eines schon ausgewählten Eintrags startet verzögert das Umbenennen
+  // (wie im Finder); ein Doppelklick in dieser Zeit bricht den Zeitgeber ab.
+  const renameTimer = useRef<number | null>(null);
+  // Zugeklappten Ordner aufklappen, wenn man beim Ziehen kurz darüber verweilt.
+  const expandTimer = useRef<{ id: string; t: number } | null>(null);
+
+  const cancelRenameTimer = () => {
+    if (renameTimer.current !== null) window.clearTimeout(renameTimer.current);
+    renameTimer.current = null;
+  };
+  const cancelExpandTimer = () => {
+    if (expandTimer.current) window.clearTimeout(expandTimer.current.t);
+    expandTimer.current = null;
+  };
+  useEffect(() => () => { cancelRenameTimer(); cancelExpandTimer(); }, []);
+
+  // Menü schließen bei Klick daneben, Escape oder Scrollen.
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("blur", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", close);
+    };
+  }, [menu]);
 
   const children = (parentId: string | null) =>
     p.nodes
@@ -53,14 +87,39 @@ export function Sidebar(p: Props) {
     p.sessions.filter((s) => s.projectId === id && s.status === st && s.agent !== "shell").length +
     children(id).reduce((sum, c) => sum + count(c.id, st), 0);
 
+  /** Darf `id` in den Ordner `target` (null = oberste Ebene)? Nicht in sich selbst oder eigene Unterordner. */
+  const canMoveTo = (id: string, target: string | null) => {
+    const node = p.nodes.find((n) => n.id === id);
+    if (!node || id === target || node.parentId === target) return false;
+    return !(target && isDescendant(p.nodes, target, id));
+  };
+
+  const move = (id: string, target: string | null) => {
+    if (!canMoveTo(id, target)) return;
+    p.onMove(id, target);
+    // Zielordner aufklappen, damit man den verschobenen Eintrag sieht.
+    if (target) setCollapsed((c) => ({ ...c, [target]: false }));
+  };
+
+  const endDrag = () => {
+    setDragging(null);
+    setDragOver(null);
+    cancelExpandTimer();
+  };
+
   const drop = (targetGroupId: string | null, e: React.DragEvent) => {
     e.preventDefault();
-    setDragOver(null);
-    const id = e.dataTransfer.getData("text/plain");
-    if (!id || id === targetGroupId) return;
-    if (targetGroupId && isDescendant(p.nodes, targetGroupId, id)) return;
-    p.onMove(id, targetGroupId);
+    e.stopPropagation();
+    const id = e.dataTransfer.getData("text/plain") || dragging;
+    endDrag();
+    if (id) move(id, targetGroupId);
   };
+
+  /** Liste aller Ordner mit Tiefe (für „Verschieben nach“), in Baumreihenfolge. */
+  const folderList = (parentId: string | null = null, depth = 0): { node: TreeNode; depth: number }[] =>
+    children(parentId)
+      .filter((n) => n.kind === "group")
+      .flatMap((n) => [{ node: n, depth }, ...folderList(n.id, depth + 1)]);
 
   const renderNode = (n: TreeNode, depth: number) => {
     const isGroup = n.kind === "group";
@@ -71,20 +130,63 @@ export function Sidebar(p: Props) {
           className={
             "tree-row" +
             (p.selectedId === n.id ? " selected" : "") +
-            (dragOver === n.id ? " drop-target" : "")
+            (dragOver === n.id ? " drop-target" : "") +
+            (dragging === n.id ? " dragging" : "")
           }
           style={{ paddingLeft: 8 + depth * 14 }}
           draggable={editing !== n.id}
-          onDragStart={(e) => e.dataTransfer.setData("text/plain", n.id)}
-          onDragOver={(e) => {
-            if (!isGroup) return;
-            e.preventDefault();
-            setDragOver(n.id);
+          onDragStart={(e) => {
+            cancelRenameTimer();
+            e.dataTransfer.setData("text/plain", n.id);
+            e.dataTransfer.effectAllowed = "move";
+            // DOM erst nach dem Start ändern (Ablagezone einblenden), sonst bricht WebKit das Ziehen ab.
+            window.setTimeout(() => setDragging(n.id), 0);
           }}
-          onDragLeave={() => setDragOver(null)}
-          onDrop={(e) => isGroup && drop(n.id, e)}
-          onClick={() => p.onSelect(n.id)}
-          onDoubleClick={() => setEditing(n.id)}
+          onDragEnd={endDrag}
+          onDragOver={(e) => {
+            // Ordner nehmen den Eintrag auf; auf einem Projekt landet er in dessen Ordner.
+            const target = isGroup ? n.id : n.parentId;
+            e.stopPropagation();
+            if (dragging && !canMoveTo(dragging, target)) {
+              setDragOver(null);
+              return;
+            }
+            e.preventDefault();
+            setDragOver(target ?? "__root");
+            if (isGroup && !open && expandTimer.current?.id !== n.id) {
+              cancelExpandTimer();
+              expandTimer.current = {
+                id: n.id,
+                t: window.setTimeout(() => setCollapsed((c) => ({ ...c, [n.id]: false })), 600),
+              };
+            }
+          }}
+          onDragLeave={() => {
+            if (expandTimer.current?.id === n.id) cancelExpandTimer();
+          }}
+          onDrop={(e) => drop(isGroup ? n.id : n.parentId, e)}
+          onClick={(e) => {
+            const wasSelected = p.selectedId === n.id;
+            p.onSelect(n.id);
+            // Zweiter Klick auf den Namen = umbenennen (nicht auf Pfeil/Symbol/Anzeigen).
+            if (wasSelected && editing !== n.id && (e.target as HTMLElement).classList.contains("name")) {
+              cancelRenameTimer();
+              renameTimer.current = window.setTimeout(() => {
+                renameTimer.current = null;
+                setEditing(n.id);
+              }, 450);
+            }
+          }}
+          onDoubleClick={() => {
+            cancelRenameTimer();
+            setEditing(n.id);
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            cancelRenameTimer();
+            p.onSelect(n.id);
+            setMenu({ id: n.id, x: e.clientX, y: e.clientY });
+          }}
         >
           <span
             className="twisty"
@@ -138,15 +240,74 @@ export function Sidebar(p: Props) {
       <div
         className={"tree" + (dragOver === "__root" ? " drop-target" : "")}
         onDragOver={(e) => {
+          // Freie Fläche im Baum = oberste Ebene
+          if (dragging && !canMoveTo(dragging, null)) return;
           e.preventDefault();
-          if (e.target === e.currentTarget) setDragOver("__root");
+          setDragOver("__root");
         }}
-        onDrop={(e) => {
-          if (e.target === e.currentTarget) drop(null, e);
+        onDragLeave={(e) => {
+          if (e.target === e.currentTarget) setDragOver(null);
         }}
+        onDrop={(e) => drop(null, e)}
       >
+        {dragging && p.nodes.find((n) => n.id === dragging)?.parentId && (
+          <div className={"root-drop" + (dragOver === "__root" ? " active" : "")}>
+            <Icon name="home" size={13} /> Hier ablegen: oberste Ebene
+          </div>
+        )}
         {children(null).map((n) => renderNode(n, 0))}
       </div>
+      {menu && (() => {
+        const node = p.nodes.find((n) => n.id === menu.id);
+        if (!node) return null;
+        const targets = folderList().filter((f) => canMoveTo(node.id, f.node.id));
+        const parent = p.nodes.find((n) => n.id === node.parentId);
+        const pick = (fn: () => void) => () => { setMenu(null); fn(); };
+        return (
+          <div
+            className="context-menu"
+            style={{
+              left: menu.x,
+              // geschätzte Höhe, damit das Menü nicht unten aus dem Fenster ragt
+              top: Math.max(4, Math.min(menu.y, window.innerHeight - 8 - (130 + Math.min(240, (targets.length + 1) * 27)))),
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <button onClick={pick(() => setEditing(node.id))}>
+              <Icon name="pencil" size={13} /> Umbenennen
+            </button>
+            {node.parentId && (
+              <button onClick={pick(() => move(node.id, parent?.parentId ?? null))}>
+                <Icon name="chevronUp" size={13} /> Eine Ebene höher
+              </button>
+            )}
+            <div className="context-menu-label">Verschieben nach</div>
+            <div className="context-menu-scroll">
+              {node.parentId && (
+                <button onClick={pick(() => move(node.id, null))}>
+                  <Icon name="home" size={13} /> Oberste Ebene
+                </button>
+              )}
+              {targets.map((f) => (
+                <button
+                  key={f.node.id}
+                  style={{ paddingLeft: 10 + f.depth * 12 }}
+                  onClick={pick(() => move(node.id, f.node.id))}
+                >
+                  <Icon name="folder" size={13} /> {f.node.name}
+                </button>
+              ))}
+              {!node.parentId && targets.length === 0 && (
+                <div className="context-menu-empty">kein anderer Ordner</div>
+              )}
+            </div>
+            <div className="context-menu-sep" />
+            <button className="danger" onClick={pick(() => p.onDelete(node.id))}>
+              <Icon name="trash" size={13} /> Löschen
+            </button>
+          </div>
+        );
+      })()}
       {p.updateLabel && (
         <button className="update-banner" onClick={p.onUpdate}>
           {p.updateLabel}
@@ -164,7 +325,7 @@ export function Sidebar(p: Props) {
           <Icon name="settings" />
         </button>
       </div>
-      <div className="hint">Doppelklick = umbenennen · Ziehen = verschieben</div>
+      <div className="hint">Klick auf Namen = umbenennen · Ziehen oder Rechtsklick = verschieben</div>
     </aside>
   );
 }

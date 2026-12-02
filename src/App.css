@@ -68,6 +68,19 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .tree-row.selected .icon { color: var(--text); }
 .tree-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 3px; font: inherit; padding: 1px 4px; }
+.tree-row.dragging { opacity: .45; }
+.tree-row .name { cursor: default; }
+.tree-row.selected .name { cursor: text; }
+.root-drop { display: flex; align-items: center; gap: 6px; margin: 2px 4px 4px; padding: 5px 8px; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); font-size: 12px; }
+.root-drop.active { border-color: var(--accent); color: var(--text); background: var(--select); }
+.context-menu { position: fixed; z-index: 200; min-width: 190px; max-width: 280px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 4px; display: flex; flex-direction: column; }
+.context-menu button { display: flex; align-items: center; gap: 8px; background: none; border: none; text-align: left; padding: 5px 10px; border-radius: 4px; color: var(--text); font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.context-menu button:hover { background: var(--select); }
+.context-menu button.danger:hover { background: var(--danger-bg); }
+.context-menu-label { color: var(--muted); font-size: 11px; padding: 6px 10px 2px; }
+.context-menu-scroll { max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; }
+.context-menu-empty { color: var(--muted); font-size: 12px; padding: 4px 10px; }
+.context-menu-sep { height: 1px; background: var(--line); margin: 4px 2px; }
 .overview-row { margin-top: 8px; font-weight: 600; }
 .badge { background: var(--badge); color: var(--text); border-radius: 9px; padding: 0 7px; font-size: 11px; }
 .badge.attention { background: var(--orange); color: var(--bg); font-weight: 600; }
