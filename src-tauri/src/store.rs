@@ -24,6 +24,10 @@ pub struct Node {
     pub folders: Vec<String>,
     #[serde(default)]
     pub order: i64,
+    /// Farbmarkierung (Schlüssel aus `src/colors.ts`, z. B. "blue"). Projekte ohne eigene
+    /// Farbe erben die ihres nächsten farbigen Ordners.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]

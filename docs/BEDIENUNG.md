@@ -19,6 +19,10 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Zusammenfassung). Am Ende kann Claude direkt gestartet werden.
 - **Weitere:** unten links „+ Ordner“ bzw. „+ Projekt“. Neues landet im gerade gewählten Ordner.
 - **Umbenennen:** Doppelklick auf den Eintrag. **Verschieben:** per Ziehen auf einen Ordner oder in den freien Bereich.
+- **Farbe:** Rechtsklick auf einen Ordner oder ein Projekt im Baum, oder „Farbe“ in der Projekt-/Ordneransicht.
+  Projekte ohne eigene Farbe erben die ihres Ordners (z. B. alle Projekte von „Kunde A“ blau). Die Farbe erscheint am
+  Symbol im Baum, als Streifen links an jeder Sitzung und jedem Archiveintrag (Übersicht, Ordner, Projekt) und als Punkt
+  im Kopf der geöffneten Sitzung. Das Feld ✕ entfernt die eigene Farbe.
 - **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
   ✕ löst die Verknüpfung (auf der Festplatte wird nichts gelöscht).
 - **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.

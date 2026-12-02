@@ -102,6 +102,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       ausdrücklich die Doku enthält. Konflikte beim Zusammenführen merkt sich die Aufgabe (`conflicts`); die Karte zeigt
       dafür den Button „Konflikte lösen“. Nebenbei: nicht committete Änderungen blockieren das Übernehmen nicht mehr,
       weil Claude sie mitcommittet. Test: `uebernehmen_auftrag_dokumentiert`. **Noch im echten Ablauf testen** (Dev-Version).
+- [x] Projekte farblich markieren (02.12.): Farbe je Ordner/Projekt (`color` in `projects.json`, 11 feste Farben),
+      Auswahl per Rechtsklick im Baum oder in der Projekt-/Ordneransicht, Projekte erben die Farbe ihres Ordners.
+      Sichtbar am Baumsymbol, als Streifen an Sitzungs- und Archivzeilen und im Kopf der Sitzung.
+      Noch nicht in der Menüleiste (Sitzungsmenü) und nicht auf Kanban-Karten (dort ohnehin nur ein Projekt).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
