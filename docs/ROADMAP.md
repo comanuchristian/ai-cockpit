@@ -45,8 +45,40 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Vertrauensfrage beim Start als Rückfrage (02.12.): Claude fragt bei unbekannten Ordnern (auch `--add-dir`,
       Antwort gilt nur für die Sitzung), ob man ihnen vertraut, und meldet sich vorher nicht per Hook. Die Sitzung
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
-- [x] Kanban: Repo ohne Commit (02.12.): statt Abbruch fragt die App, ob sie den ersten Commit anlegen soll, und startet
-      die Aufgabe danach.
+- [x] Kanban: Repo ohne Commit (02.12.): Start legt den ersten Commit „Erster Stand“ automatisch an
+      (ohne Rückfrage; ohne Git-Identität als „AI-Cockpit“), dann den Worktree.
+- [x] Kanban: Konflikte beim Übernehmen (02.12.): Die Meldung war leer, weil Git Konflikte auf stdout meldet. Jetzt
+      nennt die App die betroffenen Dateien und lässt auf Wunsch Claude in der Aufgabe `main` hineinholen, die
+      Konflikte lösen und committen. Ursache ist meist die Doku (ROADMAP/BEDIENUNG), die jede Aufgabe mitpflegt.
+- [x] Kanban: „Übernehmen“ nur bei Änderungen (02.12.): Ohne neue Commits und ohne offene Änderungen im Worktree
+      verschwindet der Button, die Karte zeigt „keine Änderungen“ (`hasChanges`).
+- [x] Moderne Symbole (02.12.): Emojis und Unicode-Zeichen in der Oberfläche durch einheitliche SVG-Strichsymbole
+      ersetzt (`src/Icons.tsx`, Formen nach Lucide), die sich der Farbe des Schemas anpassen. Eigenes App-Symbol
+      (dunkle Kachel mit drei Sitzungen in den Statusfarben) statt des Tauri-Standardlogos, Quelle `src-tauri/icons/app-icon.svg`.
+      Menüleiste (◆ ?n ⟳n ✓n) bleibt Text.
+- [x] Windows-Unterstützung (02.12.): `platform.rs` bündelt die Unterschiede. Claude direkt statt über Login-Shell,
+      Terminals in PowerShell, Hooks über `ai-cockpit.exe --hook` (unabhängig von Git Bash/cmd), Taskleisten-Symbol mit
+      Tooltip statt Menüleisten-Text, Strg statt ⌘, Strg+C/V im Terminal, keine aufblitzenden Konsolenfenster.
+      Update-Button nur macOS. `npm run app:build:windows` baut den Installer (NSIS). Windows-Kern per
+      `cargo check --target x86_64-pc-windows-msvc` auf dem Mac geprüft (ohne Warnungen).
+      **Noch offen:** Test auf einem echten Windows-Rechner (Start, Claude-Sitzung, Hook-Status, Kanban-Worktree,
+      Prüfauftrag); falls Claude Hooks dort in PowerShell ausführt, braucht der Hook-Befehl ein vorangestelltes `&`.
+- [x] Landingpage + Installation (02.12.): `website/ai-cockpit.html` (im Stil der Firmenwebsite, nutzt deren CSS/JS),
+      Installationsskript `website/ai-cockpit/install.sh` (`curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash`:
+      Version aus `latest.txt`, SHA-256-Prüfung, laufende App auf Nachfrage beenden, Tausch in `/Applications`, Hinweis
+      falls Claude Code fehlt), `scripts/release.sh` (Universal-App als ZIP + `latest.txt`, `--upload` per scp).
+      Skript lokal gegen eine Attrappe getestet (Erstinstallation, Update, falsche Prüfsumme). Seite im Browser geprüft
+      (Desktop + schmal). Einstellungen zeigen bei installierter App statt Quellpfad den Hinweis auf den Befehl.
+      Live seit 02.12.: Website-Commit `377b8a2` (comanu-website), Server-Volume
+      `/root/docker/comanu-website/downloads/ai-cockpit` eingehängt, Release 0.1.0 (Universal, ad-hoc signiert) hochgeladen.
+      Hinweis: Die Website-Dateien sind Kopien – Quelle bleibt `website/` hier, nach Änderungen ins Website-Repo kopieren.
+- [x] Terminal dauerhaft und temporär (02.12.): „Terminal“ ist eine eigene Sitzung wie ein Chat (Status „Terminal“,
+      eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
+      Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
+      macht es dauerhaft.
+- [x] Kanban: Rückfragen mit Auswahl direkt auf der Karte (02.12.): Fragen und Optionen aus `AskUserQuestion`
+      (auch mehrere Fragen, Einfach-/Mehrfachauswahl) stehen auf der Karte und über dem Terminal der Aufgabe.
+      Antworten weiterhin im Terminal; Antworten per Klick wäre ein möglicher nächster Schritt.
 
 - [x] Kanban: Abschließen (02.12.): Button „✓ Abschließen“ in „Prüfen“ schickt Claude den Auftrag für ein
       vollständiges Review mit Commit; ist Claude fertig, führt das Cockpit den Branch zusammen und pusht den
@@ -55,16 +87,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `abschluss_auftrag_einzeilig`. **Noch im echten Ablauf testen** (Dev-Version).
 
 ## Offene Organisation (Stand 02.12.2026)
-- **Git:** initialisiert, **noch kein Commit**.
-- **Produktivversion** (`/Applications/AI-Cockpit.app`) ist vom Stand vor Themes, Statusanzeige, Archiv, Kanban und Update-Button;
-  diese Funktionen gibt es bisher nur in der Dev-Version. Neu bauen beendet die laufenden Sitzungen (werden fortgesetzt).
-- **GitHub:** Repository noch nicht angelegt.
+- **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
 - **Arbeitsweise seit 02.12.:** AI-Cockpit wird in AI-Cockpit entwickelt. Gearbeitet wird in der installierten
   Produktivversion `/Applications/AI-Cockpit.app` (gebaut am 02.12. per `npm run app:build`, dann nach `/Applications` kopiert).
   Getestet wird im Fenster „AI-Cockpit (dev)“ (`npm run app:dev`). Neue Produktivversion: in der App per Button
   „⬆ Update verfügbar“ (ab der ersten Version mit dieser Funktion; die allererste muss einmal von Hand gebaut und kopiert werden). Doku dazu in README (Abschnitt „Produktiv- und Entwicklungsversion nebeneinander“) und CLAUDE.md.
 - **Werkzeuge** auf dem Mac installiert: Rust per rustup (`source ~/.cargo/env`), GitHub-CLI `gh`.
 - **Community-Tool:** keine persönlichen Bereiche oder Beispiele (comanu usw.) in App oder README, nur neutrale Beispiele.
+- **Verweis auf der Website des Entwicklers** (02.12., online): Abschnitt „AI-Cockpit“ in `produkte.html`
+  (Anker `#ai-cockpit`) und Eintrag in `llms.txt` des Website-Repos. Ist das GitHub-Repo öffentlich, dort den
+  Hinweis „erscheint in Kürze auf GitHub“ durch einen Link ersetzen.
 
 ## Nächste Schritte
 1. **Praxistest im Alltag** und Feinschliff der Bedienung
@@ -74,8 +106,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 4. **Frühere Claude-Gespräche eines Projekts** (außerhalb des Cockpits begonnen) anzeigen und fortsetzen
 5. Weitere Agenten: Codex, Gemini CLI
 6. Projekte aus vorhandenen `CLAUDE.md`-Strukturen importieren
-7. Release-Build signieren/notarisieren, GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
-8. Später: Windows
+7. Release-Build signieren/notarisieren (dann ZIP auch ohne „Rechtsklick → Öffnen“), GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
+8. Windows: Praxistest auf echtem Rechner, Update-Button für Windows, signierter Installer
 
 ## Bekannte Grenzen v0.1
 - Prüfaufträge laufen nur, solange die App läuft (Wächter im Prozess). Was Claude prüfen kann, hängt von seinen
@@ -84,7 +116,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
   und nichts geändert (dann in der Sitzung lösen lassen). Kein Drag & Drop zwischen Spalten, Steuerung über Buttons.
 - Kanban-Abschluss: Beendet man die App (oder aktualisiert sie), während Claude das Review macht, wird der Abschluss
   abgebrochen und muss neu angestoßen werden. Erkennt der Kern „arbeitet“ nicht (sehr schnelle Antwort innerhalb
-  von 0,4 s), bleibt die Karte auf „Review läuft“; dann ⏹ und erneut abschließen. Endet Claude mit einer Frage im
+  von 0,4 s), bleibt die Karte auf „Review läuft“; dann „Abbrechen“ und erneut abschließen. Endet Claude mit einer Frage im
   normalen Text, aber sauber committet, wird trotzdem zusammengeführt.
 - Nach `/clear` in einer Aufgabe merkt sich die Aufgabe noch die alte Gesprächs-ID für „Weiter“.
 - Bricht man Claude mit Esc ab, meldet Claude Code kein `Stop`. Die Sitzung zeigt dann „arbeitet“, bis die nächste Eingabe kommt.

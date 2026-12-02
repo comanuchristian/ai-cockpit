@@ -43,6 +43,10 @@ button {
   padding: 5px 10px;
   font: inherit;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 button:hover { background: var(--button-hover); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -59,8 +63,9 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .tree-row:hover { background: var(--hover); }
 .tree-row.selected { background: var(--select); }
 .tree-row.drop-target { outline: 1px solid var(--accent); }
-.tree-row .twisty { width: 10px; color: var(--muted); }
-.tree-row .icon { width: 16px; text-align: center; }
+.tree-row .twisty { width: 12px; display: flex; color: var(--muted); }
+.tree-row .icon { width: 16px; display: flex; justify-content: center; color: var(--muted); }
+.tree-row.selected .icon { color: var(--text); }
 .tree-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 3px; font: inherit; padding: 1px 4px; }
 .overview-row { margin-top: 8px; font-weight: 600; }
@@ -105,6 +110,19 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .workspace { display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; }
 .workspace-header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .workspace-empty { padding: 12px; }
+.workspace-header .spacer { flex: 1; }
+.workspace-header.workspace-empty { padding: 8px 12px; }
+.temp-toggle.on { background: var(--select); border-color: var(--select-line); }
+.dot.shell { background: transparent; border: 1.5px solid var(--muted); border-radius: 2px; }
+
+/* Temporäres Terminal unten im Arbeitsbereich */
+.temp-term { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
+.temp-term-bar { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 12px; font-size: 12px; }
+.temp-term:not(.open) .temp-term-bar { cursor: pointer; }
+.temp-term:not(.open) .temp-term-bar:hover { background: var(--hover); }
+.temp-term-bar .spacer { flex: 1; }
+.temp-term-bar button { padding: 2px 8px; }
+.temp-term-body { position: relative; height: 38vh; min-height: 140px; border-top: 1px solid var(--line); }
 .terminals { flex: 1; min-height: 0; position: relative; }
 .terminal { position: absolute; inset: 0; padding: 6px 0 0 8px; }
 .session-window { height: 100%; position: relative; }
@@ -206,6 +224,15 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-detail { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; background: var(--bg); }
 .kanban-detail .workspace-header { border-radius: 0; }
 .kanban-detail-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kanban-questions { padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); max-height: 40%; overflow: auto; flex-shrink: 0; }
+.question-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.question-list.compact { gap: 6px; font-size: 12px; }
+.question-text { font-weight: 600; word-break: break-word; }
+.question-no { color: var(--muted); margin-right: 4px; }
+.question-kind { font-weight: normal; font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; }
+.question-options { list-style: none; margin: 3px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.question-options li { display: flex; gap: 6px; word-break: break-word; }
+.question-mark { color: var(--orange); flex-shrink: 0; }
 .kanban-detail .terminals { flex: 1; min-height: 0; position: relative; }
 .kanban-editor { padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; background: var(--panel); flex: 1; }
 
@@ -216,6 +243,13 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .sidebar-actions button { white-space: nowrap; padding: 5px 8px; }
 
 /* Aktualisieren */
-.update-banner { margin: 0 8px 6px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; text-align: left; }
+.update-banner { justify-content: flex-start; margin: 0 8px 6px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; text-align: left; }
 .build-log { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; max-height: 220px; overflow: auto; font: 11px/1.4 Menlo, monospace; white-space: pre-wrap; word-break: break-all; margin: 10px 0 0; }
 code { font-family: Menlo, monospace; font-size: 12px; }
+
+/* Symbole (Icons.tsx): SVG-Striche in Textfarbe, an der Schriftlinie ausgerichtet */
+.ic { flex-shrink: 0; vertical-align: -0.22em; }
+.with-icon { display: flex; align-items: center; gap: 6px; }
+span.with-icon { display: inline-flex; }
+.session-title > .ic, .idle-title > .ic { margin-right: 2px; color: var(--muted); }
+.wizard-steps span { display: inline-flex; align-items: center; gap: 4px; }

@@ -7,8 +7,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 
 | Begriff | Bedeutung |
 |---|---|
-| **Ordner** (📁) | Zum Sortieren, z. B. nach Kunde oder Lebensbereich. Beliebig verschachtelbar. |
-| **Projekt** (◆) | Ein Vorhaben mit einem oder mehreren verknüpften Verzeichnissen auf der Festplatte. Der erste ist das Arbeitsverzeichnis (🏠), die weiteren gibt das Cockpit Claude zusätzlich frei. |
+| **Ordner** (Ordner-Symbol) | Zum Sortieren, z. B. nach Kunde oder Lebensbereich. Beliebig verschachtelbar. |
+| **Projekt** (Würfel-Symbol) | Ein Vorhaben mit einem oder mehreren verknüpften Verzeichnissen auf der Festplatte. Der erste ist das Arbeitsverzeichnis (Haus-Symbol), die weiteren gibt das Cockpit Claude zusätzlich frei. |
 | **Sitzung** | Ein laufendes Claude Code oder ein normales Terminal in einem Projekt. |
 | **Aufgabe** | Eine Karte im Kanban-Board eines Projekts. Gestartet bekommt sie ihre eigene Sitzung. |
 | **Archiv** | Beendete, aber aufbewahrte Sitzungen, die sich per Wiedervorlage wieder melden. |
@@ -19,14 +19,22 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Zusammenfassung). Am Ende kann Claude direkt gestartet werden.
 - **Weitere:** unten links „+ Ordner“ bzw. „+ Projekt“. Neues landet im gerade gewählten Ordner.
 - **Umbenennen:** Doppelklick auf den Eintrag. **Verschieben:** per Ziehen auf einen Ordner oder in den freien Bereich.
-- **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. 🏠 macht ein Verzeichnis zum Arbeitsverzeichnis,
+- **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
   ✕ löst die Verknüpfung (auf der Festplatte wird nichts gelöscht).
-- **Löschen:** 🗑 unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.
+- **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.
 
 ## 3. Sitzungen
 
-- **Starten:** In der Projektansicht „▶ Claude starten“ oder „▶ Terminal“.
-- **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. ⧉ öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
+- **Starten:** In der Projektansicht „Claude starten“ oder „Terminal“. „Terminal“ ist ein **dauerhaftes
+  Terminal**: eine eigene Sitzung wie ein Chat, nur ohne Claude. Es steht in der Sitzungsliste (mit einem Quadrat statt
+  Statuspunkt, Status „Terminal“) und wird nach einem Neustart wieder geöffnet.
+- **Temporäres Terminal:** Der Button „Terminal“ oben rechts über der Sitzung (oder **⌘J**, unter Windows **Strg+J**)
+  klappt unten ein Terminal auf – im Ordner der gerade angezeigten Sitzung (bei Kanban-Aufgaben also in deren
+  Worktree), sonst im Projektordner. Erneut ⌘J bzw. der Pfeil nach unten **minimiert** es zu einer schmalen Leiste;
+  die Shell läuft weiter, ein Klick auf die Leiste öffnet sie wieder. ✕ (oder `exit`) beendet es. Es erscheint nicht
+  in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
+  (Stecknadel) wird daraus ein dauerhaftes Terminal.
+- **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
 - **Beenden:** ✕ an der Sitzung.
 - **App beenden:** Die Sitzungen enden mit der App, werden beim nächsten Start aber **automatisch fortgesetzt**:
   Claude-Gespräche mit ihrem Verlauf (`claude --resume`), Terminals als neue Shell im selben Ordner.
@@ -53,6 +61,8 @@ noch nicht gearbeitet wurde, auch für zusätzliche Projektordner, und die Antwo
 - **Menüleiste:** ◆ mit Zählern, z. B. `◆ ?1 ⏰1 ⟳2 ✓3` (? Rückfrage, ⏰ Wiedervorlage, ⟳ arbeitet, ✓ fertig).
   Ein Klick zeigt alle Sitzungen; ein Klick auf eine Sitzung springt direkt hinein.
 - **Dock:** Zahl am App-Symbol = Rückfragen + fällige Wiedervorlagen.
+- **Windows:** statt Menüleiste das ◆-Symbol im Infobereich der Taskleiste (unten rechts, ggf. unter „^“). Die Zähler
+  stehen im Tooltip, ein Klick zeigt das Sitzungsmenü. Eine Zahl am Taskleisten-Symbol gibt es nicht.
 - **Mitteilungen:** bei einer Rückfrage und wenn eine Sitzung fertig ist (nicht, wenn man die Sitzung gerade vor sich
   hat). Abschaltbar in den Einstellungen.
 
@@ -63,7 +73,7 @@ meldet den Abbruch nicht). Stellt Claude eine Frage nur im normalen Text, ersche
 
 Für Projekte, die gerade ruhen, z. B. weil man auf eine Rückmeldung wartet.
 
-**Archivieren:** 🗄 an einer Sitzung. Die Sitzung wird beendet (belegt keinen Speicher mehr), das Gespräch bleibt
+**Archivieren:** Archivkasten-Symbol an einer Sitzung. Die Sitzung wird beendet (belegt keinen Speicher mehr), das Gespräch bleibt
 erhalten. Im Dialog legst du fest, wann sie sich wieder meldet:
 
 1. **Woran stehen wir?** Eine Notiz, z. B. „Warte auf Freigabe vom Kunden“.
@@ -75,14 +85,14 @@ erhalten. Im Dialog legst du fest, wann sie sich wieder meldet:
 Beim Öffnen des Dialogs schlägt **Claude selbst** Notiz, Termin und Prüffrage vor („✨ Vorschlag von Claude“). Was du
 schon selbst eingetragen hast, überschreibt der Vorschlag nicht.
 
-**Wenn sich eine Sitzung meldet:** Sie erscheint ganz oben unter „⏰ Meldet sich“ mit dem Grund (Wiedervorlage oder
+**Wenn sich eine Sitzung meldet:** Sie erscheint ganz oben unter „Meldet sich“ (Wecker-Symbol) mit dem Grund (Wiedervorlage oder
 „Neuigkeiten: …“). Dazu kommen Mitteilung, ⏰ in der Menüleiste und Dock-Zahl. Möglichkeiten:
 - **▶ Fortsetzen:** Claude macht mit vollem Gesprächsverlauf weiter, der Eintrag verlässt das Archiv.
 - **In 3 Tagen wieder:** zurückstellen.
 - **Gesehen:** Meldung entfernen, Eintrag bleibt im Archiv (ohne Termin).
 
 **Archiv ansehen:** In der Übersicht, im Ordner oder im Projekt unten „▸ Archiv (n)“ aufklappen. Dort lassen sich
-Wiedervorlagen bearbeiten (✎), Prüfungen sofort starten (🔎) und Einträge löschen (✕; das Claude-Gespräch selbst
+Wiedervorlagen bearbeiten (Stift), Prüfungen sofort starten (Lupe) und Einträge löschen (✕; das Claude-Gespräch selbst
 bleibt in Claude Code erhalten).
 
 **Vorschlag nach einem Tag:** Wurde eine Sitzung über einen Tag nicht angefasst (keine Eingabe, kein Statuswechsel),
@@ -100,15 +110,15 @@ schlägt die Übersicht vor, sie zu archivieren. „Später“ fragt morgen wied
 Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wahl merkt sich die App je Projekt.
 
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
-„Anlegen“ legt sie nur an, „▶ Anlegen & starten“ startet sofort.
+„Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.
 
 **Was beim Start passiert:**
 - **Git-Projekt:** Das Cockpit legt einen eigenen **Worktree** an, eine zweite Arbeitskopie des Repositorys auf einem
   neuen Branch `ai-cockpit/<aufgabe>`, in `<repo>/.worktrees/`. So stören sich mehrere Aufgaben nicht gegenseitig
   und das Haupt-Repo bleibt unberührt. Der Ordner wird nur lokal ignoriert (`.git/info/exclude`), am Projekt ändert
   sich nichts.
-- **Repository ohne Commit:** Ein Worktree braucht mindestens einen Commit. Das Cockpit fragt dann, ob es einen ersten
-  Commit „Erster Stand“ mit allen Dateien anlegen soll (was in `.gitignore` steht, bleibt draußen), und startet danach.
+- **Repository ohne Commit:** Ein Worktree braucht mindestens einen Commit. Fehlt er, legt das Cockpit
+  automatisch einen ersten Commit „Erster Stand“ mit allen Dateien an (was in `.gitignore` steht, bleibt draußen).
 - **Projekt ohne Git:** Die Aufgabe läuft direkt im Projektordner (Karte zeigt „ohne Worktree“).
 - Claude startet mit der Aufgabe als erster Nachricht und der Bitte, am Ende auf dem Branch zu committen.
 
@@ -125,28 +135,39 @@ Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wah
 **Chatten:** Klick auf eine Karte öffnet rechts die Sitzung. Ohne laufende Sitzung lässt sich dort die Aufgabe
 bearbeiten und starten bzw. fortsetzen.
 
+**Rückfragen mit Auswahl:** Stellt Claude Fragen mit Antwortmöglichkeiten, zeigt die Karte in der Spalte *Rückfrage*
+alle Fragen samt Optionen, auch wenn es mehrere sind (○ = eine Antwort, ☐ = mehrere möglich). Geöffnet steht die
+Liste zusätzlich mit den Erklärungen der Optionen über dem Terminal. Geantwortet wird im Terminal (Pfeiltasten oder
+Zahl, dann Enter); danach verschwindet die Liste.
+
 **Abschließen:**
 - **✓ Abschließen** (in „Prüfen“, empfohlen): erledigt den Rest in einem Rutsch.
   1. Claude bekommt in der Sitzung den Auftrag für ein **vollständiges Review** aller Änderungen des Branches,
-     behebt gefundene Probleme, lässt Tests/Builds laufen und **committet**. Die Karte zeigt „🔍 Abschluss: Review läuft“.
+     behebt gefundene Probleme, lässt Tests/Builds laufen und **committet**. Die Karte zeigt „Abschluss: Review läuft“.
      Rückfragen stellt Claude dabei wie gewohnt (Spalte „Rückfrage“).
   2. Ist Claude fertig, **führt das Cockpit den Branch zusammen** (wie „Übernehmen“) und **pusht** den Ziel-Branch:
      in seinen Upstream, sonst nach `origin`. Ohne Remote wird nicht gepusht.
   3. Eine Mac-Mitteilung meldet das Ergebnis. Klappt etwas nicht (z. B. noch nicht committete Änderungen, Konflikt,
-     Push abgelehnt), steht der Grund rot auf der Karte; dann in der Sitzung klären und erneut abschließen.
-  Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
-  fortgesetzt. **⏹** bricht den Abschluss ab (die Sitzung läuft weiter).
-- **⤵ Übernehmen:** führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
-  Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten bricht es ab, ohne etwas zu
-  ändern. Dann Claude in der Sitzung bitten, den Konflikt zu lösen. Ohne Review, ohne Push.
-- **Erledigt:** nur als erledigt markieren, ohne Review und Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
+     Push abgelehnt), steht der Grund rot auf der Karte; dann in der Sitzung klären (bei Konflikten über
+     „Übernehmen“ → „Claude lösen lassen“) und erneut abschließen.
+  Erscheint wie „Übernehmen“ nur, wenn die Aufgabe etwas geändert hat. Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
+  fortgesetzt. **Abbrechen** beendet den Abschluss (die Sitzung läuft weiter).
+- **⤵ Übernehmen:** erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
+  steht auf der Karte „keine Änderungen“). Führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
+  Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten (dieselben Stellen wurden
+  inzwischen auch im Haupt-Repo geändert, z. B. von einer anderen Aufgabe) bricht es ab, ohne etwas zu ändern, nennt
+  die betroffenen Dateien und bietet **„Claude lösen lassen“** an: Claude holt in der Aufgabe den aktuellen Stand,
+  löst die Konflikte und committet. Läuft die Sitzung nicht, wird sie fortgesetzt; der Auftrag geht raus, sobald
+  Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach noch einmal „Übernehmen“.
+  Ohne Review, ohne Push.
+- **✓ Erledigt:** nur als erledigt markieren, ohne Review und Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**.
 
 ## 6. Einstellungen
 
-⚙ unten links oder ⌘, (wie in allen Mac-Apps). Änderungen gelten sofort in allen Fenstern.
+Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in allen Fenstern.
 
-- **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS), *Hell* oder *Dunkel*.
+- **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS bzw. Windows), *Hell* oder *Dunkel*.
 - **Mitteilungen:** bei Rückfrage / wenn eine Sitzung fertig ist.
 - **Farbschema:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One,
   Dracula. Jedes hat eine helle und eine dunkle Variante, auch für die Terminalfarben. Welche gilt, entscheidet das
@@ -164,10 +185,27 @@ das Fenster wieder nach vorne kommt). Dann erscheint unten links **„⬆ Update
 3. Beim Neustart beendet sich die App, die neue Version ersetzt die alte, und sie startet wieder. Laufende Sitzungen
    werden gespeichert und fortgesetzt; ein gerade laufender Arbeitsschritt von Claude bricht allerdings ab.
 
-Manuell: ⚙ → „Version“ → „Nach Updates suchen“. Schlägt der Austausch fehl, bleibt die alte Version erhalten.
+Das gilt für eine aus dem Quellcode gebaute App. Wer AI-Cockpit mit dem Installationsbefehl
+(`curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash`) installiert hat, aktualisiert, indem er den Befehl erneut
+ausführt. Läuft die App dabei, fragt das Skript, ob es sie beenden darf; Sitzungen werden fortgesetzt.
+
+Manuell: Zahnrad → „Version“ → „Nach Updates suchen“. Schlägt der Austausch fehl, bleibt die alte Version erhalten.
 In der Entwicklungsversion (`npm run app:dev`) gibt es das nicht, sie aktualisiert sich selbst.
+Unter Windows gibt es den Button noch nicht: dort `npm run app:build:windows` ausführen und den Installer aus
+`src-tauri/target/release/bundle/nsis/` starten.
 
 ## 8. Speicher
 
 AI-Cockpit begrenzt den Verlauf bewusst: höchstens 4 MB pro Sitzung im Kern und 5.000 Zeilen pro Terminal-Ansicht.
 Archivierte Sitzungen belegen gar keinen Arbeitsspeicher.
+
+## 9. Windows
+
+AI-Cockpit funktioniert unter Windows 10/11 wie auf dem Mac, mit diesen Unterschieden:
+- **Tastenkürzel:** Strg statt ⌘. Im Terminal kopiert **Strg+C** markierten Text (ohne Markierung bricht es wie
+  gewohnt ab), **Strg+V** fügt ein.
+- **Terminal-Sitzungen** öffnen PowerShell (PowerShell 7, wenn installiert, sonst Windows PowerShell).
+- **Claude Code** muss installiert und im PATH sein (`claude` in einer neuen PowerShell testen). Gesucht wird auch
+  in `%USERPROFILE%\.local\bin` (nativer Installer) und `%APPDATA%\npm` (npm).
+- **Status** im Infobereich der Taskleiste statt in der Menüleiste (siehe Abschnitt 3).
+- **Aktualisieren per Button** gibt es noch nicht (siehe Abschnitt 7).

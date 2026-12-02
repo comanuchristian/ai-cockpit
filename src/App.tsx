@@ -13,7 +13,7 @@ import {
   SessionInfo,
   shortPath,
   Task,
-  STATUS_LABEL,
+  statusLabel,
   TreeNode,
 } from "./api";
 import { Sidebar } from "./Sidebar";
@@ -39,12 +39,24 @@ function loadViews(): Record<string, ViewMode> {
   }
 }
 import "./App.css";
+import { modKey, shortcut } from "./platform";
+import { Icon } from "./Icons";
 
 const params = new URLSearchParams(window.location.search);
 const windowSessionId = params.get("session");
 
-function StatusDot({ status }: { status: SessionInfo["status"] }) {
-  return <span className={`dot ${status}`} title={STATUS_LABEL[status]} />;
+function StatusDot({ s }: { s: SessionInfo }) {
+  // Terminals melden keinen Status: eigenes Zeichen statt „startet“.
+  const cls = s.agent === "shell" && s.status !== "exited" ? "shell" : s.status;
+  return <span className={`dot ${cls}`} title={statusLabel(s)} />;
+}
+
+/** Temporäres Terminal: per Button (oder ⌘J / Strg+J) ein- und ausklappbar, nicht in der Übersicht. */
+interface TempTerminal {
+  id: string;
+  projectId: string;
+  /** Wo es geöffnet wurde (Sitzung oder Projekt), nur zur Anzeige */
+  where: string;
 }
 
 function ago(ts: number): string {
@@ -84,18 +96,42 @@ export default function App() {
     { session: SessionInfo } | { entry: ArchiveEntry } | null
   >(null);
 
-  // ⌘, öffnet die Einstellungen (wie in allen Mac-Apps).
+  const [temp, setTemp] = useState<TempTerminal | null>(null);
+  const [tempOpen, setTempOpen] = useState(false);
+  const toggleTempRef = useRef<() => void>(() => {});
+
+  // ⌘, (Windows: Strg+,) öffnet die Einstellungen, ⌘J (Strg+J) das temporäre Terminal.
+  // In der Capture-Phase, damit das Terminal die Taste nicht vorher schluckt.
   useEffect(() => {
     if (windowSessionId) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && e.key === ",") {
+      if (modKey(e) && e.key === ",") {
         e.preventDefault();
         setSettingsOpen(true);
+      } else if (modKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleTempRef.current();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
+
+  // Shell im temporären Terminal beendet (z. B. mit `exit`): Bereich schließen.
+  useEffect(() => {
+    if (!temp) return;
+    const id = temp.id;
+    const un = listen<SessionInfo>("session-status", (e) => {
+      if (e.payload.id !== id || e.payload.status !== "exited") return;
+      setTemp(null);
+      setTempOpen(false);
+      api.closeSession(id).catch(() => {});
+    });
+    return () => {
+      un.then((u) => u());
+    };
+  }, [temp?.id]);
 
   // Für Ereignis-Handler, die nur einmal angemeldet werden
   const activeRef = useRef(activeSession);
@@ -333,13 +369,13 @@ export default function App() {
   const idleHint = (list: SessionInfo[]) =>
     list.length > 0 && (
       <div className="idle-hint">
-        <div className="idle-title">💤 Seit über einem Tag nicht angefasst – archivieren?</div>
+        <div className="idle-title"><Icon name="sleep" /> Seit über einem Tag nicht angefasst – archivieren?</div>
         {list.map((s) => (
           <div key={s.id} className="idle-row">
             <span className="idle-name" title={nodePath(nodes, s.projectId)}>
               {s.title} <span className="muted">· {ago(s.lastActivity)}</span>
             </span>
-            <button onClick={() => setArchiveTarget({ session: s })}>🗄 Archivieren …</button>
+            <button onClick={() => setArchiveTarget({ session: s })}><Icon name="archive" /> Archivieren …</button>
             <button title="Morgen wieder fragen" onClick={() => api.snoozeSession(s.id, nowSec() + DAY)}>
               Später
             </button>
@@ -381,16 +417,80 @@ export default function App() {
   const active = sessions.find((s) => s.id === activeSession) ?? null;
   const kanban = selected?.kind === "project" && views[selected.id] === "kanban";
 
+  // ---------- Temporäres Terminal ----------
+  // Öffnet sich im Ordner der angezeigten Sitzung (bei Aufgaben deren Worktree),
+  // sonst im Projekt. Es gibt höchstens eines; der Button klappt es ein und aus.
+  const toggleTemp = async () => {
+    if (temp) {
+      setTempOpen((o) => !o);
+      return;
+    }
+    const project = selected?.kind === "project" ? selected : null;
+    const projectId = active?.projectId ?? project?.id ?? null;
+    try {
+      const s = await api.startTempTerminal(projectId, active?.id ?? null, 120, 14);
+      setTemp({
+        id: s.id,
+        projectId: s.projectId,
+        where: active?.title ?? project?.name ?? "Benutzerordner",
+      });
+      setTempOpen(true);
+    } catch (e) {
+      alert("Terminal konnte nicht geöffnet werden: " + e);
+    }
+  };
+  toggleTempRef.current = toggleTemp;
+
+  const closeTemp = () => {
+    if (!temp) return;
+    api.closeSession(temp.id).catch(() => {});
+    setTemp(null);
+    setTempOpen(false);
+  };
+
+  // Temporäres Terminal als dauerhafte Sitzung behalten (wie „▶ Terminal“).
+  const keepTemp = async () => {
+    if (!temp) return;
+    const project = nodes.find((n) => n.id === temp.projectId);
+    if (!project) return;
+    const count = sessions.filter((s) => s.projectId === project.id).length + 1;
+    try {
+      const s = await api.keepSession(temp.id, `${project.name} Terminal ${count}`);
+      setTemp(null);
+      setTempOpen(false);
+      setSessions((prev) => [...prev.filter((x) => x.id !== s.id), s]);
+      setActiveSession(s.id);
+    } catch (e) {
+      alert("Behalten fehlgeschlagen: " + e);
+    }
+  };
+
+  const tempButton = (
+    <button
+      className={"temp-toggle" + (temp && tempOpen ? " on" : "")}
+      title={
+        temp
+          ? tempOpen
+            ? `Temporäres Terminal minimieren (${shortcut("J")})`
+            : `Temporäres Terminal wieder öffnen (${shortcut("J")})`
+          : `Temporäres Terminal öffnen (${shortcut("J")}) – im Ordner dieser Sitzung, verschwindet beim Schließen`
+      }
+      onClick={toggleTemp}
+    >
+      <Icon name="terminal" /> Terminal
+    </button>
+  );
+
   const viewToggle = (project: TreeNode) => {
     const v = views[project.id] ?? "list";
     const open = tasks.filter((t) => t.projectId === project.id && t.state !== "done").length;
     return (
       <div className="segmented small-seg">
         <button className={v === "list" ? "on" : ""} onClick={() => setView(project.id, "list")}>
-          ☰ Liste
+          <Icon name="list" /> Liste
         </button>
         <button className={v === "kanban" ? "on" : ""} onClick={() => setView(project.id, "kanban")}>
-          ▦ Kanban{open ? ` (${open})` : ""}
+          <Icon name="kanban" /> Kanban{open ? ` (${open})` : ""}
         </button>
       </div>
     );
@@ -402,12 +502,12 @@ export default function App() {
       className={"session-row" + (activeSession === s.id ? " active" : "")}
       onClick={() => setActiveSession(s.id)}
     >
-      <StatusDot status={s.status} />
+      <StatusDot s={s} />
       <div className="session-main">
         <div className="session-title">{s.title}</div>
         <div className="session-sub">
           {showProject && <>{nodePath(nodes, s.projectId) || "(Projekt gelöscht)"} · </>}
-          {STATUS_LABEL[s.status]} · {ago(s.lastActivity)}
+          {statusLabel(s)} · {ago(s.lastActivity)}
         </div>
       </div>
       <button
@@ -417,7 +517,7 @@ export default function App() {
           api.openSessionWindow(s.id, s.title);
         }}
       >
-        ⧉
+        <Icon name="window" />
       </button>
       {s.status !== "exited" && (
         <button
@@ -427,7 +527,7 @@ export default function App() {
             setArchiveTarget({ session: s });
           }}
         >
-          🗄
+          <Icon name="archive" />
         </button>
       )}
       <button
@@ -438,7 +538,7 @@ export default function App() {
           closeSession(s);
         }}
       >
-        ✕
+        <Icon name="x" />
       </button>
     </div>
   );
@@ -494,11 +594,11 @@ export default function App() {
         onSettings={() => setSettingsOpen(true)}
         updateLabel={
           update.info?.ready
-            ? "↻ Update bereit – neu starten"
+            ? <><Icon name="restart" /> Update bereit – neu starten</>
             : update.info?.building
-              ? "⏳ Update wird gebaut …"
+              ? <><Icon name="hourglass" /> Update wird gebaut …</>
               : update.info?.available
-                ? "⬆ Update verfügbar"
+                ? <><Icon name="update" /> Update verfügbar</>
                 : null
         }
         onUpdate={() => setUpdateOpen(true)}
@@ -515,7 +615,7 @@ export default function App() {
       {kanban && selected && (
         <section className="kanban-area">
           <div className="kanban-top">
-            <h2>◆ {nodePath(nodes, selected.id)}</h2>
+            <h2 className="with-icon"><Icon name="project" /> {nodePath(nodes, selected.id)}</h2>
             {viewToggle(selected)}
           </div>
           <KanbanBoard
@@ -532,7 +632,7 @@ export default function App() {
             <p>Lege Ordner für deine Bereiche an und darin Projekte mit ihren Verzeichnissen.</p>
             <div className="actions">
               <button className="primary" onClick={() => setWizardParent(null)}>
-                ◆ Erstes Projekt anlegen
+                <Icon name="project" /> Erstes Projekt anlegen
               </button>
             </div>
           </div>
@@ -551,7 +651,7 @@ export default function App() {
 
         {selected?.kind === "group" && (
           <>
-            <h2>📁 {nodePath(nodes, selected.id)}</h2>
+            <h2 className="with-icon"><Icon name="folder" /> {nodePath(nodes, selected.id)}</h2>
             <p className="muted">
               Ordner zum Sortieren. Lege darin Projekte an (Button „+ Projekt“ unten links).
             </p>
@@ -573,14 +673,19 @@ export default function App() {
         {selected?.kind === "project" && (
           <>
             <div className="kanban-top">
-              <h2>◆ {nodePath(nodes, selected.id)}</h2>
+              <h2 className="with-icon"><Icon name="project" /> {nodePath(nodes, selected.id)}</h2>
               {viewToggle(selected)}
             </div>
             <div className="actions">
               <button className="primary" onClick={() => startSession(selected, "claude")}>
-                ▶ Claude starten
+                <Icon name="play" /> Claude starten
               </button>
-              <button onClick={() => startSession(selected, "shell")}>▶ Terminal</button>
+              <button
+                title="Dauerhaftes Terminal: eigene Sitzung wie ein Chat, bleibt in der Liste und wird nach einem Neustart wieder geöffnet"
+                onClick={() => startSession(selected, "shell")}
+              >
+                <Icon name="terminal" /> Terminal
+              </button>
             </div>
             <h3>Verknüpfte Ordner</h3>
             {selected.folders.length === 0 && (
@@ -588,8 +693,8 @@ export default function App() {
             )}
             {selected.folders.map((f, i) => (
               <div className="folder-row" key={f}>
-                <span title={f}>
-                  {i === 0 ? "🏠 " : "📂 "}
+                <span className="with-icon" title={f}>
+                  <Icon name={i === 0 ? "home" : "folderOpen"} />
                   {shortPath(f)}
                 </span>
                 {i > 0 && (
@@ -599,7 +704,7 @@ export default function App() {
                       updateFolders(selected, [f, ...selected.folders.filter((x) => x !== f)])
                     }
                   >
-                    🏠
+                    <Icon name="home" />
                   </button>
                 )}
                 <button
@@ -607,11 +712,11 @@ export default function App() {
                   title="Verknüpfung lösen"
                   onClick={() => updateFolders(selected, selected.folders.filter((x) => x !== f))}
                 >
-                  ✕
+                  <Icon name="x" />
                 </button>
               </div>
             ))}
-            <button onClick={() => addFolders(selected)}>+ Ordner verknüpfen</button>
+            <button onClick={() => addFolders(selected)}><Icon name="link" /> Ordner verknüpfen</button>
             <h3>Sitzungen</h3>
             {(byProject.get(selected.id) ?? []).length === 0 && <p className="muted">Keine.</p>}
             {archivePanel((e) => e.projectId === selected.id, false, "due")}
@@ -625,32 +730,86 @@ export default function App() {
       <main className="workspace" style={kanban ? { display: "none" } : undefined}>
         {active ? (
           <div className="workspace-header">
-            <StatusDot status={active.status} />
+            <StatusDot s={active} />
             <strong>{active.title}</strong>
             <span className="muted">
-              {nodePath(nodes, active.projectId)} · {STATUS_LABEL[active.status]}
+              {nodePath(nodes, active.projectId)} · {statusLabel(active)}
             </span>
+            <span className="spacer" />
+            {tempButton}
           </div>
         ) : nodes.length === 0 ? (
           <div className="workspace-start">
             <p className="muted">Noch nichts angelegt. Womit möchtest du beginnen?</p>
             <div className="actions">
               <button className="primary" onClick={() => addNode("group", null)}>
-                📁 Ordner erstellen
+                <Icon name="folderPlus" /> Ordner erstellen
               </button>
               <button className="primary" onClick={() => addNode("project", null)}>
-                ◆ Projekt erstellen
+                <Icon name="project" /> Projekt erstellen
               </button>
             </div>
           </div>
         ) : (
-          <div className="workspace-empty muted">Wähle eine Sitzung aus.</div>
+          <div className="workspace-header workspace-empty muted">
+            <span>Wähle eine Sitzung aus.</span>
+            <span className="spacer" />
+            {tempButton}
+          </div>
         )}
         <div className="terminals">
           {sessions.map((s) => (
             <TerminalView key={s.id} sessionId={s.id} visible={s.id === activeSession} />
           ))}
         </div>
+        {temp && (
+          <div className={"temp-term" + (tempOpen ? " open" : "")}>
+            <div
+              className="temp-term-bar"
+              onClick={() => !tempOpen && setTempOpen(true)}
+              title={tempOpen ? undefined : `Klicken zum Öffnen (${shortcut("J")})`}
+            >
+              <span className="with-icon">
+                <Icon name="terminal" /> Terminal (temporär)
+              </span>
+              <span className="muted">· {temp.where}</span>
+              <span className="spacer" />
+              {nodes.some((n) => n.id === temp.projectId) && (
+                <button
+                  title="Als dauerhaftes Terminal behalten (erscheint dann in der Sitzungsliste)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    keepTemp();
+                  }}
+                >
+                  <Icon name="pin" /> Behalten
+                </button>
+              )}
+              <button
+                title={tempOpen ? `Minimieren (${shortcut("J")})` : `Öffnen (${shortcut("J")})`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTempOpen((o) => !o);
+                }}
+              >
+                <Icon name={tempOpen ? "chevronDown" : "chevronUp"} />
+              </button>
+              <button
+                className="danger"
+                title="Schließen (beendet die Shell)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  closeTemp();
+                }}
+              >
+                <Icon name="x" />
+              </button>
+            </div>
+            <div className="temp-term-body" style={tempOpen ? undefined : { display: "none" }}>
+              <TerminalView key={temp.id} sessionId={temp.id} visible={tempOpen} />
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

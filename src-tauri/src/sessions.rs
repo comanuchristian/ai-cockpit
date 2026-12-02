@@ -48,6 +48,37 @@ pub struct SessionInfo {
     /// Archivier-Vorschlag bis zu diesem Zeitpunkt zurückgestellt
     #[serde(default)]
     pub snoozed_until: u64,
+    /// Temporäres Terminal (per Button ein- und ausklappbar): erscheint nicht in der
+    /// Übersicht, nicht in Menüleiste/Dock und wird nicht über einen Neustart gerettet.
+    pub temporary: bool,
+    /// Offene Rückfrage von Claude (Werkzeug `AskUserQuestion`) mit ihren Antwortmöglichkeiten
+    #[serde(default)]
+    pub questions: Vec<Question>,
+}
+
+/// Eine Frage aus `AskUserQuestion`, wie sie Claude im Terminal zur Auswahl stellt.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Question {
+    #[serde(default)]
+    pub question: String,
+    /// Kurzes Stichwort zur Frage (z. B. „Methode“)
+    #[serde(default)]
+    pub header: String,
+    /// Mehrfachauswahl (sonst genau eine Antwort)
+    #[serde(default)]
+    pub multi_select: bool,
+    #[serde(default)]
+    pub options: Vec<QuestionOption>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct QuestionOption {
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub description: String,
 }
 
 /// Was über einen Neustart der App hinweg gespeichert wird (sessions.json).
@@ -108,7 +139,7 @@ fn now() -> u64 {
 /// stdin) an die Datei aus $AI_COCKPIT_EVENTS an. Ohne diese Variable passiert
 /// nichts, damit Sitzungen außerhalb des Cockpits unberührt bleiben.
 pub fn hook_settings_json() -> String {
-    let cmd = r#"if [ -n "$AI_COCKPIT_EVENTS" ]; then { cat; echo; } >> "$AI_COCKPIT_EVENTS"; else cat >/dev/null; fi"#;
+    let cmd = crate::platform::hook_command();
     let hook = serde_json::json!([{ "hooks": [{ "type": "command", "command": cmd }] }]);
     let mut hooks = serde_json::Map::new();
     for ev in [
@@ -171,6 +202,26 @@ fn shows_trust_prompt(raw: &[u8]) -> bool {
     TRUST_PHRASES.iter().any(|p| norm.contains(p))
 }
 
+/// Leitet aus einem Hook-Ereignis die offenen Fragen ab:
+/// Some(Liste) = neu setzen (leer = keine Frage mehr offen), None = bleibt.
+fn questions_for_event(v: &serde_json::Value) -> Option<Vec<Question>> {
+    let is_ask = v.get("hook_event_name").and_then(|x| x.as_str()) == Some("PreToolUse")
+        && v.get("tool_name").and_then(|x| x.as_str()) == Some("AskUserQuestion");
+    if is_ask {
+        let list = v
+            .pointer("/tool_input/questions")
+            .and_then(|q| serde_json::from_value::<Vec<Question>>(q.clone()).ok())
+            .unwrap_or_default();
+        return Some(list);
+    }
+    // Jedes andere Ereignis, das nicht selbst eine Rückfrage ist, beendet die Frage
+    // (Antwort gegeben, abgebrochen, neue Eingabe …).
+    match status_for_event(v) {
+        Some(st) if st != Status::NeedsInput => Some(Vec::new()),
+        _ => None,
+    }
+}
+
 /// Leitet aus einem Hook-Ereignis den Status ab. None = Status bleibt.
 fn status_for_event(v: &serde_json::Value) -> Option<Status> {
     let field = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("");
@@ -207,6 +258,8 @@ pub struct StartOptions {
     pub folders: Vec<String>,
     /// Erste Nachricht an Claude (z. B. die Aufgabe aus dem Kanban-Board)
     pub initial_prompt: Option<String>,
+    /// Temporäres Terminal (siehe `SessionInfo::temporary`)
+    pub temporary: bool,
     pub cols: u16,
     pub rows: u16,
     pub events_dir: PathBuf,
@@ -228,12 +281,44 @@ pub(crate) fn inherited_claude_vars() -> Vec<String> {
         .collect()
 }
 
+/// Startbefehl einer Sitzung: Claude Code mit `claude_args` oder eine Shell.
+#[cfg(not(windows))]
+fn session_command(claude: bool, claude_args: &[String]) -> CommandBuilder {
+    let mut cmd = CommandBuilder::new(crate::platform::login_shell());
+    // Login-Shell, damit PATH & Co. wie im normalen Terminal gesetzt sind.
+    cmd.arg("-l");
+    if claude {
+        cmd.arg("-i");
+        cmd.arg("-c");
+        // "$@" übergibt die Argumente unverändert, ohne Quoting-Probleme.
+        cmd.arg(r#"exec claude "$@""#);
+        cmd.arg("claude");
+        cmd.args(claude_args);
+    }
+    cmd
+}
+
+/// Windows: Claude direkt starten (PATH kommt von Windows), Terminal = PowerShell.
+#[cfg(windows)]
+fn session_command(claude: bool, claude_args: &[String]) -> CommandBuilder {
+    if claude {
+        let mut cmd = CommandBuilder::new(crate::platform::claude_program());
+        cmd.args(claude_args);
+        cmd
+    } else {
+        let mut cmd = CommandBuilder::new(crate::platform::windows_terminal_shell());
+        cmd.arg("-NoLogo");
+        cmd
+    }
+}
+
 pub(crate) fn claude_transcript_exists(claude_id: &str) -> bool {
     let base = std::env::var("CLAUDE_CONFIG_DIR")
+        .ok()
         .map(PathBuf::from)
-        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join(".claude")))
+        .or_else(|| crate::platform::home_dir().map(|h| PathBuf::from(h).join(".claude")))
         .map(|p| p.join("projects"));
-    let Ok(base) = base else { return false };
+    let Some(base) = base else { return false };
     let Ok(dirs) = fs::read_dir(base) else { return false };
     let file = format!("{claude_id}.jsonl");
     dirs.flatten().any(|d| d.path().join(&file).is_file())
@@ -265,7 +350,7 @@ impl Sessions {
             let map = self.inner.lock().unwrap();
             let mut v: Vec<_> = map
                 .values()
-                .filter(|s| s.info.status != Status::Exited)
+                .filter(|s| s.info.status != Status::Exited && !s.info.temporary)
                 .map(|s| SavedSession {
                     id: s.info.id.clone(),
                     project_id: s.info.project_id.clone(),
@@ -320,43 +405,32 @@ impl Sessions {
         let events_file = opt.events_dir.join(format!("{id}.jsonl"));
         fs::write(&events_file, b"").map_err(|e| e.to_string())?;
 
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
-        let mut cmd = CommandBuilder::new(&shell);
-        // Login-Shell, damit PATH & Co. wie im normalen Terminal gesetzt sind.
-        cmd.arg("-l");
-        if opt.agent == "claude" {
-            cmd.arg("-i");
-            cmd.arg("-c");
-            // "$@" übergibt die Argumente unverändert, ohne Quoting-Probleme.
-            cmd.arg(r#"exec claude "$@""#);
-            cmd.arg("claude");
-            cmd.arg("--settings");
-            cmd.arg(opt.settings_file.to_string_lossy().to_string());
-            cmd.arg("--name");
-            cmd.arg(&opt.title);
-            let cid = claude_id.clone().unwrap_or_default();
-            if resume.is_some() {
-                cmd.arg("--resume");
-            } else {
-                cmd.arg("--session-id");
-            }
-            cmd.arg(cid);
-            for extra in opt.folders.iter().skip(1) {
-                cmd.arg("--add-dir");
-                cmd.arg(extra);
-            }
-            // Startnachricht (Aufrufer geben beim Fortsetzen nur dann eine mit, wenn sie neu ist,
-            // z. B. den Abschluss einer Kanban-Aufgabe).
-            if let Some(p) = &opt.initial_prompt {
-                cmd.arg("--");
-                cmd.arg(p);
-            }
+        let cid = claude_id.clone().unwrap_or_default();
+        // Argumente für Claude (ohne das Programm selbst)
+        let mut claude_args: Vec<String> = vec![
+            "--settings".into(),
+            opt.settings_file.to_string_lossy().to_string(),
+            "--name".into(),
+            opt.title.clone(),
+            if resume.is_some() { "--resume" } else { "--session-id" }.into(),
+            cid,
+        ];
+        for extra in opt.folders.iter().skip(1) {
+            claude_args.push("--add-dir".into());
+            claude_args.push(extra.clone());
         }
+        // Startnachricht (Aufrufer geben beim Fortsetzen nur dann eine mit, wenn sie neu ist,
+        // z. B. den Abschluss einer Kanban-Aufgabe).
+        if let Some(p) = &opt.initial_prompt {
+            claude_args.push("--".into());
+            claude_args.push(p.clone());
+        }
+        let mut cmd = session_command(opt.agent == "claude", &claude_args);
         let cwd = opt
             .folders
             .first()
             .cloned()
-            .or_else(|| std::env::var("HOME").ok())
+            .or_else(crate::platform::home_dir)
             .unwrap_or_else(|| "/".into());
         cmd.cwd(&cwd);
         for k in inherited_claude_vars() {
@@ -383,6 +457,8 @@ impl Sessions {
             started_at: opt.started_at.unwrap_or(t),
             last_activity: opt.last_activity.unwrap_or(t),
             snoozed_until: opt.snoozed_until,
+            temporary: opt.temporary,
+            questions: Vec::new(),
         };
         self.inner.lock().unwrap().insert(
             id.clone(),
@@ -469,6 +545,7 @@ impl Sessions {
                     let mut consumed = 0;
                     let mut last = None;
                     let mut new_claude_id = None;
+                    let mut questions = None;
                     let mut stream =
                         serde_json::Deserializer::from_str(&pending).into_iter::<serde_json::Value>();
                     while let Some(Ok(v)) = stream.next() {
@@ -480,10 +557,16 @@ impl Sessions {
                         if let Some(st) = status_for_event(&v) {
                             last = Some(st);
                         }
+                        if let Some(q) = questions_for_event(&v) {
+                            questions = Some(q);
+                        }
                     }
                     pending.drain(..consumed);
                     if let Some(cid) = new_claude_id {
                         sessions.set_claude_id(&id, cid);
+                    }
+                    if let Some(q) = questions {
+                        sessions.set_questions(&app, &id, q, last.is_none());
                     }
                     if let Some(st) = last {
                         sessions.set_status(&app, &id, st);
@@ -523,6 +606,9 @@ impl Sessions {
             }
             s.info.status = status;
             s.info.last_activity = now();
+            if status == Status::Exited {
+                s.info.questions.clear();
+            }
             let info = s.info.clone();
             drop(map);
             // Selbst beendete Sitzungen nicht mehr fortsetzen.
@@ -532,6 +618,22 @@ impl Sessions {
             let _ = app.emit("session-status", info);
             crate::indicators::refresh(app);
             crate::tasks::on_session_status(app, id, status);
+        }
+    }
+
+    /// Offene Rückfragen setzen. `emit`: Änderung sofort melden (sonst kommt
+    /// sie mit dem folgenden Statuswechsel).
+    fn set_questions(&self, app: &AppHandle, id: &str, questions: Vec<Question>, emit: bool) {
+        let mut map = self.inner.lock().unwrap();
+        let Some(s) = map.get_mut(id) else { return };
+        if s.info.questions == questions {
+            return;
+        }
+        s.info.questions = questions;
+        let info = s.info.clone();
+        drop(map);
+        if emit {
+            let _ = app.emit("session-status", info);
         }
     }
 
@@ -564,10 +666,26 @@ impl Sessions {
             .lock()
             .unwrap()
             .values()
+            .filter(|s| !s.info.temporary)
             .map(|s| s.info.clone())
             .collect();
         v.sort_by_key(|s| s.started_at);
         v
+    }
+
+    /// Temporäres Terminal behalten: wird zu einer normalen Sitzung mit neuem Titel.
+    pub fn keep(&self, app: &AppHandle, id: &str, title: String) -> Result<SessionInfo, String> {
+        let info = {
+            let mut map = self.inner.lock().unwrap();
+            let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
+            s.info.temporary = false;
+            s.info.title = title;
+            s.info.clone()
+        };
+        self.save();
+        let _ = app.emit("sessions-changed", ());
+        crate::indicators::refresh(app);
+        Ok(info)
     }
 
     pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
@@ -641,6 +759,32 @@ mod tests {
         assert_eq!(st(json!({"hook_event_name": "PreToolUse", "tool_name": "ExitPlanMode"})), Some(Status::NeedsInput));
         // Nach der Antwort geht es weiter
         assert_eq!(st(json!({"hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion"})), Some(Status::Working));
+    }
+
+    #[test]
+    fn fragen_mit_auswahl() {
+        let ask = json!({
+            "hook_event_name": "PreToolUse",
+            "tool_name": "AskUserQuestion",
+            "tool_input": {"questions": [
+                {"question": "Welche Farbe?", "header": "Farbe", "multiSelect": false,
+                 "options": [{"label": "Rot", "description": "warm"}, {"label": "Blau", "description": "kühl"}]},
+                {"question": "Welche Extras?", "header": "Extras", "multiSelect": true,
+                 "options": [{"label": "A", "description": ""}, {"label": "B"}]}
+            ]}
+        });
+        let q = questions_for_event(&ask).unwrap();
+        assert_eq!(q.len(), 2);
+        assert_eq!(q[0].options[1].label, "Blau");
+        assert!(!q[0].multi_select);
+        assert!(q[1].multi_select);
+        assert_eq!(q[1].options[1].description, "");
+        // Antwort gegeben oder neue Eingabe: Frage erledigt
+        assert_eq!(questions_for_event(&json!({"hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion"})), Some(vec![]));
+        assert_eq!(questions_for_event(&json!({"hook_event_name": "UserPromptSubmit"})), Some(vec![]));
+        // Erlaubnis-Abfrage oder Leerlauf-Erinnerung ändern nichts
+        assert_eq!(questions_for_event(&json!({"hook_event_name": "Notification", "notification_type": "permission_prompt"})), None);
+        assert_eq!(questions_for_event(&json!({"hook_event_name": "Notification", "notification_type": "idle_prompt"})), None);
     }
 
     #[test]
