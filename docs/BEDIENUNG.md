@@ -18,7 +18,7 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 - **Erstes Projekt:** Bei leerem Cockpit startet der Assistent „Neues Projekt“ (Bereich → Name → Ordner →
   Zusammenfassung). Am Ende kann Claude direkt gestartet werden.
 - **Weitere:** unten links „+ Ordner“ bzw. „+ Projekt“. Neues landet im gerade gewählten Ordner.
-- **Umbenennen:** Doppelklick auf den Eintrag. **Verschieben:** per Ziehen auf einen Ordner oder in den freien Bereich.
+- **Umbenennen:** Doppelklick auf den Eintrag. **Verschieben:** per Ziehen auf einen Ordner (hinein), auf ein Projekt (in dessen Ordner) oder auf die oberste Ebene: in den freien Bereich des Baums, auf ein Projekt der obersten Ebene oder auf „Übersicht“.
 - **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
   ✕ löst die Verknüpfung (auf der Festplatte wird nichts gelöscht).
 - **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.

@@ -5,6 +5,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 
 - [x] Projektbaum (Ordner/Projekte, verschachtelt, Drag & Drop, umbenennen, löschen), gespeichert in
       `~/Library/Application Support/de.neufeld.aicockpit/projects.json`
+- [x] Fix (02.12.): Ordner und Projekte lassen sich wieder auf die oberste Ebene ziehen. Vorher zählte nur ein
+      Ablegen exakt auf der leeren Fläche des Baums; jetzt auch auf „Übersicht“ und auf Projekte (= in deren Ordner).
+      Entscheidung: „Übersicht“ als festes Ziel, weil bei vollem Baum kaum freie Fläche bleibt.
+      Offen: nur per Typprüfung geprüft, Ziehen in der Dev-App noch nicht ausprobiert.
 - [x] Projekte mit mehreren verknüpften Ordnern (Ordnerauswahl, Arbeitsverzeichnis festlegen)
 - [x] Claude-/Terminal-Sitzungen im PTY, Anzeige mit xterm.js
 - [x] Sitzungen nach Neustart der App fortsetzen (`sessions.json`; Claude mit `--resume` und fester `--session-id`, Terminals als neue Shell)
@@ -99,9 +103,20 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `…/AI-Cockpit-Windows-Setup.exe`. README-Abschnitt „Installation“ um Windows ergänzt (inkl. SmartScreen-Hinweis),
       Einstellungsdialog verlinkt bei heruntergeladenen Versionen auf die Releases.
       Landingpage `website/ai-cockpit.html`: Installieren mit Abschnitten „Mac“ und „Windows 10/11“ (Anker `#windows`), Windows-Button verlinkt auf
-      GitHub-Releases, FAQ/Metadaten auf „macOS und Windows“. Im Browser geprüft (schmal).
+      GitHub-Releases (inzwischen ersetzt, s. „Windows-Download auf der Website repariert“), FAQ/Metadaten auf „macOS und Windows“. Im Browser geprüft (schmal).
       **Noch offen:** erstes Release auslösen (`git tag v0.1.0 && git push origin v0.1.0`) und Lauf prüfen; danach die
       geänderte Landingpage ins Website-Repo kopieren (`website/README.md`, Schritt 1).
+- [x] Windows-Download auf der Website repariert (02.12.): Der Button zeigte auf
+      `github.com/…/releases/latest/download/AI-Cockpit-Windows-Setup.exe` → **404**, weil es noch kein Release gibt
+      (Workflow und `main` sind nicht auf GitHub gepusht); zudem war die Live-Seite noch die alte Fassung ohne Windows.
+      Jetzt wie beim Mac über comanu.de: `scripts/release.sh` holt den Installer aus dem GitHub-Release (oder
+      `--windows <exe>`), lädt ihn als `AI-Cockpit-<Version>-windows-setup.exe` hoch und trägt `WIN_FILE` in `latest.txt` ein.
+      Die Seite zeigt den Button nur, wenn `WIN_FILE` da ist, sonst „wird gerade bereitgestellt“.
+      **Noch offen:** `main` + Tag `v0.1.0` pushen (von Christian freigegeben; der Push aus Claude Code heraus wurde von
+      der Rechteprüfung blockiert, deshalb von Hand: `git push origin main`, `git tag v0.1.0 main && git push origin v0.1.0`),
+      Workflow-Lauf prüfen (erster Lauf überhaupt, Windows-Build ungetestet), dann `scripts/release.sh --upload`,
+      Seite ins Website-Repo kopieren und pushen (`website/README.md`), Button auf comanu.de prüfen.
+      Grenze: Der Windows-Installer ist unsigniert (SmartScreen-Hinweis bleibt).
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
       (Roadmap, Bedienung, Technik, Entscheidungen, offene Punkte) und zu committen; danach führt das Cockpit zusammen
