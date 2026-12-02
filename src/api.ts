@@ -178,7 +178,8 @@ export function isDescendant(nodes: TreeNode[], id: string, ancestorId: string):
 }
 
 export function shortPath(p: string): string {
-  return p.replace(/^\/Users\/[^/]+/, "~");
+  // macOS /Users/<name>, Windows C:\Users\<name> → ~
+  return p.replace(/^\/Users\/[^/]+/, "~").replace(/^[A-Za-z]:[\\/]Users[\\/][^\\/]+/i, "~");
 }
 
 export const DAY = 86400;

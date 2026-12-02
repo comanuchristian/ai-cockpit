@@ -60,7 +60,7 @@ export function ProjectWizard({ nodes, defaultParentId, onCancel, onFinish }: Pr
     const list = Array.isArray(picked) ? picked : [picked];
     setFolders((prev) => [...prev, ...list.filter((f) => !prev.includes(f))]);
     // Projektname aus dem ersten Ordner vorschlagen, falls noch leer
-    if (!name.trim() && list[0]) setName(list[0].split("/").filter(Boolean).pop() ?? "");
+    if (!name.trim() && list[0]) setName(list[0].split(/[\\/]/).filter(Boolean).pop() ?? "");
   };
 
   const finish = () =>

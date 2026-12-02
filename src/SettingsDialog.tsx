@@ -2,10 +2,11 @@ import { useEffect } from "react";
 import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
 import { THEMES, ThemeVariant } from "./themes";
 import { UpdateInfo } from "./api";
+import { systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 
 const APPEARANCES: { id: Appearance; icon: IconName; label: string; hint: string }[] = [
-  { id: "system", icon: "monitor", label: "System", hint: "folgt macOS (hell am Tag, dunkel bei Nacht)" },
+  { id: "system", icon: "monitor", label: "System", hint: `folgt ${systemName} (hell am Tag, dunkel bei Nacht)` },
   { id: "light", icon: "sun", label: "Hell", hint: "immer die helle Variante" },
   { id: "dark", icon: "moon", label: "Dunkel", hint: "immer die dunkle Variante" },
 ];
@@ -94,7 +95,7 @@ export function SettingsDialog({
           </label>
           <p className="muted small">
             Nicht, wenn du die Sitzung gerade vor dir hast. Den Stand aller Sitzungen zeigt
-            zusätzlich das ◆ in der Menüleiste (? Rückfrage · ⟳ arbeitet · ✓ fertig).
+            zusätzlich das ◆ {trayName} (? Rückfrage · ⟳ arbeitet · ✓ fertig).
           </p>
 
           <h3>Version</h3>

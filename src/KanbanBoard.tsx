@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
 import { TerminalView } from "./TerminalView";
+import { modKey } from "./platform";
 import { Icon } from "./Icons";
 
 type Column = "open" | "working" | "question" | "review" | "done";
@@ -237,7 +238,7 @@ function NewTask(p: {
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") p.onCancel();
-          if (e.key === "Enter" && title.trim()) p.onCreate(title, desc, e.metaKey);
+          if (e.key === "Enter" && title.trim()) p.onCreate(title, desc, modKey(e));
         }}
       />
       <textarea

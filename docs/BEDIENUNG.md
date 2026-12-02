@@ -53,6 +53,8 @@ noch nicht gearbeitet wurde, auch für zusätzliche Projektordner, und die Antwo
 - **Menüleiste:** ◆ mit Zählern, z. B. `◆ ?1 ⏰1 ⟳2 ✓3` (? Rückfrage, ⏰ Wiedervorlage, ⟳ arbeitet, ✓ fertig).
   Ein Klick zeigt alle Sitzungen; ein Klick auf eine Sitzung springt direkt hinein.
 - **Dock:** Zahl am App-Symbol = Rückfragen + fällige Wiedervorlagen.
+- **Windows:** statt Menüleiste das ◆-Symbol im Infobereich der Taskleiste (unten rechts, ggf. unter „^“). Die Zähler
+  stehen im Tooltip, ein Klick zeigt das Sitzungsmenü. Eine Zahl am Taskleisten-Symbol gibt es nicht.
 - **Mitteilungen:** bei einer Rückfrage und wenn eine Sitzung fertig ist (nicht, wenn man die Sitzung gerade vor sich
   hat). Abschaltbar in den Einstellungen.
 
@@ -138,9 +140,9 @@ bearbeiten und starten bzw. fortsetzen.
 
 ## 6. Einstellungen
 
-Zahnrad unten links oder ⌘, (wie in allen Mac-Apps). Änderungen gelten sofort in allen Fenstern.
+Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in allen Fenstern.
 
-- **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS), *Hell* oder *Dunkel*.
+- **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS bzw. Windows), *Hell* oder *Dunkel*.
 - **Mitteilungen:** bei Rückfrage / wenn eine Sitzung fertig ist.
 - **Farbschema:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One,
   Dracula. Jedes hat eine helle und eine dunkle Variante, auch für die Terminalfarben. Welche gilt, entscheidet das
@@ -160,8 +162,21 @@ das Fenster wieder nach vorne kommt). Dann erscheint unten links **„⬆ Update
 
 Manuell: Zahnrad → „Version“ → „Nach Updates suchen“. Schlägt der Austausch fehl, bleibt die alte Version erhalten.
 In der Entwicklungsversion (`npm run app:dev`) gibt es das nicht, sie aktualisiert sich selbst.
+Unter Windows gibt es den Button noch nicht: dort `npm run app:build:windows` ausführen und den Installer aus
+`src-tauri/target/release/bundle/nsis/` starten.
 
 ## 8. Speicher
 
 AI-Cockpit begrenzt den Verlauf bewusst: höchstens 4 MB pro Sitzung im Kern und 5.000 Zeilen pro Terminal-Ansicht.
 Archivierte Sitzungen belegen gar keinen Arbeitsspeicher.
+
+## 9. Windows
+
+AI-Cockpit funktioniert unter Windows 10/11 wie auf dem Mac, mit diesen Unterschieden:
+- **Tastenkürzel:** Strg statt ⌘. Im Terminal kopiert **Strg+C** markierten Text (ohne Markierung bricht es wie
+  gewohnt ab), **Strg+V** fügt ein.
+- **Terminal-Sitzungen** öffnen PowerShell (PowerShell 7, wenn installiert, sonst Windows PowerShell).
+- **Claude Code** muss installiert und im PATH sein (`claude` in einer neuen PowerShell testen). Gesucht wird auch
+  in `%USERPROFILE%\.local\bin` (nativer Installer) und `%APPDATA%\npm` (npm).
+- **Status** im Infobereich der Taskleiste statt in der Menüleiste (siehe Abschnitt 3).
+- **Aktualisieren per Button** gibt es noch nicht (siehe Abschnitt 7).

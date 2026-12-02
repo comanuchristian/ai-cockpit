@@ -56,6 +56,13 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       ersetzt (`src/Icons.tsx`, Formen nach Lucide), die sich der Farbe des Schemas anpassen. Eigenes App-Symbol
       (dunkle Kachel mit drei Sitzungen in den Statusfarben) statt des Tauri-Standardlogos, Quelle `src-tauri/icons/app-icon.svg`.
       Menüleiste (◆ ?n ⟳n ✓n) bleibt Text.
+- [x] Windows-Unterstützung (02.12.): `platform.rs` bündelt die Unterschiede. Claude direkt statt über Login-Shell,
+      Terminals in PowerShell, Hooks über `ai-cockpit.exe --hook` (unabhängig von Git Bash/cmd), Taskleisten-Symbol mit
+      Tooltip statt Menüleisten-Text, Strg statt ⌘, Strg+C/V im Terminal, keine aufblitzenden Konsolenfenster.
+      Update-Button nur macOS. `npm run app:build:windows` baut den Installer (NSIS). Windows-Kern per
+      `cargo check --target x86_64-pc-windows-msvc` auf dem Mac geprüft (ohne Warnungen).
+      **Noch offen:** Test auf einem echten Windows-Rechner (Start, Claude-Sitzung, Hook-Status, Kanban-Worktree,
+      Prüfauftrag); falls Claude Hooks dort in PowerShell ausführt, braucht der Hook-Befehl ein vorangestelltes `&`.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
@@ -78,7 +85,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 5. Weitere Agenten: Codex, Gemini CLI
 6. Projekte aus vorhandenen `CLAUDE.md`-Strukturen importieren
 7. Release-Build signieren/notarisieren, GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
-8. Später: Windows
+8. Windows: Praxistest auf echtem Rechner, Update-Button für Windows, signierter Installer
 
 ## Bekannte Grenzen v0.1
 - Prüfaufträge laufen nur, solange die App läuft (Wächter im Prozess). Was Claude prüfen kann, hängt von seinen

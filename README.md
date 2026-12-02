@@ -31,6 +31,15 @@ Lebensbereichen sortiert, und ein Projekt kann aus **mehreren Ordnern** bestehen
 - **Aktualisieren per Button:** Die App erkennt Änderungen an ihrem Quellcode, baut die neue Version im Hintergrund und startet auf Knopfdruck neu; Sitzungen werden fortgesetzt.
 - **Begrenzter Speicher:** maximal 4 MB Verlauf pro Sitzung im Kern und 5.000 Zeilen pro Terminal-Ansicht.
 
+## Windows
+AI-Cockpit läuft auch unter Windows 10/11. Unterschiede zum Mac:
+- Der Status steht im **Infobereich der Taskleiste** (◆-Symbol unten rechts, Zähler im Tooltip, Klick zeigt das Sitzungsmenü). Eine Zahl am Taskleisten-Symbol wie im Dock gibt es nicht.
+- Tastenkürzel mit **Strg** statt ⌘ (z. B. Strg+, für die Einstellungen). Im Terminal kopiert Strg+C markierten Text (ohne Markierung bricht es wie gewohnt ab), Strg+V fügt ein.
+- Terminal-Sitzungen laufen in **PowerShell** (PowerShell 7, falls installiert). Claude Code wird direkt gestartet (`claude.exe` vom Installer oder `claude.cmd` von npm, gesucht im PATH).
+- **Aktualisieren per Button** gibt es noch nicht; neue Versionen baut man mit `npm run app:build:windows` und installiert sie mit dem erzeugten Installer.
+
+Voraussetzungen: [Claude Code für Windows](https://code.claude.com/docs/en/setup) inkl. Git for Windows (Git Bash), Microsoft Edge WebView2 (bei Windows 11 vorhanden).
+
 ## Wie der Status erkannt wird
 Kurzfassung, Details in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
@@ -38,6 +47,7 @@ AI-Cockpit startet Claude Code mit `--settings <hooks.json>`. Die Hooks (`Sessio
 `PreToolUse`, `PostToolUse`, `Stop`, `Notification`, `SessionEnd`) hängen das Ereignis an eine Datei pro Sitzung an
 (`$AI_COCKPIT_EVENTS`). Der Kern liest diese Datei und leitet daraus den Status ab. Es wird also nichts geraten oder aus der Bildschirmausgabe geschätzt.
 Außerhalb des Cockpits tun die Hooks nichts, weil die Variable dann fehlt.
+Unter Windows ruft der Hook die App selbst auf (`ai-cockpit.exe --hook`), damit er unabhängig von der Shell funktioniert, in der Claude Code Hooks ausführt.
 
 | Ereignis | Status |
 |---|---|
@@ -47,13 +57,15 @@ Außerhalb des Cockpits tun die Hooks nichts, weil die Variable dann fehlt.
 | Leerlauf-Erinnerung nach 60 s | ändert nichts |
 
 ## Entwickeln
-Voraussetzungen: Rust (`rustup`), Node.js ≥ 20, Xcode Command Line Tools.
+Voraussetzungen: Rust (`rustup`), Node.js ≥ 20, auf dem Mac die Xcode Command Line Tools,
+unter Windows die „Desktopentwicklung mit C++“ aus den Visual Studio Build Tools.
 
 ```bash
 npm install
 npm run app:dev       # Entwicklungsversion „AI-Cockpit (dev)“
 npm run app:build     # Produktivversion als .app in src-tauri/target/release/bundle/macos
-npm run tauri build   # alle Pakete (.app / .dmg)
+npm run app:build:windows   # Windows: Installer (.exe) in src-tauri/target/release/bundle/nsis
+npm run tauri build   # alle Pakete des Systems (.app / .dmg bzw. .msi / .exe)
 cd src-tauri && cargo test   # Tests des Rust-Kerns
 ```
 

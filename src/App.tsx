@@ -39,6 +39,7 @@ function loadViews(): Record<string, ViewMode> {
   }
 }
 import "./App.css";
+import { modKey } from "./platform";
 import { Icon } from "./Icons";
 
 const params = new URLSearchParams(window.location.search);
@@ -85,11 +86,11 @@ export default function App() {
     { session: SessionInfo } | { entry: ArchiveEntry } | null
   >(null);
 
-  // ⌘, öffnet die Einstellungen (wie in allen Mac-Apps).
+  // ⌘, (Windows: Strg+,) öffnet die Einstellungen.
   useEffect(() => {
     if (windowSessionId) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && e.key === ",") {
+      if (modKey(e) && e.key === ",") {
         e.preventDefault();
         setSettingsOpen(true);
       }

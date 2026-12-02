@@ -108,7 +108,9 @@ impl TaskStore {
 // ---------- Git ----------
 
 fn git(dir: &str, args: &[&str]) -> Result<String, String> {
-    let out = Command::new("git")
+    let mut cmd = Command::new("git");
+    crate::platform::no_console_window(&mut cmd);
+    let out = cmd
         .arg("-C")
         .arg(dir)
         .args(args)
@@ -418,7 +420,9 @@ pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
     }
     let target = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
     let msg = format!("Kanban-Aufgabe zusammengeführt: {}", t.title);
-    let out = Command::new("git")
+    let mut cmd = Command::new("git");
+    crate::platform::no_console_window(&mut cmd);
+    let out = cmd
         .arg("-C")
         .arg(&repo)
         .args(["merge", "--no-ff", "-m", &msg, &branch])
@@ -499,7 +503,7 @@ mod tests {
         let (repo, wt, branch, _base, cwd) =
             create_worktree(&task, &sub.to_string_lossy()).unwrap().unwrap();
         assert_eq!(branch, "ai-cockpit/neue-funktion-abcdef");
-        assert!(cwd.ends_with("/.worktrees/neue-funktion-abcdef/app"));
+        assert!(Path::new(&cwd).ends_with(".worktrees/neue-funktion-abcdef/app"));
         assert!(Path::new(&cwd).join("a.txt").exists());
         // Worktree-Ordner taucht im Haupt-Repo nicht als Änderung auf
         assert_eq!(git(&repo, &["status", "--porcelain"]).unwrap(), "");
