@@ -128,6 +128,9 @@ export const api = {
   startSession: (projectId: string, agent: Agent, title: string, cols: number, rows: number) =>
     invoke<SessionInfo>("start_session", { projectId, agent, title, cols, rows }),
   writeSession: (id: string, data: string) => invoke<void>("write_session", { id, data }),
+  /** Bild aus der Zwischenablage als Temp-Datei ablegen, liefert den einzufügenden Pfad */
+  savePastedImage: (data: string, mime: string) =>
+    invoke<string>("save_pasted_image", { data, mime }),
   resizeSession: (id: string, cols: number, rows: number) =>
     invoke<void>("resize_session", { id, cols, rows }),
   startTempTerminal: (projectId: string | null, sessionId: string | null, cols: number, rows: number) =>
@@ -174,6 +177,15 @@ export function b64ToBytes(b64: string): Uint8Array {
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
+}
+
+/** Bytes → Base64, stückweise (große Bilder würden String.fromCharCode(...alle) sprengen). */
+export function bytesToB64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
 }
 
 export const STATUS_LABEL: Record<Status, string> = {
