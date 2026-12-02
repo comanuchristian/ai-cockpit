@@ -29,7 +29,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Zusammenführen, Verwerfen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review → Zusammenführen → Push), Verwerfen |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
@@ -47,6 +47,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bauausgabe |
 | `src/platform.ts` | Mac oder nicht: Befehlstaste (⌘/Strg), Bezeichnungen |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns, Hilfsfunktionen |
+| `scripts/release.sh` | Release bauen (Universal-App als ZIP + `latest.txt`), optional hochladen |
+| `website/` | Landingpage, Stile und Installationsskript für die Download-Seite (Einbau: `website/README.md`) |
 
 ## Datenablage
 
@@ -93,7 +95,16 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
   | `Notification` mit `idle_prompt` (60-s-Erinnerung) | keine Änderung |
   | `SessionEnd` | beendet |
 
+  Bei `PreToolUse` mit `AskUserQuestion` übernimmt der Kern `tool_input.questions` (Frage, Stichwort, `multiSelect`,
+  Optionen) in `SessionInfo.questions` (`questions_for_event`). Jedes Ereignis, das nicht selbst Rückfrage ist
+  (Antwort `PostToolUse`, neue Eingabe, `Stop`, Ende), leert die Liste. Die Kanban-Karte und der Chat-Bereich zeigen sie an.
   Ereignisse mit `session_id` aktualisieren die gemerkte Claude-Gesprächs-ID (wichtig nach `/clear`).
+- **Terminals** (`agent: "shell"`) bekommen keine Hooks und bleiben auf `starting`; die Oberfläche zeigt sie als
+  „Terminal“ (`statusLabel`) und zählt sie nicht als „arbeitet“.
+- **Temporäres Terminal** (`start_temp_terminal`): Shell mit `temporary: true`, Ordner = Ordner der übergebenen
+  Sitzung (z. B. Worktree), sonst des Projekts. `list()` und `save()` lassen temporäre Sitzungen aus, daher erscheinen
+  sie weder in Übersicht/Menüleiste noch in `sessions.json`. Die Oberfläche hält die ID selbst (`App.tsx`, `temp`)
+  und schließt den Bereich bei `session-status` = `exited`. `keep_session` macht daraus eine normale Sitzung.
 - **Vertrauensfrage beim Start:** Claude fragt bei unbekannten Ordnern (Startordner und `--add-dir`), ob man ihnen
   vertraut, und führt erst danach Hooks aus. Solange eine Claude-Sitzung `starting` ist, prüft der Lese-Thread die
   letzten `TRUST_SCAN_BYTES` der Ausgabe (`shows_trust_prompt`: Steuersequenzen werden zu Leerraum, dann Suche nach
@@ -140,6 +151,14 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
   auf stdout). Die Oberfläche bietet dann `resolve_conflicts` an: `start_task` (fortsetzen), ein Thread wartet bis
   Status `waiting` (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen,
   committen) plus Enter ins Terminal.
+- **Abschließen** (`finish_task`): setzt `task.finish = requested` und schickt `finish_prompt` (Review gegen
+  `git diff <base>...HEAD`, beheben, committen; einzeilig) an Claude: bei laufender, wartender Sitzung per
+  `type_into` (bracketed paste, Enter 400 ms später), sonst beim Fortsetzen als Startnachricht (`claude --resume … -- <text>`).
+  `Sessions::set_status` ruft bei jedem Statuswechsel `tasks::on_session_status`: `requested` + „arbeitet“ →
+  `reviewing`; `reviewing` + „wartet“ → in eigenem Thread `complete`: `merge` wie oben, danach `push`
+  (`git push` bei Upstream, sonst `git push -u origin <ziel>`, ohne Remote nichts; `GIT_TERMINAL_PROMPT=0`).
+  Ohne Worktree nur `state = done`. Fehler landen in `task.finishError` und als Mac-Mitteilung; Sitzungsende während
+  des Abschlusses bricht ihn ab. `cancel_finish` setzt nur den Stand zurück.
 - **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`.
 
 ## Anzeige außerhalb des Fensters
@@ -172,7 +191,22 @@ Ein Test prüft, dass der eingebettete Wert zum Quellcode passt.
 
 Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ein Update und `start_update` lehnt ab.
 
-Für die Community folgt später der Tauri-Updater mit signierten GitHub Releases.
+### Verteilung an andere (Installationsskript)
+- `scripts/release.sh` baut die Universal-App (`--target universal-apple-darwin`), signiert das ganze Paket ad-hoc
+  (`codesign --force --deep --sign -`; ohne das wäre nur die Programmdatei signiert und eine im Browser geladene ZIP
+  gälte als „beschädigt“), packt sie mit `ditto` als
+  `release/download/AI-Cockpit-<version>-macos-universal.zip` und schreibt `latest.txt` (`VERSION`, `FILE`, `SHA256`,
+  `DATE`). `--upload` lädt beides per `scp` auf den Server (erst ZIP, dann `latest.txt`).
+- `website/ai-cockpit/install.sh` (ausgeliefert als https://comanu.de/ai-cockpit/install.sh) liest `latest.txt`
+  (nur gelesen, nicht ausgeführt), prüft die Prüfsumme, beendet auf Nachfrage die laufende App
+  (`tell application id "de.neufeld.aicockpit" to quit`) und tauscht das Paket in `/Applications` (sonst
+  `~/Applications`). Per `curl` geladen trägt die ZIP kein Quarantäne-Kennzeichen, deshalb startet die noch nicht
+  notarisierte App ohne Gatekeeper-Sperre.
+- So installierte Apps finden ihren Quellordner nicht (`sourceFound: false`); die Einstellungen verweisen dann auf den
+  Installationsbefehl.
+- Landingpage `website/ai-cockpit.html` und Einbau in die Website: `website/README.md`.
+
+Später: Tauri-Updater mit signierten, notarisierten GitHub Releases.
 
 ## Veröffentlichen (GitHub-Releases)
 
@@ -186,8 +220,10 @@ Für die Community folgt später der Tauri-Updater mit signierten GitHub Release
   (`gh release upload --clobber`, ein erneuter Lauf ersetzt sie).
 
 Solche Builds betten den Quellordner des CI-Rechners ein. Den gibt es beim Nutzer nicht, also ist
-`source_found` falsch, und der Einstellungsdialog zeigt statt des Update-Buttons einen Link auf die Releases
-(`RELEASES_URL` in `SettingsDialog.tsx`, geöffnet über `tauri-plugin-opener`).
+`source_found` falsch, und der Einstellungsdialog zeigt statt des Update-Buttons einen Hinweis: auf dem Mac den
+Installationsbefehl, unter Windows einen Link auf die Releases (`RELEASES_URL` in `SettingsDialog.tsx`, geöffnet über
+`tauri-plugin-opener`). Der Mac-Weg für Endnutzer bleibt `scripts/release.sh` + `install.sh` (comanu.de); das `.dmg`
+im GitHub-Release ist eine Alternative.
 
 ## Ereignisse (Kern → Fenster)
 

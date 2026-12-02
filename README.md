@@ -17,34 +17,39 @@ Lebensbereichen sortiert, und ein Projekt kann aus **mehreren Ordnern** bestehen
 
 **Dokumentation:** [Bedienung](docs/BEDIENUNG.md) · [Architektur](docs/ARCHITEKTUR.md) · [Roadmap](docs/ROADMAP.md)
 
-## Installieren
-Fertige Pakete gibt es unter [Releases](https://github.com/comanuchristian/ai-cockpit/releases/latest):
+## Installation
+Mehr dazu und alle Wege auf [comanu.de/ai-cockpit](https://comanu.de/ai-cockpit). Voraussetzung ist jeweils
+[Claude Code](https://docs.anthropic.com/de/docs/claude-code/overview).
 
-| System | Datei | Direkter Link (immer die neueste Version) |
-|---|---|---|
-| macOS 11+ (Apple Silicon und Intel) | `AI-Cockpit-macOS.dmg` | [https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-macOS.dmg](https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-macOS.dmg) |
-| Windows 10/11 | `AI-Cockpit-Windows-Setup.exe` | [https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-Windows-Setup.exe](https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-Windows-Setup.exe) |
+### macOS
+Im Terminal:
 
-Voraussetzung ist ein installiertes [Claude Code](https://code.claude.com/docs/en/setup).
+```bash
+curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash
+```
 
-Die Pakete sind (noch) nicht bei Apple bzw. Microsoft signiert. Deshalb fragt das System beim ersten Start nach:
-- **macOS:** `.dmg` öffnen, AI-Cockpit in „Programme“ ziehen und starten. Meldet macOS, die App könne nicht überprüft
-  werden: *Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“*. Alternativ im Terminal
-  `xattr -dr com.apple.quarantine /Applications/AI-Cockpit.app`.
-- **Windows:** Zeigt SmartScreen „Der Computer wurde durch Windows geschützt“: *Weitere Informationen → Trotzdem ausführen*.
+Das Skript lädt die aktuelle Version (Apple Silicon und Intel), prüft die Prüfsumme und legt die App nach
+`/Applications`. Aktualisieren: denselben Befehl erneut ausführen. Alternativ als ZIP von der Website oder als
+`.dmg` unter [GitHub-Releases](https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-macOS.dmg) (beim ersten Start *Rechtsklick → Öffnen* bzw.
+*Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“*).
 
-Heruntergeladene Versionen haben keinen „Update“-Button (der baut aus dem Quellcode); neue Versionen einfach erneut
-herunterladen und drüber installieren. Projekte und Einstellungen bleiben erhalten.
+### Windows 10/11
+Installer herunterladen und ausführen:
+[AI-Cockpit-Windows-Setup.exe](https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-Windows-Setup.exe) (immer die neueste Version von
+[GitHub-Releases](https://github.com/comanuchristian/ai-cockpit/releases/latest)). Der Installer ist noch nicht
+signiert; zeigt SmartScreen „Der Computer wurde durch Windows geschützt“: *Weitere Informationen → Trotzdem ausführen*.
+Aktualisieren: den neuen Installer über die alte Version installieren. Projekte und Einstellungen bleiben erhalten.
+
 
 ## Funktionen (v0.1)
 - **Projektbaum wie ein Dateisystem:** Ordner beliebig verschachteln, per Drag & Drop verschieben, per Doppelklick umbenennen.
 - **Projekte mit mehreren verknüpften Ordnern.** Der erste Ordner ist das Arbeitsverzeichnis, die weiteren werden Claude per `--add-dir` freigegeben.
 - **Assistent „Neues Projekt“:** Bereich wählen, Namen vergeben, Ordner verknüpfen, optional Claude direkt starten.
-- **Sitzungen starten:** Claude Code oder ein normales Terminal, direkt im Projekt. Beim Beenden der App gespeichert und beim nächsten Start fortgesetzt (Claude mit `claude --resume`).
+- **Sitzungen starten:** Claude Code oder ein normales Terminal, direkt im Projekt. Beim Beenden der App gespeichert und beim nächsten Start fortgesetzt (Claude mit `claude --resume`). Dazu ein **temporäres Terminal** per Button „Terminal“ oder ⌘J (Strg+J), das unten aufklappt, sich minimieren lässt und nicht gespeichert wird.
 - **Übersicht aller Sitzungen** über alle Projekte, sortiert nach Dringlichkeit: *Rückfrage*, *fertig*, *arbeitet*, *beendet*. Anzeigen im Projektbaum (? Rückfragen, pulsierend = arbeitet, grün = fertig) und im Fenstertitel.
 - **Status auch außerhalb der App:** ◆ in der Menüleiste mit Zählern (? Rückfrage · ⟳ arbeitet · ✓ fertig) und einem Menü aller Sitzungen, Zahl der Rückfragen am Dock-Symbol, Mac-Mitteilungen bei Rückfrage und wenn eine Sitzung fertig ist (abschaltbar).
 - **Archiv mit Wiedervorlage:** Sitzungen archivieren (Prozess endet, Gespräch bleibt und wird mit `claude --resume` fortgesetzt). Sie melden sich wieder per Termin, per Prüfauftrag (Claude prüft regelmäßig im Hintergrund auf einer Kopie des Gesprächs, ob es Neues gibt) und Claude schlägt beim Archivieren Notiz, Termin und Prüffrage selbst vor. Sitzungen, die über einen Tag unberührt sind, schlägt das Cockpit zum Archivieren vor.
-- **Kanban-Ansicht pro Projekt:** Aufgaben anlegen; jede gestartete Aufgabe bekommt eine eigene Claude-Sitzung, bei Git-Projekten in einem eigenen Worktree auf eigenem Branch (`<repo>/.worktrees/`, nur lokal ignoriert). Spalten Offen / In Arbeit / Rückfrage / Prüfen / Erledigt folgen dem Sitzungsstatus. Klick auf eine Karte öffnet den Chat. „Übernehmen“ führt den Branch zusammen und räumt auf.
+- **Kanban-Ansicht pro Projekt:** Aufgaben anlegen; jede gestartete Aufgabe bekommt eine eigene Claude-Sitzung, bei Git-Projekten in einem eigenen Worktree auf eigenem Branch (`<repo>/.worktrees/`, nur lokal ignoriert). Spalten Offen / In Arbeit / Rückfrage / Prüfen / Erledigt folgen dem Sitzungsstatus. Klick auf eine Karte öffnet den Chat. „Abschließen“ lässt Claude ein vollständiges Review machen und committen; danach führt das Cockpit den Branch zusammen, pusht und räumt auf.
 - **Eigene Fenster** pro Sitzung, z. B. für einen zweiten Monitor.
 - **Farbschemata mit Hell/Dunkel:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One, Dracula. Das Erscheinungsbild ist eine eigene Einstellung: *System* folgt dem Hell-/Dunkelmodus von macOS, *Hell* oder *Dunkel* legen es fest. Einstellungen über das Zahnrad unten links oder ⌘,.
 - **Aktualisieren per Button:** Die App erkennt Änderungen an ihrem Quellcode, baut die neue Version im Hintergrund und startet auf Knopfdruck neu; Sitzungen werden fortgesetzt.
@@ -85,11 +90,14 @@ npm run app:dev       # Entwicklungsversion „AI-Cockpit (dev)“
 npm run app:build     # Produktivversion als .app in src-tauri/target/release/bundle/macos
 npm run app:build:windows   # Windows: Installer (.exe) in src-tauri/target/release/bundle/nsis
 npm run tauri build   # alle Pakete des Systems (.app / .dmg bzw. .msi / .exe)
+scripts/release.sh    # macOS: Universal-App als ZIP + latest.txt für das Installationsskript (siehe website/README.md)
 cd src-tauri && cargo test   # Tests des Rust-Kerns
 ```
 
 ### Neue Version veröffentlichen
-Der Workflow `.github/workflows/release.yml` baut auf GitHub das Mac-Paket (`.dmg`, universal) und den
+Mac (Installationsbefehl/ZIP auf comanu.de): `scripts/release.sh --upload`, siehe `website/README.md`.
+
+Windows (und zusätzlich `.dmg`): Der Workflow `.github/workflows/release.yml` baut auf GitHub das Mac-Paket (`.dmg`, universal) und den
 Windows-Installer (`.exe`) und hängt beide an ein Release. Auslöser ist ein Versions-Tag:
 
 ```bash

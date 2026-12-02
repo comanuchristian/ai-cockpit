@@ -25,7 +25,15 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 
 ## 3. Sitzungen
 
-- **Starten:** In der Projektansicht „Claude starten“ oder „Terminal“.
+- **Starten:** In der Projektansicht „Claude starten“ oder „Terminal“. „Terminal“ ist ein **dauerhaftes
+  Terminal**: eine eigene Sitzung wie ein Chat, nur ohne Claude. Es steht in der Sitzungsliste (mit einem Quadrat statt
+  Statuspunkt, Status „Terminal“) und wird nach einem Neustart wieder geöffnet.
+- **Temporäres Terminal:** Der Button „Terminal“ oben rechts über der Sitzung (oder **⌘J**, unter Windows **Strg+J**)
+  klappt unten ein Terminal auf – im Ordner der gerade angezeigten Sitzung (bei Kanban-Aufgaben also in deren
+  Worktree), sonst im Projektordner. Erneut ⌘J bzw. der Pfeil nach unten **minimiert** es zu einer schmalen Leiste;
+  die Shell läuft weiter, ein Klick auf die Leiste öffnet sie wieder. ✕ (oder `exit`) beendet es. Es erscheint nicht
+  in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
+  (Stecknadel) wird daraus ein dauerhaftes Terminal.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
 - **Beenden:** ✕ an der Sitzung.
 - **App beenden:** Die Sitzungen enden mit der App, werden beim nächsten Start aber **automatisch fortgesetzt**:
@@ -127,7 +135,23 @@ Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wah
 **Chatten:** Klick auf eine Karte öffnet rechts die Sitzung. Ohne laufende Sitzung lässt sich dort die Aufgabe
 bearbeiten und starten bzw. fortsetzen.
 
+**Rückfragen mit Auswahl:** Stellt Claude Fragen mit Antwortmöglichkeiten, zeigt die Karte in der Spalte *Rückfrage*
+alle Fragen samt Optionen, auch wenn es mehrere sind (○ = eine Antwort, ☐ = mehrere möglich). Geöffnet steht die
+Liste zusätzlich mit den Erklärungen der Optionen über dem Terminal. Geantwortet wird im Terminal (Pfeiltasten oder
+Zahl, dann Enter); danach verschwindet die Liste.
+
 **Abschließen:**
+- **✓ Abschließen** (in „Prüfen“, empfohlen): erledigt den Rest in einem Rutsch.
+  1. Claude bekommt in der Sitzung den Auftrag für ein **vollständiges Review** aller Änderungen des Branches,
+     behebt gefundene Probleme, lässt Tests/Builds laufen und **committet**. Die Karte zeigt „Abschluss: Review läuft“.
+     Rückfragen stellt Claude dabei wie gewohnt (Spalte „Rückfrage“).
+  2. Ist Claude fertig, **führt das Cockpit den Branch zusammen** (wie „Übernehmen“) und **pusht** den Ziel-Branch:
+     in seinen Upstream, sonst nach `origin`. Ohne Remote wird nicht gepusht.
+  3. Eine Mac-Mitteilung meldet das Ergebnis. Klappt etwas nicht (z. B. noch nicht committete Änderungen, Konflikt,
+     Push abgelehnt), steht der Grund rot auf der Karte; dann in der Sitzung klären (bei Konflikten über
+     „Übernehmen“ → „Claude lösen lassen“) und erneut abschließen.
+  Erscheint wie „Übernehmen“ nur, wenn die Aufgabe etwas geändert hat. Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
+  fortgesetzt. **Abbrechen** beendet den Abschluss (die Sitzung läuft weiter).
 - **⤵ Übernehmen:** erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
   steht auf der Karte „keine Änderungen“). Führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
   Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten (dieselben Stellen wurden
@@ -135,7 +159,8 @@ bearbeiten und starten bzw. fortsetzen.
   die betroffenen Dateien und bietet **„Claude lösen lassen“** an: Claude holt in der Aufgabe den aktuellen Stand,
   löst die Konflikte und committet. Läuft die Sitzung nicht, wird sie fortgesetzt; der Auftrag geht raus, sobald
   Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach noch einmal „Übernehmen“.
-- **✓ Erledigt:** abschließen ohne Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
+  Ohne Review, ohne Push.
+- **✓ Erledigt:** nur als erledigt markieren, ohne Review und Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**.
 
 ## 6. Einstellungen
@@ -160,15 +185,18 @@ das Fenster wieder nach vorne kommt). Dann erscheint unten links **„⬆ Update
 3. Beim Neustart beendet sich die App, die neue Version ersetzt die alte, und sie startet wieder. Laufende Sitzungen
    werden gespeichert und fortgesetzt; ein gerade laufender Arbeitsschritt von Claude bricht allerdings ab.
 
+Das gilt für eine aus dem Quellcode gebaute App. Wer AI-Cockpit mit dem Installationsbefehl
+(`curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash`) installiert hat, aktualisiert, indem er den Befehl erneut
+ausführt. Läuft die App dabei, fragt das Skript, ob es sie beenden darf; Sitzungen werden fortgesetzt.
+
 Manuell: Zahnrad → „Version“ → „Nach Updates suchen“. Schlägt der Austausch fehl, bleibt die alte Version erhalten.
 In der Entwicklungsversion (`npm run app:dev`) gibt es das nicht, sie aktualisiert sich selbst.
 Unter Windows gibt es den Button noch nicht: dort `npm run app:build:windows` ausführen und den Installer aus
 `src-tauri/target/release/bundle/nsis/` starten.
 
-**Heruntergeladene Version** (`.dmg` bzw. `Setup.exe` von GitHub-Releases, siehe README „Installieren“): Sie hat
-keinen Quellcode auf dem Rechner und damit keinen Update-Button. Unter Zahnrad → „Version“ steht stattdessen ein Link
-zu den Releases; die neue Version herunterladen und über die alte installieren. Projekte, Einstellungen und
-Sitzungen bleiben erhalten.
+**Windows-Installer** (`AI-Cockpit-Windows-Setup.exe` von GitHub-Releases, siehe README „Installation“): Unter
+Zahnrad → „Version“ steht ein Link zu den Releases; die neue Version herunterladen und über die alte installieren.
+Projekte, Einstellungen und Sitzungen bleiben erhalten.
 
 ## 8. Speicher
 

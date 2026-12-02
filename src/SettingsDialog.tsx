@@ -3,7 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
 import { THEMES, ThemeVariant } from "./themes";
 import { UpdateInfo } from "./api";
-import { systemName, trayName } from "./platform";
+import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 
 /** Download-Seite der fertigen Pakete (vom Workflow `.github/workflows/release.yml` erzeugt). */
@@ -109,11 +109,17 @@ export function SettingsDialog({
             </p>
           ) : update && !update.sourceFound ? (
             <p className="muted small">
-              Installiert aus einem Download (Quellcode nicht auf diesem Rechner). Neue Versionen gibt es unter{" "}
-              <a href="#" onClick={(e) => { e.preventDefault(); openUrl(RELEASES_URL); }}>
-                GitHub-Releases
-              </a>
-              .
+              {isMac ? (
+                "Installierte Version ohne Quellcode. Neue Versionen: den Installationsbefehl erneut ausführen."
+              ) : (
+                <>
+                  Installierte Version ohne Quellcode. Neue Versionen: den neuen Installer von{" "}
+                  <a href="#" onClick={(e) => { e.preventDefault(); openUrl(RELEASES_URL); }}>
+                    GitHub-Releases
+                  </a>{" "}
+                  ausführen.
+                </>
+              )}
             </p>
           ) : (
             <div className="actions" style={{ alignItems: "center" }}>
