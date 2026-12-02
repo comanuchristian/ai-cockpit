@@ -63,14 +63,38 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `cargo check --target x86_64-pc-windows-msvc` auf dem Mac geprüft (ohne Warnungen).
       **Noch offen:** Test auf einem echten Windows-Rechner (Start, Claude-Sitzung, Hook-Status, Kanban-Worktree,
       Prüfauftrag); falls Claude Hooks dort in PowerShell ausführt, braucht der Hook-Befehl ein vorangestelltes `&`.
+- [x] Landingpage + Installation (02.12.): `website/ai-cockpit.html` (im Stil der Firmenwebsite, nutzt deren CSS/JS),
+      Installationsskript `website/ai-cockpit/install.sh` (`curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash`:
+      Version aus `latest.txt`, SHA-256-Prüfung, laufende App auf Nachfrage beenden, Tausch in `/Applications`, Hinweis
+      falls Claude Code fehlt), `scripts/release.sh` (Universal-App als ZIP + `latest.txt`, `--upload` per scp).
+      Skript lokal gegen eine Attrappe getestet (Erstinstallation, Update, falsche Prüfsumme). Seite im Browser geprüft
+      (Desktop + schmal). Einstellungen zeigen bei installierter App statt Quellpfad den Hinweis auf den Befehl.
+      Live seit 02.12.: Website-Commit `377b8a2` (comanu-website), Server-Volume
+      `/root/docker/comanu-website/downloads/ai-cockpit` eingehängt, Release 0.1.0 (Universal, ad-hoc signiert) hochgeladen.
+      Hinweis: Die Website-Dateien sind Kopien – Quelle bleibt `website/` hier, nach Änderungen ins Website-Repo kopieren.
+- [x] Terminal dauerhaft und temporär (02.12.): „Terminal“ ist eine eigene Sitzung wie ein Chat (Status „Terminal“,
+      eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
+      Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
+      macht es dauerhaft.
+- [x] Kanban: Rückfragen mit Auswahl direkt auf der Karte (02.12.): Fragen und Optionen aus `AskUserQuestion`
+      (auch mehrere Fragen, Einfach-/Mehrfachauswahl) stehen auf der Karte und über dem Terminal der Aufgabe.
+      Antworten weiterhin im Terminal; Antworten per Klick wäre ein möglicher nächster Schritt.
+
+- [x] Kanban: Abschließen (02.12.): Button „✓ Abschließen“ in „Prüfen“ schickt Claude den Auftrag für ein
+      vollständiges Review mit Commit; ist Claude fertig, führt das Cockpit den Branch zusammen und pusht den
+      Ziel-Branch (Upstream bzw. `origin`). Fehler stehen auf der Karte und kommen als Mitteilung. Startnachrichten
+      gehen jetzt auch beim Fortsetzen einer Sitzung (`initial_prompt` mit `--resume`). Tests: `pushen`,
+      `abschluss_auftrag_einzeilig`. **Noch im echten Ablauf testen** (Dev-Version).
 - [x] Download für Mac und Windows (02.12.): Workflow `.github/workflows/release.yml` baut bei einem Tag `v*` auf
       GitHub das `.dmg` (universal, ad hoc signiert) und den Windows-Installer (NSIS) und hängt sie mit festen Namen
-      an ein Release. Feste Links für die Website:
+      an ein Release. Mac weiter über `install.sh`/ZIP von comanu.de (siehe oben); Windows über feste Links:
       `https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-macOS.dmg` und
-      `…/AI-Cockpit-Windows-Setup.exe`. README-Abschnitt „Installieren“ (inkl. Hinweisen zu Gatekeeper/SmartScreen),
+      `…/AI-Cockpit-Windows-Setup.exe`. README-Abschnitt „Installation“ um Windows ergänzt (inkl. SmartScreen-Hinweis),
       Einstellungsdialog verlinkt bei heruntergeladenen Versionen auf die Releases.
-      **Noch offen:** erstes Release auslösen (`git tag v0.1.0 && git push origin v0.1.0`) und Lauf prüfen;
-      danach auf der Website des Entwicklers (`produkte.html#ai-cockpit`) zwei Download-Buttons mit diesen Links setzen.
+      Landingpage `website/ai-cockpit.html`: Installieren mit Abschnitten „Mac“ und „Windows 10/11“ (Anker `#windows`), Windows-Button verlinkt auf
+      GitHub-Releases, FAQ/Metadaten auf „macOS und Windows“. Im Browser geprüft (schmal).
+      **Noch offen:** erstes Release auslösen (`git tag v0.1.0 && git push origin v0.1.0`) und Lauf prüfen; danach die
+      geänderte Landingpage ins Website-Repo kopieren (`website/README.md`, Schritt 1).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
@@ -92,7 +116,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 4. **Frühere Claude-Gespräche eines Projekts** (außerhalb des Cockpits begonnen) anzeigen und fortsetzen
 5. Weitere Agenten: Codex, Gemini CLI
 6. Projekte aus vorhandenen `CLAUDE.md`-Strukturen importieren
-7. Release-Build signieren/notarisieren, GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
+7. Release-Build signieren/notarisieren (dann ZIP auch ohne „Rechtsklick → Öffnen“), GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
 8. Windows: Praxistest auf echtem Rechner, Update-Button für Windows, signierter Installer
 
 ## Bekannte Grenzen v0.1
@@ -100,6 +124,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
   Werkzeugen und Freigaben ab; im Hintergrund kann niemand Erlaubnis-Abfragen bestätigen.
 - Kanban: Zusammenführen geht in den gerade ausgecheckten Branch des Haupt-Repos; bei Konflikten wird abgebrochen
   und nichts geändert (dann in der Sitzung lösen lassen). Kein Drag & Drop zwischen Spalten, Steuerung über Buttons.
+- Kanban-Abschluss: Beendet man die App (oder aktualisiert sie), während Claude das Review macht, wird der Abschluss
+  abgebrochen und muss neu angestoßen werden. Erkennt der Kern „arbeitet“ nicht (sehr schnelle Antwort innerhalb
+  von 0,4 s), bleibt die Karte auf „Review läuft“; dann „Abbrechen“ und erneut abschließen. Endet Claude mit einer Frage im
+  normalen Text, aber sauber committet, wird trotzdem zusammengeführt.
 - Nach `/clear` in einer Aufgabe merkt sich die Aufgabe noch die alte Gesprächs-ID für „Weiter“.
 - Bricht man Claude mit Esc ab, meldet Claude Code kein `Stop`. Die Sitzung zeigt dann „arbeitet“, bis die nächste Eingabe kommt.
 - Endet Claude mit einer Frage im normalen Text (ohne Auswahldialog), erscheint das als „fertig“, nicht als Rückfrage.

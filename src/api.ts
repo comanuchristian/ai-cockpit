@@ -25,6 +25,20 @@ export interface SessionInfo {
   lastActivity: number;
   /** Archivier-Vorschlag bis dahin zurückgestellt */
   snoozedUntil: number;
+  /** Temporäres Terminal (ein-/ausklappbar, nicht in der Übersicht) */
+  temporary: boolean;
+  /** Offene Rückfrage von Claude (AskUserQuestion), sonst leer */
+  questions: Question[];
+}
+
+/** Eine Frage, die Claude mit Antwortmöglichkeiten stellt */
+export interface Question {
+  question: string;
+  /** Kurzes Stichwort zur Frage */
+  header: string;
+  /** Mehrfachauswahl möglich (sonst genau eine Antwort) */
+  multiSelect: boolean;
+  options: { label: string; description: string }[];
 }
 
 /** Archivierte Sitzung mit Wiedervorlage (siehe src-tauri/src/archive.rs) */
@@ -72,6 +86,10 @@ export interface Task {
   branch: string | null;
   baseBranch: string | null;
   merged: boolean;
+  /** „Abschließen“ läuft: Auftrag geschickt bzw. Claude prüft und committet */
+  finish: "requested" | "reviewing" | null;
+  /** Letzter Fehler beim Abschließen */
+  finishError: string | null;
   /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
   hasChanges: boolean;
 }
@@ -106,6 +124,9 @@ export const api = {
   writeSession: (id: string, data: string) => invoke<void>("write_session", { id, data }),
   resizeSession: (id: string, cols: number, rows: number) =>
     invoke<void>("resize_session", { id, cols, rows }),
+  startTempTerminal: (projectId: string | null, sessionId: string | null, cols: number, rows: number) =>
+    invoke<SessionInfo>("start_temp_terminal", { projectId, sessionId, cols, rows }),
+  keepSession: (id: string, title: string) => invoke<SessionInfo>("keep_session", { id, title }),
   sessionBuffer: (id: string) => invoke<string>("session_buffer", { id }),
   closeSession: (id: string) => invoke<void>("close_session", { id }),
   openSessionWindow: (id: string, title: string) =>
@@ -128,6 +149,9 @@ export const api = {
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
   mergeTask: (id: string) => invoke<string>("merge_task", { id }),
+  /** Review + Commit durch Claude, danach automatisch zusammenführen und pushen */
+  finishTask: (id: string) => invoke<void>("finish_task", { id }),
+  cancelFinish: (id: string) => invoke<void>("cancel_finish", { id }),
   /** Claude in der Aufgabe die Konflikte lösen lassen (Fehler "MERGE_CONFLICT:…" von mergeTask). */
   resolveConflicts: (id: string, files: string[]) => invoke<void>("resolve_conflicts", { id, files }),
   deleteTask: (id: string) => invoke<void>("delete_task", { id }),
@@ -152,6 +176,12 @@ export const STATUS_LABEL: Record<Status, string> = {
   needs_input: "Rückfrage",
   exited: "beendet",
 };
+
+/** Statustext einer Sitzung. Terminals melden keinen Status, sie laufen einfach. */
+export function statusLabel(s: Pick<SessionInfo, "agent" | "status">): string {
+  if (s.agent === "shell" && s.status !== "exited") return "Terminal";
+  return STATUS_LABEL[s.status];
+}
 
 export function newId(): string {
   return crypto.randomUUID();

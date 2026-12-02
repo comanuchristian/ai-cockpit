@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { api, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
+import { api, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey } from "./platform";
 import { Icon } from "./Icons";
@@ -11,7 +11,7 @@ const COLUMNS: { id: Column; label: string; hint: string }[] = [
   { id: "open", label: "Offen", hint: "Noch nicht gestartet" },
   { id: "working", label: "In Arbeit", hint: "Claude arbeitet" },
   { id: "question", label: "Rückfrage", hint: "Claude wartet auf dich" },
-  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und übernehmen" },
+  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und abschließen (Review, Commit, Push)" },
   { id: "done", label: "Erledigt", hint: "" },
 ];
 
@@ -91,6 +91,22 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
       await message(msg, { title: "Zusammengeführt" });
     });
 
+  const finish = (t: Task) =>
+    run(t.id, async () => {
+      const ok = await ask(
+        `Aufgabe „${t.title}“ abschließen?\n\n` +
+          (t.worktree
+            ? "1. Claude macht in der Sitzung ein vollständiges Review, behebt Probleme und committet.\n" +
+              "2. Danach führt das Cockpit den Branch automatisch ins Haupt-Repository zusammen und pusht " +
+              "(wenn ein Remote eingerichtet ist). Sitzung und Worktree werden entfernt."
+            : "Claude macht in der Sitzung ein vollständiges Review und behebt Probleme. Danach wird die Aufgabe als erledigt markiert."),
+        { title: "Abschließen", kind: "info", okLabel: "Abschließen", cancelLabel: "Abbrechen" }
+      );
+      if (!ok) return;
+      await api.finishTask(t.id);
+      setSelected(t.id);
+    });
+
   const remove = (t: Task) =>
     run(t.id, async () => {
       const ok = await ask(
@@ -115,13 +131,19 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           {s && <span className={`dot ${s.status}`} title={STATUS_LABEL[s.status]} />}
           {t.title}
         </div>
-        {t.description && <div className="kanban-card-desc">{t.description}</div>}
+        {col === "question" && s?.questions?.length ? (
+          <QuestionList questions={s.questions} compact />
+        ) : (
+          t.description && <div className="kanban-card-desc">{t.description}</div>
+        )}
         <div className="kanban-card-meta">
           {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
           {t.state !== "open" && !t.branch && !t.merged && <span>ohne Worktree</span>}
           {t.state !== "open" && t.worktree && !t.merged && !t.hasChanges && <span>keine Änderungen</span>}
+          {t.finish && <span className="with-icon"><Icon name="search" /> Abschluss: Review läuft</span>}
         </div>
+        {t.finishError && <div className="kanban-card-error">{t.finishError}</div>}
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === t.id && <span className="muted small">…</span>}
           {col === "open" && (
@@ -130,9 +152,29 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             </button>
           )}
           {col === "review" && !s && t.state === "started" && <button onClick={() => start(t)}><Icon name="play" /> Weiter</button>}
-          {col === "review" && t.worktree && t.hasChanges && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
+          {col === "review" && !t.finish && !t.merged && (!t.worktree || t.hasChanges) && (
+            <button
+              className="primary"
+              title="Review und Commit durch Claude, dann zusammenführen und pushen"
+              onClick={() => finish(t)}
+            >
+              <Icon name="check" /> Abschließen
+            </button>
+          )}
+          {t.finish && (
+            <button title="Abschluss abbrechen (Sitzung läuft weiter)" onClick={() => run(t.id, () => api.cancelFinish(t.id))}>
+              Abbrechen
+            </button>
+          )}
+          {col === "review" && t.worktree && t.hasChanges && (
+            <button title="Ohne Review zusammenführen, nicht pushen" onClick={() => merge(t)}>
+              <Icon name="merge" /> Übernehmen
+            </button>
+          )}
           {col === "review" && (
-            <button onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}><Icon name="check" /> Erledigt</button>
+            <button title="Nur als erledigt markieren" onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}>
+              <Icon name="check" /> Erledigt
+            </button>
           )}
           {col === "done" && !t.merged && t.worktree && t.hasChanges && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
           {col === "done" && (
@@ -205,6 +247,12 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
               <Icon name="x" />
             </button>
           </div>
+          {running && session!.questions?.length > 0 && (
+            <div className="kanban-questions">
+              <QuestionList questions={session!.questions} />
+              <div className="muted small">Antworten im Terminal darunter: Pfeiltasten oder Zahl, dann Enter.</div>
+            </div>
+          )}
           {running ? (
             <div className="terminals">
               <TerminalView key={session!.id} sessionId={session!.id} visible />
@@ -219,6 +267,36 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Offene Rückfragen von Claude mit allen Antwortmöglichkeiten auf einen Blick. */
+function QuestionList({ questions, compact }: { questions: Question[]; compact?: boolean }) {
+  return (
+    <div className={"question-list" + (compact ? " compact" : "")}>
+      {questions.map((q, i) => (
+        <div key={i} className="question">
+          <div className="question-text">
+            {questions.length > 1 && <span className="question-no">{i + 1}.</span>}
+            {q.question}
+            <span className="question-kind" title={q.multiSelect ? "Mehrere Antworten möglich" : "Eine Antwort"}>
+              {q.multiSelect ? "Mehrfachauswahl" : "Einfachauswahl"}
+            </span>
+          </div>
+          <ol className="question-options">
+            {q.options.map((o, j) => (
+              <li key={j}>
+                <span className="question-mark">{q.multiSelect ? "☐" : "○"}</span>
+                <span>
+                  {o.label}
+                  {!compact && o.description && <span className="muted"> – {o.description}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
     </div>
   );
 }
