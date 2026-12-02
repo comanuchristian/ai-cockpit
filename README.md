@@ -49,7 +49,8 @@ Aktualisieren: den neuen Installer über die alte Version installieren. Projekte
 - **Übersicht aller Sitzungen** über alle Projekte, sortiert nach Dringlichkeit: *Rückfrage*, *fertig*, *arbeitet*, *beendet*. Anzeigen im Projektbaum (? Rückfragen, pulsierend = arbeitet, grün = fertig) und im Fenstertitel.
 - **Status auch außerhalb der App:** ◆ in der Menüleiste mit Zählern (? Rückfrage · ⟳ arbeitet · ✓ fertig) und einem Menü aller Sitzungen, Zahl der Rückfragen am Dock-Symbol, Mac-Mitteilungen bei Rückfrage und wenn eine Sitzung fertig ist (abschaltbar).
 - **Archiv mit Wiedervorlage:** Sitzungen archivieren (Prozess endet, Gespräch bleibt und wird mit `claude --resume` fortgesetzt). Sie melden sich wieder per Termin, per Prüfauftrag (Claude prüft regelmäßig im Hintergrund auf einer Kopie des Gesprächs, ob es Neues gibt) und Claude schlägt beim Archivieren Notiz, Termin und Prüffrage selbst vor. Sitzungen, die über einen Tag unberührt sind, schlägt das Cockpit zum Archivieren vor.
-- **Kanban-Ansicht pro Projekt:** Aufgaben anlegen; jede gestartete Aufgabe bekommt eine eigene Claude-Sitzung, bei Git-Projekten in einem eigenen Worktree auf eigenem Branch (`<repo>/.worktrees/`, nur lokal ignoriert). Spalten Offen / In Arbeit / Rückfrage / Prüfen / Erledigt folgen dem Sitzungsstatus. Klick auf eine Karte öffnet den Chat. „Abschließen“ lässt Claude ein vollständiges Review machen, alles dokumentieren und committen; danach führt das Cockpit den Branch zusammen, pusht und räumt auf. „Übernehmen“ lässt Claude vorher ebenfalls alles aus der Sitzung dokumentieren, führt dann zusammen, ohne Review und Push.
+- **Kanban-Ansicht pro Projekt:** Aufgaben anlegen; jede gestartete Aufgabe bekommt eine eigene Claude-Sitzung, bei Git-Projekten in einem eigenen Worktree auf eigenem Branch (`<repo>/.worktrees/`, nur lokal ignoriert). Spalten Offen / In Arbeit / Rückfrage / Prüfen / Erledigt folgen dem Sitzungsstatus. Klick auf eine Karte öffnet den Chat. „Abschließen“ lässt Claude ein vollständiges Review machen, alles dokumentieren und committen; danach führt das Cockpit den Branch zusammen, pusht und räumt auf. „Nur zusammenführen“ lässt Claude vorher ebenfalls alles aus der Sitzung dokumentieren, führt dann zusammen, ohne Review und Push.
+- **Kanban in der Gesamtübersicht:** Umschalter Liste/Kanban auch bei „Alle Sitzungen“; ein Board mit den Aufgaben aller Projekte, jede Karte mit ihrem Projekt (Klick öffnet es), neue Aufgaben mit Projektauswahl.
 - **Eigene Fenster** pro Sitzung, z. B. für einen zweiten Monitor.
 - **Farbschemata mit Hell/Dunkel:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One, Dracula. Das Erscheinungsbild ist eine eigene Einstellung: *System* folgt dem Hell-/Dunkelmodus von macOS, *Hell* oder *Dunkel* legen es fest. Einstellungen über das Zahnrad unten links oder ⌘,.
 - **Aktualisieren per Button:** Die App erkennt Änderungen an ihrem Quellcode, baut die neue Version im Hintergrund und startet auf Knopfdruck neu; Sitzungen werden fortgesetzt.
@@ -90,12 +91,14 @@ npm run app:dev       # Entwicklungsversion „AI-Cockpit (dev)“
 npm run app:build     # Produktivversion als .app in src-tauri/target/release/bundle/macos
 npm run app:build:windows   # Windows: Installer (.exe) in src-tauri/target/release/bundle/nsis
 npm run tauri build   # alle Pakete des Systems (.app / .dmg bzw. .msi / .exe)
-scripts/release.sh    # macOS: Universal-App als ZIP + latest.txt für das Installationsskript (siehe website/README.md)
+scripts/release.sh    # macOS-ZIP (+ Windows-Installer aus dem GitHub-Release) + latest.txt (siehe website/README.md)
 cd src-tauri && cargo test   # Tests des Rust-Kerns
 ```
 
 ### Neue Version veröffentlichen
 Mac (Installationsbefehl/ZIP auf comanu.de): `scripts/release.sh --upload`, siehe `website/README.md`.
+Erst den Tag `v<Version>` pushen und den GitHub-Lauf abwarten: Dann lädt `release.sh` auch den Windows-Installer
+aus dem Release mit auf comanu.de (ohne ihn zeigt die Website statt des Windows-Buttons „wird gerade bereitgestellt“).
 
 Windows (und zusätzlich `.dmg`): Der Workflow `.github/workflows/release.yml` baut auf GitHub das Mac-Paket (`.dmg`, universal) und den
 Windows-Installer (`.exe`) und hängt beide an ein Release. Auslöser ist ein Versions-Tag:
