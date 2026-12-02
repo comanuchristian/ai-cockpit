@@ -143,7 +143,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Quelle: derselbe Dienst wie `/usage` (`api/oauth/usage`) mit der Anmeldung von Claude Code (Schlüsselbund bzw.
       `~/.claude/.credentials.json`), Abfrage per `curl`, 60 s Zwischenspeicher, Oberfläche alle 5 min/bei Fokus.
       Entscheidung: abgelaufene Tokens nicht selbst erneuern (würde Claude Code abmelden), stattdessen Hinweis.
-      Tests: `grenzen_aus_antwort`, `anmeldedaten_lesen` (`usage.rs`).
+      Tests: `grenzen_aus_antwort`, `anmeldedaten_lesen` (`usage.rs`). Review: Zeitangaben mit Mikrosekunden werden
+      vor dem Parsen gekürzt (WebKit lehnt sie sonst ab).
       **Noch offen:** echte Abfrage in `npm run app:dev` prüfen (in der Entwicklungssitzung war der Zugriff auf den
       Schlüsselbund gesperrt, deshalb nur mit Beispielantwort getestet; evtl. fragt macOS beim ersten Mal nach
       Schlüsselbund-Zugriff). Mögliche Erweiterung: Prozent auch in der Menüleiste.
@@ -186,4 +187,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - Sitzungsprozesse leben nur, solange die App läuft. Beim Beenden (auch beim Aktualisieren der Produktivversion) enden sie
   und werden beim nächsten Start fortgesetzt; ein laufender Arbeitsschritt von Claude bricht dabei aber ab (bis zum Hintergrunddienst).
 - Die Dev-Version startet mit leerem Projektbaum (eigener Datenordner); bei Bedarf `projects.json` aus dem Produktiv-Ordner kopieren.
+- Nutzungsanzeige: Unter macOS mit eigenem `CLAUDE_CONFIG_DIR` legt Claude Code die Anmeldung unter einem anderen
+  Schlüsselbund-Namen ab; dann meldet die Anzeige „Keine Claude-Anmeldung gefunden“. Der Nutzungsdienst ist nicht
+  offiziell dokumentiert und kann sich ändern.
 - Beim Öffnen einer Sitzung in einem neuen Fenster kann in seltenen Fällen ein kleines Stück Ausgabe doppelt erscheinen.

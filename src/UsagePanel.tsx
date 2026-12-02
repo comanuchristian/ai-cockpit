@@ -8,7 +8,9 @@ const OPEN_KEY = "ai-cockpit.usage-open";
 /** Zeitpunkt des Zurücksetzens: „in 2 Std. 5 Min.“ oder „Fr., 6.12., 09:00“ */
 function fmtReset(iso: string | null): string {
   if (!iso) return "";
-  const t = new Date(iso).getTime();
+  // Der Dienst liefert teils Mikrosekunden („…00.375925+00:00“). Safari/WebKit (WebView
+  // unter macOS) lehnt mehr als 3 Nachkommastellen ab, deshalb auf Millisekunden kürzen.
+  const t = new Date(iso.replace(/(\.\d{3})\d+/, "$1")).getTime();
   if (isNaN(t)) return "";
   const mins = Math.round((t - Date.now()) / 60000);
   if (mins <= 0) return "gleich";
