@@ -107,6 +107,14 @@ export function SettingsDialog({
             <p className="muted small">
               Entwicklungsversion – sie aktualisiert sich über <code>npm run app:dev</code> selbst.
             </p>
+          ) : update?.mode === "release" ? (
+            <div className="actions" style={{ alignItems: "center" }}>
+              <span className="muted small" style={{ flex: 1 }}>
+                Version {update.version}
+                {update.available ? ` · Version ${update.latest} verfügbar` : update.latest ? " · aktuell" : ""}
+              </span>
+              <button onClick={onOpenUpdate}>Nach Updates suchen</button>
+            </div>
           ) : update && !update.sourceFound ? (
             <p className="muted small">
               {isMac ? (

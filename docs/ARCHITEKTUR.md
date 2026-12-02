@@ -49,7 +49,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
 | `src/UsagePanel.tsx` | Anzeige „Claude-Nutzung“ unten in der Seitenleiste (alle 5 min und bei Fensterfokus) |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
-| `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bauausgabe |
+| `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bau- bzw. Downloadausgabe |
 | `src/platform.ts` | Mac oder nicht: Befehlstaste (⌘/Strg), Bezeichnungen |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns, Hilfsfunktionen |
 | `scripts/release.sh` | Release bauen (Universal-App als ZIP + `latest.txt`), optional hochladen |
@@ -145,6 +145,10 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
   mit `AI-Cockpit <ai-cockpit@localhost>`), erst nach dem Eintrag in `info/exclude`. Lag das Arbeitsverzeichnis in einem
   Unterordner des Repos, startet die Sitzung im selben Unterordner des Worktrees (Pfade werden vorher aufgelöst, weil
   macOS z. B. `/var` auf `/private/var` umleitet). Ohne Git läuft die Aufgabe im Projektordner.
+  **Windows:** Alle Git-Aufrufe laufen mit `-c core.longpaths=true` (`git_cmd()`), und vor dem Anlegen wird
+  `core.longpaths=true` in die Repo-Konfiguration geschrieben (gilt für alle Worktrees, also auch für Claudes eigene
+  Git-Befehle). Sonst scheitert der Checkout tief verschachtelter Dateien an der 260-Zeichen-Grenze („Filename too long“).
+  Schlägt `worktree add` fehl, werden halb angelegter Worktree und Branch wieder entfernt.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
@@ -219,7 +223,18 @@ Ein Test prüft, dass der eingebettete Wert zum Quellcode passt.
   ersetzt (altes als `*.alt` zur Sicherheit, bei Fehler zurück) und es mit `open` startet. Dann `app.exit(0)`, wobei
   `kill_all` die Sitzungen für das Fortsetzen speichert.
 
-Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ein Update und `start_update` lehnt ab.
+Das gilt für macOS (`SUPPORTED`, `mode: "source"`).
+
+**Windows** (`RELEASE_MODE`, `mode: "release"`) aktualisiert über GitHub-Releases:
+- `check_update`: `curl` auf `https://github.com/comanuchristian/ai-cockpit/releases/latest` und nur die Umleitung
+  (`%{redirect_url}` → `…/tag/vX.Y.Z`) lesen, ohne GitHub-API und deren Anfragegrenze. Ergebnis 15 min
+  zwischengespeichert (`LATEST`). Update, wenn die Version zahlenweise größer ist als `CARGO_PKG_VERSION`.
+  Daher müssen `Cargo.toml`, `tauri.conf.json` und `package.json` dieselbe Version wie der Tag haben.
+- `start_update`: lädt `…/releases/download/v<Version>/AI-Cockpit-Windows-Setup.exe` per `curl -L --fail` nach
+  `%TEMP%\AI-Cockpit-<Version>-Setup.exe` (unter 1 MB gilt als unvollständig).
+- `install_update`: startet versteckt `powershell.exe`, das wartet, bis die App beendet ist, den Installer still
+  ausführt (`/S`, NSIS installiert pro Benutzer, ohne Admin-Rechte) und dann die App (`current_exe`) neu startet.
+  Danach `app.exit(0)`.
 
 ### Verteilung an andere (Installationsskript)
 - `scripts/release.sh` baut die Universal-App (`--target universal-apple-darwin`), signiert das ganze Paket ad-hoc
@@ -259,8 +274,8 @@ Später: Tauri-Updater mit signierten, notarisierten GitHub Releases.
   (`gh release upload --clobber`, ein erneuter Lauf ersetzt sie).
 
 Solche Builds betten den Quellordner des CI-Rechners ein. Den gibt es beim Nutzer nicht, also ist
-`source_found` falsch, und der Einstellungsdialog zeigt statt des Update-Buttons einen Hinweis: auf dem Mac den
-Installationsbefehl, unter Windows einen Link auf die Releases (`RELEASES_URL` in `SettingsDialog.tsx`, geöffnet über
+`source_found` falsch, und der Einstellungsdialog zeigt auf dem Mac statt des Update-Buttons den
+Installationsbefehl (Windows nutzt den Release-Weg, s. „Aktualisieren“; der Link auf die Releases bleibt für andere Systeme (`RELEASES_URL` in `SettingsDialog.tsx`, geöffnet über
 `tauri-plugin-opener`). Der Mac-Weg für Endnutzer bleibt `scripts/release.sh` + `install.sh` (comanu.de); das `.dmg`
 im GitHub-Release ist eine Alternative. Der Windows-Installer aus dem Release wird von `scripts/release.sh` zusätzlich auf comanu.de
 gespiegelt (s. „Verteilung an andere“).

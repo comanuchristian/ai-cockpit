@@ -62,7 +62,7 @@ AI-Cockpit läuft auch unter Windows 10/11. Unterschiede zum Mac:
 - Der Status steht im **Infobereich der Taskleiste** (◆-Symbol unten rechts, Zähler im Tooltip, Klick zeigt das Sitzungsmenü). Eine Zahl am Taskleisten-Symbol wie im Dock gibt es nicht.
 - Tastenkürzel mit **Strg** statt ⌘ (z. B. Strg+, für die Einstellungen). Im Terminal kopiert Strg+C markierten Text (ohne Markierung bricht es wie gewohnt ab), Strg+V fügt ein.
 - Terminal-Sitzungen laufen in **PowerShell** (PowerShell 7, falls installiert). Claude Code wird direkt gestartet (`claude.exe` vom Installer oder `claude.cmd` von npm, gesucht im PATH).
-- **Aktualisieren per Button** gibt es noch nicht; neue Versionen lädt man unter Releases herunter oder baut sie mit `npm run app:build:windows` und installiert sie mit dem erzeugten Installer.
+- **Aktualisieren per Button** (ab 0.1.2) lädt den Installer der neuesten Version von GitHub-Releases und installiert ihn beim Neustart ohne Rückfragen.
 
 Voraussetzungen: [Claude Code für Windows](https://code.claude.com/docs/en/setup) inkl. Git for Windows (Git Bash), Microsoft Edge WebView2 (bei Windows 11 vorhanden).
 

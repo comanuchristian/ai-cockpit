@@ -246,12 +246,14 @@ ausführt. Läuft die App dabei, fragt das Skript, ob es sie beenden darf; Sitzu
 
 Manuell: Zahnrad → „Version“ → „Nach Updates suchen“. Schlägt der Austausch fehl, bleibt die alte Version erhalten.
 In der Entwicklungsversion (`npm run app:dev`) gibt es das nicht, sie aktualisiert sich selbst.
-Unter Windows gibt es den Button noch nicht: dort `npm run app:build:windows` ausführen und den Installer aus
-`src-tauri/target/release/bundle/nsis/` starten.
+**Windows** (ab Version 0.1.2): Die App fragt bei GitHub nach, ob es eine neuere Version gibt (beim Start und
+höchstens alle 15 Minuten). Dann erscheint unten links ebenfalls **„⬆ Update verfügbar“**.
+1. Klick darauf → **„⬆ Herunterladen“** lädt den neuen Installer (ein paar Sekunden).
+2. **„Jetzt neu starten“**: Die App beendet sich, installiert die neue Version ohne Rückfragen und startet wieder.
+   Projekte, Einstellungen und Sitzungen bleiben erhalten.
 
-**Windows-Installer** (`AI-Cockpit-Windows-Setup.exe` von GitHub-Releases, siehe README „Installation“): Unter
-Zahnrad → „Version“ steht ein Link zu den Releases; die neue Version herunterladen und über die alte installieren.
-Projekte, Einstellungen und Sitzungen bleiben erhalten.
+Wer noch eine ältere Windows-Version hat, installiert einmal von Hand: `AI-Cockpit-Windows-Setup.exe` von
+GitHub-Releases (siehe README „Installation“) über die alte Version installieren.
 
 ## 8. Speicher
 
@@ -267,4 +269,4 @@ AI-Cockpit funktioniert unter Windows 10/11 wie auf dem Mac, mit diesen Untersch
 - **Claude Code** muss installiert und im PATH sein (`claude` in einer neuen PowerShell testen). Gesucht wird auch
   in `%USERPROFILE%\.local\bin` (nativer Installer) und `%APPDATA%\npm` (npm).
 - **Status** im Infobereich der Taskleiste statt in der Menüleiste (siehe Abschnitt 3).
-- **Aktualisieren per Button** gibt es noch nicht (siehe Abschnitt 7).
+- **Aktualisieren per Button** lädt den Installer von GitHub-Releases statt aus dem Quellcode zu bauen (Abschnitt 7).

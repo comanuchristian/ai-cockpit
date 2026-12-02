@@ -14,10 +14,13 @@ function fmt(ts: number): string {
 }
 
 /**
- * Aktualisieren: neue Version aus dem Quellcode bauen, dann neu starten.
+ * Aktualisieren: neue Version aus dem Quellcode bauen (macOS) bzw. den Installer von
+ * GitHub laden (Windows), dann neu starten.
  * Laufende Sitzungen werden beim Neustart gespeichert und fortgesetzt.
  */
 export function UpdateDialog({ info, log, sessions, onClose }: Props) {
+  // Windows: neue Version kommt als Installer von GitHub statt aus dem Quellcode.
+  const release = info.mode === "release";
   const logRef = useRef<HTMLPreElement>(null);
   const running = sessions.filter((s) => s.status !== "exited");
   const working = running.filter((s) => s.status === "working" || s.status === "needs_input");
@@ -40,9 +43,11 @@ export function UpdateDialog({ info, log, sessions, onClose }: Props) {
 
           {info.ready ? (
             <>
-              <p className="with-icon"><Icon name="check" /> Die neue Version ist gebaut und bereit.</p>
+              <p className="with-icon"><Icon name="check" /> Die neue Version ist {release ? "heruntergeladen" : "gebaut"} und bereit.</p>
               <p className="muted small">
-                Beim Neustart wird die App kurz beendet und die neue Version gestartet.
+                {release
+                  ? "Beim Neustart wird die App beendet, die neue Version installiert (ohne Rückfragen) und wieder gestartet."
+                  : "Beim Neustart wird die App kurz beendet und die neue Version gestartet."}
                 {running.length > 0 &&
                   ` ${running.length} laufende Sitzung(en) werden gespeichert und danach fortgesetzt.`}
               </p>
@@ -55,7 +60,19 @@ export function UpdateDialog({ info, log, sessions, onClose }: Props) {
               )}
             </>
           ) : info.building ? (
-            <p className="with-icon"><Icon name="hourglass" /> Neue Version wird gebaut … Das dauert einige Minuten. Du kannst so lange weiterarbeiten.</p>
+            <p className="with-icon">
+              <Icon name="hourglass" />{" "}
+              {release
+                ? "Neue Version wird heruntergeladen …"
+                : "Neue Version wird gebaut … Das dauert einige Minuten. Du kannst so lange weiterarbeiten."}
+            </p>
+          ) : info.available && release ? (
+            <>
+              <p>Version {info.latest} ist verfügbar (installiert: {info.version}).</p>
+              <p className="muted small">
+                „Herunterladen“ lädt den Installer von GitHub. Danach kannst du entscheiden, wann neu gestartet wird.
+              </p>
+            </>
           ) : info.available ? (
             <>
               <p>
@@ -67,6 +84,12 @@ export function UpdateDialog({ info, log, sessions, onClose }: Props) {
                 kannst du entscheiden, wann neu gestartet wird.
               </p>
             </>
+          ) : release ? (
+            <p>
+              {info.latest
+                ? `Version ${info.version} ist aktuell.`
+                : `Installiert: Version ${info.version}. GitHub ist gerade nicht erreichbar, bitte später erneut versuchen.`}
+            </p>
           ) : (
             <p>Diese Version ist aktuell (gebaut am {fmt(info.builtAt)}).</p>
           )}
@@ -89,7 +112,11 @@ export function UpdateDialog({ info, log, sessions, onClose }: Props) {
           ) : (
             (info.available || info.error) && (
               <button className="primary" disabled={info.building} onClick={() => api.startUpdate()}>
-                {info.building ? "Baut …" : info.error ? "Erneut versuchen" : <><Icon name="update" /> Neue Version bauen</>}
+                {info.building
+                  ? release ? "Lädt …" : "Baut …"
+                  : info.error
+                    ? "Erneut versuchen"
+                    : <><Icon name="update" /> {release ? "Herunterladen" : "Neue Version bauen"}</>}
               </button>
             )
           )}
