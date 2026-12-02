@@ -13,7 +13,7 @@ import {
   SessionInfo,
   shortPath,
   Task,
-  STATUS_LABEL,
+  statusLabel,
   TreeNode,
 } from "./api";
 import { Sidebar } from "./Sidebar";
@@ -43,8 +43,18 @@ import "./App.css";
 const params = new URLSearchParams(window.location.search);
 const windowSessionId = params.get("session");
 
-function StatusDot({ status }: { status: SessionInfo["status"] }) {
-  return <span className={`dot ${status}`} title={STATUS_LABEL[status]} />;
+function StatusDot({ s }: { s: SessionInfo }) {
+  // Terminals melden keinen Status: eigenes Zeichen statt „startet“.
+  const cls = s.agent === "shell" && s.status !== "exited" ? "shell" : s.status;
+  return <span className={`dot ${cls}`} title={statusLabel(s)} />;
+}
+
+/** Temporäres Terminal: per Button (oder ⌘J) ein- und ausklappbar, nicht in der Übersicht. */
+interface TempTerminal {
+  id: string;
+  projectId: string;
+  /** Wo es geöffnet wurde (Sitzung oder Projekt), nur zur Anzeige */
+  where: string;
 }
 
 function ago(ts: number): string {
@@ -84,18 +94,42 @@ export default function App() {
     { session: SessionInfo } | { entry: ArchiveEntry } | null
   >(null);
 
-  // ⌘, öffnet die Einstellungen (wie in allen Mac-Apps).
+  const [temp, setTemp] = useState<TempTerminal | null>(null);
+  const [tempOpen, setTempOpen] = useState(false);
+  const toggleTempRef = useRef<() => void>(() => {});
+
+  // ⌘, öffnet die Einstellungen (wie in allen Mac-Apps), ⌘J das temporäre Terminal.
+  // In der Capture-Phase, damit das Terminal die Taste nicht vorher schluckt.
   useEffect(() => {
     if (windowSessionId) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey && e.key === ",") {
         e.preventDefault();
         setSettingsOpen(true);
+      } else if (e.metaKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleTempRef.current();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
+
+  // Shell im temporären Terminal beendet (z. B. mit `exit`): Bereich schließen.
+  useEffect(() => {
+    if (!temp) return;
+    const id = temp.id;
+    const un = listen<SessionInfo>("session-status", (e) => {
+      if (e.payload.id !== id || e.payload.status !== "exited") return;
+      setTemp(null);
+      setTempOpen(false);
+      api.closeSession(id).catch(() => {});
+    });
+    return () => {
+      un.then((u) => u());
+    };
+  }, [temp?.id]);
 
   // Für Ereignis-Handler, die nur einmal angemeldet werden
   const activeRef = useRef(activeSession);
@@ -381,6 +415,70 @@ export default function App() {
   const active = sessions.find((s) => s.id === activeSession) ?? null;
   const kanban = selected?.kind === "project" && views[selected.id] === "kanban";
 
+  // ---------- Temporäres Terminal ----------
+  // Öffnet sich im Ordner der angezeigten Sitzung (bei Aufgaben deren Worktree),
+  // sonst im Projekt. Es gibt höchstens eines; der Button klappt es ein und aus.
+  const toggleTemp = async () => {
+    if (temp) {
+      setTempOpen((o) => !o);
+      return;
+    }
+    const project = selected?.kind === "project" ? selected : null;
+    const projectId = active?.projectId ?? project?.id ?? null;
+    try {
+      const s = await api.startTempTerminal(projectId, active?.id ?? null, 120, 14);
+      setTemp({
+        id: s.id,
+        projectId: s.projectId,
+        where: active?.title ?? project?.name ?? "Benutzerordner",
+      });
+      setTempOpen(true);
+    } catch (e) {
+      alert("Terminal konnte nicht geöffnet werden: " + e);
+    }
+  };
+  toggleTempRef.current = toggleTemp;
+
+  const closeTemp = () => {
+    if (!temp) return;
+    api.closeSession(temp.id).catch(() => {});
+    setTemp(null);
+    setTempOpen(false);
+  };
+
+  // Temporäres Terminal als dauerhafte Sitzung behalten (wie „▶ Terminal“).
+  const keepTemp = async () => {
+    if (!temp) return;
+    const project = nodes.find((n) => n.id === temp.projectId);
+    if (!project) return;
+    const count = sessions.filter((s) => s.projectId === project.id).length + 1;
+    try {
+      const s = await api.keepSession(temp.id, `${project.name} Terminal ${count}`);
+      setTemp(null);
+      setTempOpen(false);
+      setSessions((prev) => [...prev.filter((x) => x.id !== s.id), s]);
+      setActiveSession(s.id);
+    } catch (e) {
+      alert("Behalten fehlgeschlagen: " + e);
+    }
+  };
+
+  const tempButton = (
+    <button
+      className={"temp-toggle" + (temp && tempOpen ? " on" : "")}
+      title={
+        temp
+          ? tempOpen
+            ? "Temporäres Terminal minimieren (⌘J)"
+            : "Temporäres Terminal wieder öffnen (⌘J)"
+          : "Temporäres Terminal öffnen (⌘J) – im Ordner dieser Sitzung, verschwindet beim Schließen"
+      }
+      onClick={toggleTemp}
+    >
+      ⌨ Terminal
+    </button>
+  );
+
   const viewToggle = (project: TreeNode) => {
     const v = views[project.id] ?? "list";
     const open = tasks.filter((t) => t.projectId === project.id && t.state !== "done").length;
@@ -402,12 +500,12 @@ export default function App() {
       className={"session-row" + (activeSession === s.id ? " active" : "")}
       onClick={() => setActiveSession(s.id)}
     >
-      <StatusDot status={s.status} />
+      <StatusDot s={s} />
       <div className="session-main">
         <div className="session-title">{s.title}</div>
         <div className="session-sub">
           {showProject && <>{nodePath(nodes, s.projectId) || "(Projekt gelöscht)"} · </>}
-          {STATUS_LABEL[s.status]} · {ago(s.lastActivity)}
+          {statusLabel(s)} · {ago(s.lastActivity)}
         </div>
       </div>
       <button
@@ -580,7 +678,12 @@ export default function App() {
               <button className="primary" onClick={() => startSession(selected, "claude")}>
                 ▶ Claude starten
               </button>
-              <button onClick={() => startSession(selected, "shell")}>▶ Terminal</button>
+              <button
+                title="Dauerhaftes Terminal: eigene Sitzung wie ein Chat, bleibt in der Liste und wird nach einem Neustart wieder geöffnet"
+                onClick={() => startSession(selected, "shell")}
+              >
+                ▶ Terminal
+              </button>
             </div>
             <h3>Verknüpfte Ordner</h3>
             {selected.folders.length === 0 && (
@@ -625,11 +728,13 @@ export default function App() {
       <main className="workspace" style={kanban ? { display: "none" } : undefined}>
         {active ? (
           <div className="workspace-header">
-            <StatusDot status={active.status} />
+            <StatusDot s={active} />
             <strong>{active.title}</strong>
             <span className="muted">
-              {nodePath(nodes, active.projectId)} · {STATUS_LABEL[active.status]}
+              {nodePath(nodes, active.projectId)} · {statusLabel(active)}
             </span>
+            <span className="spacer" />
+            {tempButton}
           </div>
         ) : nodes.length === 0 ? (
           <div className="workspace-start">
@@ -644,13 +749,63 @@ export default function App() {
             </div>
           </div>
         ) : (
-          <div className="workspace-empty muted">Wähle eine Sitzung aus.</div>
+          <div className="workspace-header workspace-empty muted">
+            <span>Wähle eine Sitzung aus.</span>
+            <span className="spacer" />
+            {tempButton}
+          </div>
         )}
         <div className="terminals">
           {sessions.map((s) => (
             <TerminalView key={s.id} sessionId={s.id} visible={s.id === activeSession} />
           ))}
         </div>
+        {temp && (
+          <div className={"temp-term" + (tempOpen ? " open" : "")}>
+            <div
+              className="temp-term-bar"
+              onClick={() => !tempOpen && setTempOpen(true)}
+              title={tempOpen ? undefined : "Klicken zum Öffnen (⌘J)"}
+            >
+              <span>⌨ Terminal (temporär)</span>
+              <span className="muted">· {temp.where}</span>
+              <span className="spacer" />
+              {nodes.some((n) => n.id === temp.projectId) && (
+                <button
+                  title="Als dauerhaftes Terminal behalten (erscheint dann in der Sitzungsliste)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    keepTemp();
+                  }}
+                >
+                  📌 Behalten
+                </button>
+              )}
+              <button
+                title={tempOpen ? "Minimieren (⌘J)" : "Öffnen (⌘J)"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTempOpen((o) => !o);
+                }}
+              >
+                {tempOpen ? "▾" : "▴"}
+              </button>
+              <button
+                className="danger"
+                title="Schließen (beendet die Shell)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  closeTemp();
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="temp-term-body" style={tempOpen ? undefined : { display: "none" }}>
+              <TerminalView key={temp.id} sessionId={temp.id} visible={tempOpen} />
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

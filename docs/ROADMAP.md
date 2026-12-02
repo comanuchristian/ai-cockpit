@@ -47,6 +47,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
 - [x] Kanban: Repo ohne Commit (02.12.): statt Abbruch fragt die App, ob sie den ersten Commit anlegen soll, und startet
       die Aufgabe danach.
+- [x] Terminal dauerhaft und temporär (02.12.): „▶ Terminal“ ist eine eigene Sitzung wie ein Chat (Status „Terminal“,
+      eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „⌨ Terminal“ / ⌘J unten im
+      Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „📌 Behalten“
+      macht es dauerhaft.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **Git:** initialisiert, **noch kein Commit**.

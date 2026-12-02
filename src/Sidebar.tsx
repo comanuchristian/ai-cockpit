@@ -46,9 +46,9 @@ export function Sidebar(p: Props) {
         a.kind !== b.kind ? (a.kind === "group" ? -1 : 1) : a.name.localeCompare(b.name, "de")
       );
 
-  // Sitzungen je Status, inkl. Unterordnern
+  // Sitzungen je Status, inkl. Unterordnern. Terminals melden keinen Status und zählen nicht.
   const count = (id: string, st: SessionInfo["status"]): number =>
-    p.sessions.filter((s) => s.projectId === id && s.status === st).length +
+    p.sessions.filter((s) => s.projectId === id && s.status === st && s.agent !== "shell").length +
     children(id).reduce((sum, c) => sum + count(c.id, st), 0);
 
   const drop = (targetGroupId: string | null, e: React.DragEvent) => {
@@ -129,7 +129,9 @@ export function Sidebar(p: Props) {
       >
         <span className="icon">◎</span>
         <span className="name">Übersicht</span>
-        <StatusBadges count={(st) => p.sessions.filter((s) => s.status === st).length} />
+        <StatusBadges
+          count={(st) => p.sessions.filter((s) => s.status === st && s.agent !== "shell").length}
+        />
       </div>
       <div
         className={"tree" + (dragOver === "__root" ? " drop-target" : "")}

@@ -25,6 +25,8 @@ export interface SessionInfo {
   lastActivity: number;
   /** Archivier-Vorschlag bis dahin zurückgestellt */
   snoozedUntil: number;
+  /** Temporäres Terminal (ein-/ausklappbar, nicht in der Übersicht) */
+  temporary: boolean;
 }
 
 /** Archivierte Sitzung mit Wiedervorlage (siehe src-tauri/src/archive.rs) */
@@ -104,6 +106,9 @@ export const api = {
   writeSession: (id: string, data: string) => invoke<void>("write_session", { id, data }),
   resizeSession: (id: string, cols: number, rows: number) =>
     invoke<void>("resize_session", { id, cols, rows }),
+  startTempTerminal: (projectId: string | null, sessionId: string | null, cols: number, rows: number) =>
+    invoke<SessionInfo>("start_temp_terminal", { projectId, sessionId, cols, rows }),
+  keepSession: (id: string, title: string) => invoke<SessionInfo>("keep_session", { id, title }),
   sessionBuffer: (id: string) => invoke<string>("session_buffer", { id }),
   closeSession: (id: string) => invoke<void>("close_session", { id }),
   openSessionWindow: (id: string, title: string) =>
@@ -150,6 +155,12 @@ export const STATUS_LABEL: Record<Status, string> = {
   needs_input: "Rückfrage",
   exited: "beendet",
 };
+
+/** Statustext einer Sitzung. Terminals melden keinen Status, sie laufen einfach. */
+export function statusLabel(s: Pick<SessionInfo, "agent" | "status">): string {
+  if (s.agent === "shell" && s.status !== "exited") return "Terminal";
+  return STATUS_LABEL[s.status];
+}
 
 export function newId(): string {
   return crypto.randomUUID();

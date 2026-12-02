@@ -298,6 +298,7 @@ pub fn start_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
             last_activity: None,
             snoozed_until: 0,
             initial_prompt: if resume.is_some() { None } else { Some(task_prompt(&t)) },
+            temporary: false,
             claude_id: resume,
             project_id: t.project_id.clone(),
             title: format!("☰ {}", t.title),
