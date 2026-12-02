@@ -84,6 +84,17 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
       Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
       macht es dauerhaft.
+- [x] Projektbaum bedienbarer (02.12.): Klick auf den Namen eines ausgewählten Eintrags benennt ihn um (verzögert,
+      Doppelklick geht weiter). Verschieben: Ablegen auf einem Projekt = in dessen Ordner, Ablageleiste „oberste Ebene“
+      beim Ziehen, zugeklappte Ordner klappen beim Verweilen auf, ungültige Ziele werden nicht hervorgehoben.
+      Rechtsklick-Menü: Umbenennen, Farbe …, Eine Ebene höher, Verschieben nach (alle Ordner), Löschen. Beim
+      Zusammenführen mit den Projektfarben (die vorher direkt per Rechtsklick kamen) wurde die Farbwahl ein Menüeintrag;
+      „Übersicht“ als Ablageziel für die oberste Ebene aus main bleibt erhalten.
+      Entscheidungen: Umbenennen per Klick erst nach 0,45 s, damit ein Doppelklick nicht doppelt auslöst; Ablagezone
+      wird erst nach dem Drag-Start eingeblendet, weil WebKit sonst das Ziehen abbrechen kann. Nur Frontend (`Sidebar.tsx`).
+      **Noch offen:** in der App (`npm run app:dev`) ausprobieren – bisher nur per `tsc`, `vite build` und `cargo check` geprüft. Grenzen: Reihenfolge
+      bleibt alphabetisch (Ordner vor Projekten), kein manuelles Sortieren; Menühöhe wird geschätzt, um am unteren
+      Fensterrand nicht abgeschnitten zu werden; keine Tastaturbedienung (Enter/F2) zum Umbenennen.
 - [x] Kanban: Rückfragen mit Auswahl direkt auf der Karte (02.12.): Fragen und Optionen aus `AskUserQuestion`
       (auch mehrere Fragen, Einfach-/Mehrfachauswahl) stehen auf der Karte und über dem Terminal der Aufgabe.
       Antworten weiterhin im Terminal; Antworten per Klick wäre ein möglicher nächster Schritt.
@@ -134,7 +145,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Unterschied (kein Review, kein Push) war nicht erkennbar. „Abschließen“ bleibt der hervorgehobene Hauptbutton,
       „Nur zusammenführen“ ist eine kleine, unterstrichene Nebenoption (CSS-Klasse `subtle`). Ablauf unverändert.
 - [x] Projekte farblich markieren (02.12.): Farbe je Ordner/Projekt (`color` in `projects.json`, 11 feste Farben),
-      Auswahl per Rechtsklick im Baum oder in der Projekt-/Ordneransicht, Projekte erben die Farbe ihres Ordners.
+      Auswahl per Rechtsklick → „Farbe …“ im Baum oder in der Projekt-/Ordneransicht, Projekte erben die Farbe ihres Ordners.
       Sichtbar am Baumsymbol, als Streifen an Sitzungs- und Archivzeilen, im Kopf der Sitzung und in der
       Kanban-Gesamtübersicht als eingefärbtes Projektsymbol (kein Streifen, den nutzt dort die Spalte „Rückfrage“).
       Noch nicht in der Menüleiste (Sitzungsmenü; die Tauri-Menüs bieten keine Textfarben).
