@@ -47,6 +47,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
 - [x] Kanban: Repo ohne Commit (02.12.): statt Abbruch fragt die App, ob sie den ersten Commit anlegen soll, und startet
       die Aufgabe danach.
+- [x] Kanban: Rückfragen mit Auswahl direkt auf der Karte (02.12.): Fragen und Optionen aus `AskUserQuestion`
+      (auch mehrere Fragen, Einfach-/Mehrfachauswahl) stehen auf der Karte und über dem Terminal der Aufgabe.
+      Antworten weiterhin im Terminal; Antworten per Klick wäre ein möglicher nächster Schritt.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **Git:** initialisiert, **noch kein Commit**.

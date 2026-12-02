@@ -205,6 +205,15 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-detail { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; background: var(--bg); }
 .kanban-detail .workspace-header { border-radius: 0; }
 .kanban-detail-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kanban-questions { padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); max-height: 40%; overflow: auto; flex-shrink: 0; }
+.question-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.question-list.compact { gap: 6px; font-size: 12px; }
+.question-text { font-weight: 600; word-break: break-word; }
+.question-no { color: var(--muted); margin-right: 4px; }
+.question-kind { font-weight: normal; font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; }
+.question-options { list-style: none; margin: 3px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.question-options li { display: flex; gap: 6px; word-break: break-word; }
+.question-mark { color: var(--orange); flex-shrink: 0; }
 .kanban-detail .terminals { flex: 1; min-height: 0; position: relative; }
 .kanban-editor { padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; background: var(--panel); flex: 1; }
 
