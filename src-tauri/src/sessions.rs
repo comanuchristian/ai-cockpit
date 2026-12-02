@@ -48,6 +48,9 @@ pub struct SessionInfo {
     /// Archivier-Vorschlag bis zu diesem Zeitpunkt zurückgestellt
     #[serde(default)]
     pub snoozed_until: u64,
+    /// Temporäres Terminal (per Button ein- und ausklappbar): erscheint nicht in der
+    /// Übersicht, nicht in Menüleiste/Dock und wird nicht über einen Neustart gerettet.
+    pub temporary: bool,
 }
 
 /// Was über einen Neustart der App hinweg gespeichert wird (sessions.json).
@@ -207,6 +210,8 @@ pub struct StartOptions {
     pub folders: Vec<String>,
     /// Erste Nachricht an Claude (z. B. die Aufgabe aus dem Kanban-Board)
     pub initial_prompt: Option<String>,
+    /// Temporäres Terminal (siehe `SessionInfo::temporary`)
+    pub temporary: bool,
     pub cols: u16,
     pub rows: u16,
     pub events_dir: PathBuf,
@@ -297,7 +302,7 @@ impl Sessions {
             let map = self.inner.lock().unwrap();
             let mut v: Vec<_> = map
                 .values()
-                .filter(|s| s.info.status != Status::Exited)
+                .filter(|s| s.info.status != Status::Exited && !s.info.temporary)
                 .map(|s| SavedSession {
                     id: s.info.id.clone(),
                     project_id: s.info.project_id.clone(),
@@ -403,6 +408,7 @@ impl Sessions {
             started_at: opt.started_at.unwrap_or(t),
             last_activity: opt.last_activity.unwrap_or(t),
             snoozed_until: opt.snoozed_until,
+            temporary: opt.temporary,
         };
         self.inner.lock().unwrap().insert(
             id.clone(),
@@ -583,10 +589,26 @@ impl Sessions {
             .lock()
             .unwrap()
             .values()
+            .filter(|s| !s.info.temporary)
             .map(|s| s.info.clone())
             .collect();
         v.sort_by_key(|s| s.started_at);
         v
+    }
+
+    /// Temporäres Terminal behalten: wird zu einer normalen Sitzung mit neuem Titel.
+    pub fn keep(&self, app: &AppHandle, id: &str, title: String) -> Result<SessionInfo, String> {
+        let info = {
+            let mut map = self.inner.lock().unwrap();
+            let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
+            s.info.temporary = false;
+            s.info.title = title;
+            s.info.clone()
+        };
+        self.save();
+        let _ = app.emit("sessions-changed", ());
+        crate::indicators::refresh(app);
+        Ok(info)
     }
 
     pub fn write(&self, id: &str, data: &str) -> Result<(), String> {

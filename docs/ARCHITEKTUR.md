@@ -96,6 +96,12 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
   | `SessionEnd` | beendet |
 
   Ereignisse mit `session_id` aktualisieren die gemerkte Claude-Gesprächs-ID (wichtig nach `/clear`).
+- **Terminals** (`agent: "shell"`) bekommen keine Hooks und bleiben auf `starting`; die Oberfläche zeigt sie als
+  „Terminal“ (`statusLabel`) und zählt sie nicht als „arbeitet“.
+- **Temporäres Terminal** (`start_temp_terminal`): Shell mit `temporary: true`, Ordner = Ordner der übergebenen
+  Sitzung (z. B. Worktree), sonst des Projekts. `list()` und `save()` lassen temporäre Sitzungen aus, daher erscheinen
+  sie weder in Übersicht/Menüleiste noch in `sessions.json`. Die Oberfläche hält die ID selbst (`App.tsx`, `temp`)
+  und schließt den Bereich bei `session-status` = `exited`. `keep_session` macht daraus eine normale Sitzung.
 - **Vertrauensfrage beim Start:** Claude fragt bei unbekannten Ordnern (Startordner und `--add-dir`), ob man ihnen
   vertraut, und führt erst danach Hooks aus. Solange eine Claude-Sitzung `starting` ist, prüft der Lese-Thread die
   letzten `TRUST_SCAN_BYTES` der Ausgabe (`shows_trust_prompt`: Steuersequenzen werden zu Leerraum, dann Suche nach
