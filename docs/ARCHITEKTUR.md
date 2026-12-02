@@ -29,7 +29,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review + Doku → Zusammenführen → Push), Übernehmen (Doku → Zusammenführen), Verwerfen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review + Doku → Zusammenführen → Push), Nur zusammenführen (Doku → Zusammenführen), Verwerfen |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
@@ -143,8 +143,8 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
   `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Nur dann zeigt die
-  Karte „Übernehmen“.
-- **Übernehmen** (`merge_task`): läuft wie „Abschließen“ (gemeinsam über `request`, siehe unten), nur mit
+  Karte „Nur zusammenführen“.
+- **Nur zusammenführen** (`merge_task`, früher „Übernehmen“): läuft wie „Abschließen“ (gemeinsam über `request`, siehe unten), nur mit
   `task.finishMode = merge` und `merge_prompt`: Claude dokumentiert die Sitzung nach den Vorgaben des Projekts
   (`DOC_INSTRUCTION`, steckt auch in `finish_prompt`) und committet. Danach ruft `complete` das eigentliche `merge`,
   aber ohne `push`.

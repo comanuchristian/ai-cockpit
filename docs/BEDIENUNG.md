@@ -143,31 +143,33 @@ Zahl, dann Enter); danach verschwindet die Liste.
 **Abschließen:**
 - **✓ Abschließen** (in „Prüfen“, empfohlen): erledigt den Rest in einem Rutsch.
   1. Claude bekommt in der Sitzung den Auftrag für ein **vollständiges Review** aller Änderungen des Branches,
-     behebt gefundene Probleme, lässt Tests/Builds laufen, **dokumentiert** alles aus der Sitzung (siehe „Übernehmen“)
+     behebt gefundene Probleme, lässt Tests/Builds laufen, **dokumentiert** alles aus der Sitzung (siehe „Nur zusammenführen“)
      und **committet**. Die Karte zeigt „Abschluss: Review läuft“.
      Rückfragen stellt Claude dabei wie gewohnt (Spalte „Rückfrage“).
-  2. Ist Claude fertig, **führt das Cockpit den Branch zusammen** (wie „Übernehmen“) und **pusht** den Ziel-Branch:
+  2. Ist Claude fertig, **führt das Cockpit den Branch zusammen** (wie „Nur zusammenführen“) und **pusht** den Ziel-Branch:
      in seinen Upstream, sonst nach `origin`. Ohne Remote wird nicht gepusht.
   3. Eine Mac-Mitteilung meldet das Ergebnis. Klappt etwas nicht (z. B. noch nicht committete Änderungen, Konflikt,
      Push abgelehnt), steht der Grund rot auf der Karte; dann in der Sitzung klären (bei Konflikten über
      **„Konflikte lösen“**) und erneut abschließen.
-  Erscheint wie „Übernehmen“ nur, wenn die Aufgabe etwas geändert hat. Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
+  Erscheint wie „Nur zusammenführen“ nur, wenn die Aufgabe etwas geändert hat. Ohne Git macht Claude nur das Review, danach ist die Aufgabe erledigt. Ist die Sitzung beendet, wird sie dafür
   fortgesetzt. **Abbrechen** beendet den Abschluss (die Sitzung läuft weiter).
-- **⤵ Übernehmen:** erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
+- **Nur zusammenführen** (kleine, unterstrichene Nebenoption neben „Abschließen“): für den Fall, dass kein Review
+  und (noch) kein Push gewünscht ist, z. B. bei kleinen Änderungen oder wenn erst mehrere Aufgaben gesammelt werden.
+  Erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
   steht auf der Karte „keine Änderungen“). Läuft in zwei Schritten:
   1. Claude **dokumentiert** in der Sitzung alles, was dabei entstanden ist – nach den Vorgaben des Projekts
      (`CLAUDE.md`, README …; z. B. Roadmap, Bedienungs- und Technik-Doku), samt Entscheidungen, offenen Punkten und
-     Grenzen – und **committet** alles. Die Karte zeigt „Übernehmen: Doku läuft“. Ist schon alles dokumentiert,
+     Grenzen – und **committet** alles. Die Karte zeigt „Zusammenführen: Doku läuft“. Ist schon alles dokumentiert,
      ändert Claude nichts.
   2. Ist Claude fertig, führt das Cockpit den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und
      entfernt Sitzung, Worktree und Branch. Eine Mitteilung meldet das Ergebnis. Ohne Review, ohne Push.
   Claude muss dafür auf eine Eingabe warten (nicht gerade arbeiten oder fragen); ist die Sitzung beendet, wird sie
-  fortgesetzt. **Abbrechen** stoppt das Übernehmen (die Sitzung läuft weiter).
+  fortgesetzt. **Abbrechen** stoppt das Zusammenführen (die Sitzung läuft weiter).
 - **Konflikte lösen:** erscheint, wenn das Zusammenführen an Konflikten gescheitert ist (dieselben Stellen wurden
   inzwischen auch im Haupt-Repo geändert, z. B. von einer anderen Aufgabe). Es wurde dann nichts verändert; der Grund
   steht rot auf der Karte. Der Button nennt die betroffenen Dateien und lässt Claude in der Aufgabe den aktuellen
   Stand holen, die Konflikte lösen und committen. Läuft die Sitzung nicht, wird sie fortgesetzt; der Auftrag geht
-  raus, sobald Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach erneut „Übernehmen“ bzw.
+  raus, sobald Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach erneut „Nur zusammenführen“ bzw.
   „Abschließen“.
 - **✓ Erledigt:** nur als erledigt markieren, ohne Review und Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**.
