@@ -274,3 +274,23 @@ h2 .h-text { color: var(--text); }
 .color-popover { position: fixed; z-index: 120; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; box-shadow: var(--shadow); width: 210px; }
 .color-popover-title { font-size: 12px; color: var(--muted); margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ic-wrap { display: inline-flex; align-items: center; }
+
+/* Nutzung des Claude-Abos (UsagePanel) unten in der Seitenleiste */
+.usage-panel { border-top: 1px solid var(--line); padding: 6px 10px 8px; font-size: 11px; }
+.usage-head { display: flex; justify-content: space-between; width: 100%; background: none; border: none; padding: 0 0 4px; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.usage-head:hover { color: var(--text); }
+.usage-row { margin-top: 4px; }
+.usage-line { display: flex; justify-content: space-between; gap: 6px; }
+.usage-label { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-pct { font-variant-numeric: tabular-nums; color: var(--muted); }
+.usage-pct.mid { color: var(--orange); }
+.usage-pct.high { color: var(--red); font-weight: 600; }
+.usage-bar { height: 4px; border-radius: 2px; background: var(--badge); margin-top: 2px; overflow: hidden; }
+.usage-bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.4s; }
+.usage-bar i.mid { background: var(--orange); }
+.usage-bar i.high { background: var(--red); }
+.usage-reset { color: var(--muted); margin-top: 2px; }
+.usage-error { color: var(--muted); }
+.usage-foot { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 6px; color: var(--muted); }
+.usage-foot button.link { background: none; border: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.usage-foot button.link:hover { text-decoration: underline; }
