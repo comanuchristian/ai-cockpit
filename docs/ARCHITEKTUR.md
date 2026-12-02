@@ -36,7 +36,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
 | `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Statusanzeigen. Ablegeziel (`dropTarget`): Ordner → hinein, Projekt → dessen Ordner, freie Fläche/„Übersicht“ → oberste Ebene (`parentId: null`). Zeilen stoppen das Ereignis (`stopPropagation`), damit der Baum darunter nicht zusätzlich „oberste Ebene“ auslöst |
-| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts mit Chat-Bereich |
+| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts oder aller Projekte (`project = null`, mit Projektzuordnung je Karte) mit Chat-Bereich |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
@@ -68,7 +68,8 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
 Nur Bequemlichkeiten liegen im `localStorage` der Oberfläche: eine Kopie der Einstellungen (gegen Aufblitzen beim
-Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
+Start) und die gewählte Ansicht (Liste/Kanban) je Projekt (Gesamtübersicht unter dem Schlüssel `__overview__`) sowie das
+zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
 
 ## Sitzungen und Status
 
