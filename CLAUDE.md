@@ -26,6 +26,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter (jede Minute: Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht, Zusammenführen |
 | `src-tauri/src/update.rs` | Aktualisieren per Button: Quellcode-Fingerabdruck (`source_hash.rs`, eingebettet von `build.rs`), bauen, Paket tauschen, neu starten |
+| `src-tauri/src/platform.rs` | Unterschiede macOS/Windows (Shell/`claude`, Hook-Befehl, `--hook`-Modus); Gegenstück `src/platform.ts` |
 | `src-tauri/src/indicators.rs` | Menüleiste (◆ ?Rückfragen ⟳arbeiten ✓fertig + Sitzungsmenü) und Dock-Zahl |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht, Terminalbereich |
@@ -33,6 +34,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ (Bereich → Name → Ordner → Zusammenfassung) |
 | `src/themes.ts` | Farbschemata (je hell + dunkel, inkl. 16 Terminalfarben) – neues Schema hier ergänzen |
 | `src/theme.ts` | Einstellungen Farbschema + Erscheinungsbild (System/Hell/Dunkel), CSS-Variablen, xterm-Farben |
+| `src/Icons.tsx` | SVG-Symbole der Oberfläche (statt Emojis) – neues Symbol hier ergänzen; App-Symbol: `src-tauri/icons/app-icon.svg` |
 | `src/SettingsDialog.tsx` | Einstellungsdialog (⚙ unten links oder ⌘,) |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/ArchiveDialog.tsx`, `src/ArchivePanel.tsx` | Archivieren mit Wiedervorlage/Prüfauftrag/Vorschlag; Anzeige „Meldet sich“ und Archiv |
@@ -49,6 +51,7 @@ npm run app:dev     # Entwicklungsversion „AI-Cockpit (dev)“ (eigene Kennung
 npm run app:build   # Produktivversion bauen → src-tauri/target/release/bundle/macos/AI-Cockpit.app
 cd src-tauri && cargo check   # cargo test: Statuserkennung, Archiv, Worktrees
 npx tsc --noEmit
+npm run app:build:windows   # nur unter Windows: Installer bauen
 ```
 
 Daten der App: `~/Library/Application Support/de.neufeld.aicockpit/` (projects.json, settings.json, sessions.json, archive.json, tasks.json, claude-hooks.json, events/).

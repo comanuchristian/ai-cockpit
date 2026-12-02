@@ -1,5 +1,6 @@
 mod archive;
 mod indicators;
+pub mod platform;
 mod reminders;
 mod sessions;
 mod source_hash;
@@ -247,7 +248,7 @@ pub fn run() {
             tasks::update_task,
             tasks::set_task_state,
             tasks::start_task,
-            tasks::initial_commit,
+            tasks::resolve_conflicts,
             tasks::merge_task,
             tasks::delete_task,
             update::check_update,

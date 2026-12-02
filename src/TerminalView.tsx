@@ -5,6 +5,7 @@ import "@xterm/xterm/css/xterm.css";
 import { listen } from "@tauri-apps/api/event";
 import { api, b64ToBytes } from "./api";
 import { getVariant, subscribeTheme, xtermTheme } from "./theme";
+import { isMac } from "./platform";
 
 interface Props {
   sessionId: string;
@@ -23,7 +24,7 @@ export function TerminalView({ sessionId, visible }: Props) {
   useEffect(() => {
     const term = new Terminal({
       scrollback: 5000,
-      fontFamily: "Menlo, 'SF Mono', monospace",
+      fontFamily: "Menlo, 'SF Mono', 'Cascadia Mono', Consolas, monospace",
       fontSize: 13,
       cursorBlink: true,
       allowProposedApi: true,
@@ -36,6 +37,23 @@ export function TerminalView({ sessionId, visible }: Props) {
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    // Windows/Linux: Strg+C kopiert, wenn Text markiert ist (sonst Abbruch wie gewohnt),
+    // Strg+V fügt ein. Auf dem Mac erledigen das ⌘C/⌘V ohnehin.
+    if (!isMac) {
+      term.attachCustomKeyEventHandler((e) => {
+        if (e.type !== "keydown" || !e.ctrlKey || e.altKey || e.metaKey) return true;
+        const k = e.key.toLowerCase();
+        if (k === "c" && term.hasSelection()) {
+          navigator.clipboard.writeText(term.getSelection()).catch(() => {});
+          term.clearSelection();
+          e.preventDefault();
+          return false;
+        }
+        // Strg+V: das Einfüge-Ereignis des Browsers übernimmt, xterm sendet kein ^V
+        if (k === "v" && !e.shiftKey) return false;
+        return true;
+      });
+    }
     term.open(ref.current!);
     termRef.current = term;
     fitRef.current = fit;

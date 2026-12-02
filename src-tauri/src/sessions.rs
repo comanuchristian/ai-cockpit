@@ -108,7 +108,7 @@ fn now() -> u64 {
 /// stdin) an die Datei aus $AI_COCKPIT_EVENTS an. Ohne diese Variable passiert
 /// nichts, damit Sitzungen außerhalb des Cockpits unberührt bleiben.
 pub fn hook_settings_json() -> String {
-    let cmd = r#"if [ -n "$AI_COCKPIT_EVENTS" ]; then { cat; echo; } >> "$AI_COCKPIT_EVENTS"; else cat >/dev/null; fi"#;
+    let cmd = crate::platform::hook_command();
     let hook = serde_json::json!([{ "hooks": [{ "type": "command", "command": cmd }] }]);
     let mut hooks = serde_json::Map::new();
     for ev in [
@@ -228,12 +228,44 @@ pub(crate) fn inherited_claude_vars() -> Vec<String> {
         .collect()
 }
 
+/// Startbefehl einer Sitzung: Claude Code mit `claude_args` oder eine Shell.
+#[cfg(not(windows))]
+fn session_command(claude: bool, claude_args: &[String]) -> CommandBuilder {
+    let mut cmd = CommandBuilder::new(crate::platform::login_shell());
+    // Login-Shell, damit PATH & Co. wie im normalen Terminal gesetzt sind.
+    cmd.arg("-l");
+    if claude {
+        cmd.arg("-i");
+        cmd.arg("-c");
+        // "$@" übergibt die Argumente unverändert, ohne Quoting-Probleme.
+        cmd.arg(r#"exec claude "$@""#);
+        cmd.arg("claude");
+        cmd.args(claude_args);
+    }
+    cmd
+}
+
+/// Windows: Claude direkt starten (PATH kommt von Windows), Terminal = PowerShell.
+#[cfg(windows)]
+fn session_command(claude: bool, claude_args: &[String]) -> CommandBuilder {
+    if claude {
+        let mut cmd = CommandBuilder::new(crate::platform::claude_program());
+        cmd.args(claude_args);
+        cmd
+    } else {
+        let mut cmd = CommandBuilder::new(crate::platform::windows_terminal_shell());
+        cmd.arg("-NoLogo");
+        cmd
+    }
+}
+
 pub(crate) fn claude_transcript_exists(claude_id: &str) -> bool {
     let base = std::env::var("CLAUDE_CONFIG_DIR")
+        .ok()
         .map(PathBuf::from)
-        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join(".claude")))
+        .or_else(|| crate::platform::home_dir().map(|h| PathBuf::from(h).join(".claude")))
         .map(|p| p.join("projects"));
-    let Ok(base) = base else { return false };
+    let Some(base) = base else { return false };
     let Ok(dirs) = fs::read_dir(base) else { return false };
     let file = format!("{claude_id}.jsonl");
     dirs.flatten().any(|d| d.path().join(&file).is_file())
@@ -320,42 +352,31 @@ impl Sessions {
         let events_file = opt.events_dir.join(format!("{id}.jsonl"));
         fs::write(&events_file, b"").map_err(|e| e.to_string())?;
 
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
-        let mut cmd = CommandBuilder::new(&shell);
-        // Login-Shell, damit PATH & Co. wie im normalen Terminal gesetzt sind.
-        cmd.arg("-l");
-        if opt.agent == "claude" {
-            cmd.arg("-i");
-            cmd.arg("-c");
-            // "$@" übergibt die Argumente unverändert, ohne Quoting-Probleme.
-            cmd.arg(r#"exec claude "$@""#);
-            cmd.arg("claude");
-            cmd.arg("--settings");
-            cmd.arg(opt.settings_file.to_string_lossy().to_string());
-            cmd.arg("--name");
-            cmd.arg(&opt.title);
-            let cid = claude_id.clone().unwrap_or_default();
-            if resume.is_some() {
-                cmd.arg("--resume");
-            } else {
-                cmd.arg("--session-id");
-            }
-            cmd.arg(cid);
-            for extra in opt.folders.iter().skip(1) {
-                cmd.arg("--add-dir");
-                cmd.arg(extra);
-            }
-            // Nur bei neuen Gesprächen; beim Fortsetzen kennt Claude die Aufgabe schon.
-            if let (Some(p), None) = (&opt.initial_prompt, &resume) {
-                cmd.arg("--");
-                cmd.arg(p);
-            }
+        let cid = claude_id.clone().unwrap_or_default();
+        // Argumente für Claude (ohne das Programm selbst)
+        let mut claude_args: Vec<String> = vec![
+            "--settings".into(),
+            opt.settings_file.to_string_lossy().to_string(),
+            "--name".into(),
+            opt.title.clone(),
+            if resume.is_some() { "--resume" } else { "--session-id" }.into(),
+            cid,
+        ];
+        for extra in opt.folders.iter().skip(1) {
+            claude_args.push("--add-dir".into());
+            claude_args.push(extra.clone());
         }
+        // Nur bei neuen Gesprächen; beim Fortsetzen kennt Claude die Aufgabe schon.
+        if let (Some(p), None) = (&opt.initial_prompt, &resume) {
+            claude_args.push("--".into());
+            claude_args.push(p.clone());
+        }
+        let mut cmd = session_command(opt.agent == "claude", &claude_args);
         let cwd = opt
             .folders
             .first()
             .cloned()
-            .or_else(|| std::env::var("HOME").ok())
+            .or_else(crate::platform::home_dir)
             .unwrap_or_else(|| "/".into());
         cmd.cwd(&cwd);
         for k in inherited_claude_vars() {
