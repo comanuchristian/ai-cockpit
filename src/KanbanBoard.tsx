@@ -11,7 +11,7 @@ const COLUMNS: { id: Column; label: string; hint: string }[] = [
   { id: "open", label: "Offen", hint: "Noch nicht gestartet" },
   { id: "working", label: "In Arbeit", hint: "Claude arbeitet" },
   { id: "question", label: "Rückfrage", hint: "Claude wartet auf dich" },
-  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und abschließen (Review, Commit, Push)" },
+  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und abschließen (Review, Doku, Commit, Push)" },
   { id: "done", label: "Erledigt", hint: "" },
 ];
 
@@ -63,32 +63,30 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
     run(t.id, async () => {
       const ok = await ask(
         `Änderungen von „${t.title}“ (Branch ${t.branch}) ins Haupt-Repository übernehmen?\n\n` +
-          "Danach werden Sitzung, Worktree und Branch entfernt.",
-        { title: "Zusammenführen", kind: "info" }
+          "1. Claude dokumentiert in der Sitzung alles, was dabei entstanden ist (nach den Vorgaben des Projekts), " +
+          "und committet.\n" +
+          "2. Danach führt das Cockpit den Branch zusammen (ohne Push) und entfernt Sitzung, Worktree und Branch.",
+        { title: "Übernehmen", kind: "info", okLabel: "Übernehmen", cancelLabel: "Abbrechen" }
       );
       if (!ok) return;
-      let msg: string;
-      try {
-        msg = await api.mergeTask(t.id);
-      } catch (e) {
-        const err = String(e);
-        if (!err.startsWith("MERGE_CONFLICT:")) throw e;
-        // Konflikt: Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen lassen.
-        const files = err.slice("MERGE_CONFLICT:".length).split("\n").filter(Boolean);
-        const fix = await ask(
-          "Die Aufgabe lässt sich nicht automatisch übernehmen: Seit ihrem Start wurden dieselben Stellen auch im " +
-            "Haupt-Repository geändert (Konflikt). Es wurde nichts verändert.\n\nBetroffen:\n" +
-            files.map((f) => `• ${f}`).join("\n") +
-            "\n\nSoll Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen? " +
-            "Danach noch einmal „Übernehmen“.",
-          { title: "Konflikt beim Übernehmen", kind: "warning", okLabel: "Claude lösen lassen", cancelLabel: "Abbrechen" }
-        );
-        if (!fix) return;
-        await api.resolveConflicts(t.id, files);
-        setSelected(t.id);
-        return;
-      }
-      await message(msg, { title: "Zusammengeführt" });
+      await api.mergeTask(t.id);
+      setSelected(t.id);
+    });
+
+  // Konflikt beim Zusammenführen: Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen lassen.
+  const resolve = (t: Task) =>
+    run(t.id, async () => {
+      const fix = await ask(
+        "Die Aufgabe lässt sich nicht automatisch zusammenführen: Seit ihrem Start wurden dieselben Stellen auch im " +
+          "Haupt-Repository geändert (Konflikt). Es wurde nichts verändert.\n\nBetroffen:\n" +
+          t.conflicts.map((f) => `• ${f}`).join("\n") +
+          "\n\nSoll Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen? " +
+          `Danach noch einmal „${t.finishMode === "merge" ? "Übernehmen" : "Abschließen"}“.`,
+        { title: "Konflikt beim Zusammenführen", kind: "warning", okLabel: "Claude lösen lassen", cancelLabel: "Abbrechen" }
+      );
+      if (!fix) return;
+      await api.resolveConflicts(t.id, t.conflicts);
+      setSelected(t.id);
     });
 
   const finish = (t: Task) =>
@@ -96,10 +94,10 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
       const ok = await ask(
         `Aufgabe „${t.title}“ abschließen?\n\n` +
           (t.worktree
-            ? "1. Claude macht in der Sitzung ein vollständiges Review, behebt Probleme und committet.\n" +
+            ? "1. Claude macht in der Sitzung ein vollständiges Review, behebt Probleme, dokumentiert und committet.\n" +
               "2. Danach führt das Cockpit den Branch automatisch ins Haupt-Repository zusammen und pusht " +
               "(wenn ein Remote eingerichtet ist). Sitzung und Worktree werden entfernt."
-            : "Claude macht in der Sitzung ein vollständiges Review und behebt Probleme. Danach wird die Aufgabe als erledigt markiert."),
+            : "Claude macht in der Sitzung ein vollständiges Review, behebt Probleme und dokumentiert. Danach wird die Aufgabe als erledigt markiert."),
         { title: "Abschließen", kind: "info", okLabel: "Abschließen", cancelLabel: "Abbrechen" }
       );
       if (!ok) return;
@@ -141,7 +139,11 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
           {t.state !== "open" && !t.branch && !t.merged && <span>ohne Worktree</span>}
           {t.state !== "open" && t.worktree && !t.merged && !t.hasChanges && <span>keine Änderungen</span>}
-          {t.finish && <span className="with-icon"><Icon name="search" /> Abschluss: Review läuft</span>}
+          {t.finish && (
+            <span className="with-icon">
+              <Icon name="search" /> {t.finishMode === "merge" ? "Übernehmen: Doku läuft" : "Abschluss: Review läuft"}
+            </span>
+          )}
         </div>
         {t.finishError && <div className="kanban-card-error">{t.finishError}</div>}
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
@@ -162,12 +164,20 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             </button>
           )}
           {t.finish && (
-            <button title="Abschluss abbrechen (Sitzung läuft weiter)" onClick={() => run(t.id, () => api.cancelFinish(t.id))}>
+            <button
+              title={(t.finishMode === "merge" ? "Übernehmen" : "Abschluss") + " abbrechen (Sitzung läuft weiter)"}
+              onClick={() => run(t.id, () => api.cancelFinish(t.id))}
+            >
               Abbrechen
             </button>
           )}
-          {col === "review" && t.worktree && t.hasChanges && (
-            <button title="Ohne Review zusammenführen, nicht pushen" onClick={() => merge(t)}>
+          {!t.finish && t.conflicts?.length > 0 && t.worktree && (
+            <button title="Claude holt den aktuellen Stand und löst die Konflikte" onClick={() => resolve(t)}>
+              <Icon name="merge" /> Konflikte lösen
+            </button>
+          )}
+          {col === "review" && !t.finish && t.worktree && t.hasChanges && (
+            <button title="Claude dokumentiert und committet, dann zusammenführen (ohne Review, ohne Push)" onClick={() => merge(t)}>
               <Icon name="merge" /> Übernehmen
             </button>
           )}
@@ -176,7 +186,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
               <Icon name="check" /> Erledigt
             </button>
           )}
-          {col === "done" && !t.merged && t.worktree && t.hasChanges && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
+          {col === "done" && !t.finish && !t.merged && t.worktree && t.hasChanges && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
           {col === "done" && (
             <button title="Wieder öffnen" onClick={() => run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"))}>
               <Icon name="undo" />
