@@ -127,8 +127,11 @@ bearbeiten und starten bzw. fortsetzen.
 
 **Abschließen:**
 - **⤵ Übernehmen:** führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
-  Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten bricht es ab, ohne etwas zu
-  ändern. Dann Claude in der Sitzung bitten, den Konflikt zu lösen.
+  Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten (dieselben Stellen wurden
+  inzwischen auch im Haupt-Repo geändert, z. B. von einer anderen Aufgabe) bricht es ab, ohne etwas zu ändern, nennt
+  die betroffenen Dateien und bietet **„Claude lösen lassen“** an: Claude holt in der Aufgabe den aktuellen Stand,
+  löst die Konflikte und committet. Läuft die Sitzung nicht, wird sie fortgesetzt; der Auftrag geht raus, sobald
+  Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach noch einmal „Übernehmen“.
 - **✓ Erledigt:** abschließen ohne Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**.
 

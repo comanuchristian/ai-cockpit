@@ -79,7 +79,27 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
         { title: "Zusammenführen", kind: "info" }
       );
       if (!ok) return;
-      const msg = await api.mergeTask(t.id);
+      let msg: string;
+      try {
+        msg = await api.mergeTask(t.id);
+      } catch (e) {
+        const err = String(e);
+        if (!err.startsWith("MERGE_CONFLICT:")) throw e;
+        // Konflikt: Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen lassen.
+        const files = err.slice("MERGE_CONFLICT:".length).split("\n").filter(Boolean);
+        const fix = await ask(
+          "Die Aufgabe lässt sich nicht automatisch übernehmen: Seit ihrem Start wurden dieselben Stellen auch im " +
+            "Haupt-Repository geändert (Konflikt). Es wurde nichts verändert.\n\nBetroffen:\n" +
+            files.map((f) => `• ${f}`).join("\n") +
+            "\n\nSoll Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen? " +
+            "Danach noch einmal „Übernehmen“.",
+          { title: "Konflikt beim Übernehmen", kind: "warning", okLabel: "Claude lösen lassen", cancelLabel: "Abbrechen" }
+        );
+        if (!fix) return;
+        await api.resolveConflicts(t.id, files);
+        setSelected(t.id);
+        return;
+      }
       await message(msg, { title: "Zusammengeführt" });
     });
 

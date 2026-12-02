@@ -122,7 +122,11 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **Übernehmen** (`merge_task`): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
   `git merge --no-ff` in den aktuellen Branch des Haupt-Repos (bei Fehler `git merge --abort`), danach Sitzung
-  beenden, `git worktree remove`, `git branch -d`.
+  beenden, `git worktree remove`, `git branch -d`. Konflikte (`git diff --name-only --diff-filter=U` vor dem Abbruch)
+  kommen als Fehler `MERGE_CONFLICT:<Dateien je Zeile>`; andere Fehler mit stdout und stderr (Git meldet Konflikte
+  auf stdout). Die Oberfläche bietet dann `resolve_conflicts` an: `start_task` (fortsetzen), ein Thread wartet bis
+  Status `waiting` (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen,
+  committen) plus Enter ins Terminal.
 - **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`.
 
 ## Anzeige außerhalb des Fensters

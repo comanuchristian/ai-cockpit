@@ -47,6 +47,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
 - [x] Kanban: Repo ohne Commit (02.12.): statt Abbruch fragt die App, ob sie den ersten Commit anlegen soll, und startet
       die Aufgabe danach.
+- [x] Kanban: Konflikte beim Übernehmen (02.12.): Die Meldung war leer, weil Git Konflikte auf stdout meldet. Jetzt
+      nennt die App die betroffenen Dateien und lässt auf Wunsch Claude in der Aufgabe `main` hineinholen, die
+      Konflikte lösen und committen. Ursache ist meist die Doku (ROADMAP/BEDIENUNG), die jede Aufgabe mitpflegt.
 - [x] Moderne Symbole (02.12.): Emojis und Unicode-Zeichen in der Oberfläche durch einheitliche SVG-Strichsymbole
       ersetzt (`src/Icons.tsx`, Formen nach Lucide), die sich der Farbe des Schemas anpassen. Eigenes App-Symbol
       (dunkle Kachel mit drei Sitzungen in den Statusfarben) statt des Tauri-Standardlogos, Quelle `src-tauri/icons/app-icon.svg`.

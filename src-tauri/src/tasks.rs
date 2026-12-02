@@ -340,6 +340,57 @@ pub fn initial_commit(state: State<AppState>, id: String) -> Result<String, Stri
     Ok(format!("Erster Commit mit {files} Dateien angelegt."))
 }
 
+/// Fehlerkennung für die Oberfläche: Konflikte beim Zusammenführen. Danach folgen die
+/// betroffenen Dateien, eine pro Zeile. Die Oberfläche bietet dann `resolve_conflicts` an.
+pub const MERGE_CONFLICT: &str = "MERGE_CONFLICT:";
+
+/// Auftrag an Claude, den Stand des Ziel-Branches in den Aufgaben-Branch zu holen und
+/// die Konflikte zu lösen. Eine Zeile, damit sie als eine Eingabe im Terminal ankommt.
+fn conflict_prompt(target: &str, files: &[String]) -> String {
+    format!(
+        "Das Zusammenführen dieser Aufgabe in „{target}“ scheitert an Konflikten in: {}. \
+         Bitte hol den aktuellen Stand mit `git merge {target}` in deinen Branch, löse die Konflikte so, \
+         dass die Änderungen beider Seiten erhalten bleiben, prüf, ob alles noch baut und funktioniert, \
+         und committe dann. Kurze Rückmeldung, wenn du fertig bist.",
+        files.join(", ")
+    )
+}
+
+/// Claude in der Sitzung der Aufgabe die Konflikte lösen lassen. Läuft die Sitzung nicht,
+/// wird sie gestartet bzw. fortgesetzt; der Auftrag geht raus, sobald Claude bereit ist.
+#[tauri::command]
+pub fn resolve_conflicts(app: AppHandle, state: State<AppState>, id: String, files: Vec<String>) -> Result<(), String> {
+    let t = state.tasks.lock().unwrap().get(&id)?;
+    let repo = t.repo.clone().ok_or("Diese Aufgabe hat keinen Worktree.")?;
+    let target = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "main".into());
+    let prompt = conflict_prompt(&target, &files);
+    let info = start_task(app, state.clone(), id)?;
+    let sessions = state.sessions.clone();
+    std::thread::spawn(move || {
+        use crate::sessions::Status;
+        // Bis zu 10 Minuten warten, bis Claude auf eine Eingabe wartet. Nie in eine offene
+        // Rückfrage hineinschreiben; kommt Claude nicht dorthin, entfällt der Auftrag.
+        let mut ready = false;
+        for _ in 0..1200 {
+            match sessions.meta(&info.id).map(|(i, _)| i.status) {
+                Some(Status::Waiting) => {
+                    ready = true;
+                    break;
+                }
+                Some(Status::Exited) | None => return,
+                _ => std::thread::sleep(std::time::Duration::from_millis(500)),
+            }
+        }
+        if !ready {
+            return;
+        }
+        let _ = sessions.write(&info.id, &prompt);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let _ = sessions.write(&info.id, "\r");
+    });
+    Ok(())
+}
+
 /// Branch der Aufgabe ins Haupt-Repo zusammenführen und Worktree aufräumen.
 #[tauri::command]
 pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<String, String> {
@@ -355,9 +406,26 @@ pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
     }
     let target = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
     let msg = format!("Kanban-Aufgabe zusammengeführt: {}", t.title);
-    if let Err(e) = git(&repo, &["merge", "--no-ff", "-m", &msg, &branch]) {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(&repo)
+        .args(["merge", "--no-ff", "-m", &msg, &branch])
+        .output()
+        .map_err(|e| format!("git nicht gefunden: {e}"))?;
+    if !out.status.success() {
+        // Git meldet Konflikte auf stdout, andere Fehler auf stderr: beides auswerten.
+        let conflicts = git(&repo, &["diff", "--name-only", "--diff-filter=U"]).unwrap_or_default();
         let _ = git(&repo, &["merge", "--abort"]);
-        return Err(format!("Zusammenführen nicht möglich (nichts geändert):\n{e}"));
+        if !conflicts.is_empty() {
+            return Err(format!("{MERGE_CONFLICT}{conflicts}"));
+        }
+        let detail = [out.stderr, out.stdout]
+            .iter()
+            .map(|b| String::from_utf8_lossy(b).trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Err(format!("Zusammenführen nicht möglich (nichts geändert):\n{detail}"));
     }
     // Aufräumen: Sitzung beenden, Worktree und Branch entfernen
     if let Some(sid) = &t.session_id {
