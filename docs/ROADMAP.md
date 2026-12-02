@@ -53,10 +53,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Menüleiste (◆ ?n ⟳n ✓n) bleibt Text.
 
 ## Offene Organisation (Stand 02.12.2026)
-- **Git:** initialisiert, **noch kein Commit**.
-- **Produktivversion** (`/Applications/AI-Cockpit.app`) ist vom Stand vor Themes, Statusanzeige, Archiv, Kanban und Update-Button;
-  diese Funktionen gibt es bisher nur in der Dev-Version. Neu bauen beendet die laufenden Sitzungen (werden fortgesetzt).
-- **GitHub:** Repository noch nicht angelegt.
+- **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
 - **Arbeitsweise seit 02.12.:** AI-Cockpit wird in AI-Cockpit entwickelt. Gearbeitet wird in der installierten
   Produktivversion `/Applications/AI-Cockpit.app` (gebaut am 02.12. per `npm run app:build`, dann nach `/Applications` kopiert).
   Getestet wird im Fenster „AI-Cockpit (dev)“ (`npm run app:dev`). Neue Produktivversion: in der App per Button
