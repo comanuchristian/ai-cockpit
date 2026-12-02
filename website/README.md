@@ -55,7 +55,7 @@ Reihenfolge für ein Release mit Windows:
 
 ## Einmalig: in comanu.de einbauen
 
-**Erledigt am 02.12.2026** (Website-Commit `377b8a2`, Volume auf dem Server eingehängt, Release 0.1.0 hochgeladen).
+**Erledigt am 02.12.2026** (Website-Commit `377b8a2`, Volume auf dem Server eingehängt, Release 0.1.0 hochgeladen; 0.1.1 mit Windows-Installer am selben Tag, Website-Commit `ccd740d`).
 Nach Änderungen an Seite, Stilen oder Skript: Schritt 1 wiederholen, im Website-Repo committen und pushen.
 Zur Nachvollziehbarkeit hier die Schritte:
 
