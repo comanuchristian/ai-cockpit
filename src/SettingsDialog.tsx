@@ -2,11 +2,12 @@ import { useEffect } from "react";
 import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
 import { THEMES, ThemeVariant } from "./themes";
 import { UpdateInfo } from "./api";
+import { Icon, IconName } from "./Icons";
 
-const APPEARANCES: { id: Appearance; label: string; hint: string }[] = [
-  { id: "system", label: "◐ System", hint: "folgt macOS (hell am Tag, dunkel bei Nacht)" },
-  { id: "light", label: "☀ Hell", hint: "immer die helle Variante" },
-  { id: "dark", label: "☾ Dunkel", hint: "immer die dunkle Variante" },
+const APPEARANCES: { id: Appearance; icon: IconName; label: string; hint: string }[] = [
+  { id: "system", icon: "monitor", label: "System", hint: "folgt macOS (hell am Tag, dunkel bei Nacht)" },
+  { id: "light", icon: "sun", label: "Hell", hint: "immer die helle Variante" },
+  { id: "dark", icon: "moon", label: "Dunkel", hint: "immer die dunkle Variante" },
 ];
 
 /** Kleine Vorschau einer Variante: Baum, Liste, Terminal. */
@@ -65,7 +66,7 @@ export function SettingsDialog({
                 className={settings.appearance === a.id ? "on" : ""}
                 onClick={() => updateSettings({ appearance: a.id })}
               >
-                {a.label}
+                <Icon name={a.icon} /> {a.label}
               </button>
             ))}
           </div>

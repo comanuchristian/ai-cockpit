@@ -47,12 +47,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
 - [x] Kanban: Repo ohne Commit (02.12.): Start legt den ersten Commit „Erster Stand“ automatisch an
       (ohne Rückfrage; ohne Git-Identität als „AI-Cockpit“), dann den Worktree.
+- [x] Kanban: Konflikte beim Übernehmen (02.12.): Die Meldung war leer, weil Git Konflikte auf stdout meldet. Jetzt
+      nennt die App die betroffenen Dateien und lässt auf Wunsch Claude in der Aufgabe `main` hineinholen, die
+      Konflikte lösen und committen. Ursache ist meist die Doku (ROADMAP/BEDIENUNG), die jede Aufgabe mitpflegt.
+- [x] Moderne Symbole (02.12.): Emojis und Unicode-Zeichen in der Oberfläche durch einheitliche SVG-Strichsymbole
+      ersetzt (`src/Icons.tsx`, Formen nach Lucide), die sich der Farbe des Schemas anpassen. Eigenes App-Symbol
+      (dunkle Kachel mit drei Sitzungen in den Statusfarben) statt des Tauri-Standardlogos, Quelle `src-tauri/icons/app-icon.svg`.
+      Menüleiste (◆ ?n ⟳n ✓n) bleibt Text.
 
 ## Offene Organisation (Stand 02.12.2026)
-- **Git:** erster Commit vorhanden.
-- **Produktivversion** (`/Applications/AI-Cockpit.app`) ist vom Stand vor Themes, Statusanzeige, Archiv, Kanban und Update-Button;
-  diese Funktionen gibt es bisher nur in der Dev-Version. Neu bauen beendet die laufenden Sitzungen (werden fortgesetzt).
-- **GitHub:** Repository noch nicht angelegt.
+- **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
 - **Arbeitsweise seit 02.12.:** AI-Cockpit wird in AI-Cockpit entwickelt. Gearbeitet wird in der installierten
   Produktivversion `/Applications/AI-Cockpit.app` (gebaut am 02.12. per `npm run app:build`, dann nach `/Applications` kopiert).
   Getestet wird im Fenster „AI-Cockpit (dev)“ (`npm run app:dev`). Neue Produktivversion: in der App per Button

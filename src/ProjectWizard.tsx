@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { TreeNode, nodePath, shortPath } from "./api";
+import { Icon } from "./Icons";
 
 export interface WizardResult {
   /** Bestehender Ordner im Baum, oder null für oberste Ebene */
@@ -77,7 +78,7 @@ export function ProjectWizard({ nodes, defaultParentId, onCancel, onFinish }: Pr
         <div className="wizard-steps">
           {STEPS.map((s, i) => (
             <span key={s} className={i === step ? "current" : i < step ? "done" : ""}>
-              {i < step ? "✓" : i + 1} {s}
+              {i < step ? <Icon name="check" size={13} /> : i + 1} {s}
             </span>
           ))}
         </div>
@@ -149,25 +150,25 @@ export function ProjectWizard({ nodes, defaultParentId, onCancel, onFinish }: Pr
             <h2>Welche Ordner gehören dazu?</h2>
             <p className="muted">
               Du kannst mehrere Ordner verknüpfen, z. B. den Code und die Unterlagen in OneDrive. Der
-              erste ist das Arbeitsverzeichnis 🏠, die übrigen darf Claude zusätzlich lesen und bearbeiten.
+              erste ist das Arbeitsverzeichnis (Haus-Symbol), die übrigen darf Claude zusätzlich lesen und bearbeiten.
             </p>
             {folders.map((f, i) => (
               <div className="folder-row" key={f}>
-                <span title={f}>
-                  {i === 0 ? "🏠 " : "📂 "}
+                <span className="with-icon" title={f}>
+                  <Icon name={i === 0 ? "home" : "folderOpen"} />
                   {shortPath(f)}
                 </span>
                 {i > 0 && (
                   <button title="Als Arbeitsverzeichnis" onClick={() => setFolders([f, ...folders.filter((x) => x !== f)])}>
-                    🏠
+                    <Icon name="home" />
                   </button>
                 )}
                 <button className="danger" onClick={() => setFolders(folders.filter((x) => x !== f))}>
-                  ✕
+                  <Icon name="x" />
                 </button>
               </div>
             ))}
-            <button onClick={pickFolders}>+ Ordner auswählen</button>
+            <button onClick={pickFolders}><Icon name="plus" /> Ordner auswählen</button>
             {folders.length === 0 && (
               <p className="muted small">Du kannst das auch überspringen und später nachholen.</p>
             )}
