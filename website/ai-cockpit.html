@@ -195,8 +195,8 @@
       <ol class="ac-steps">
         <li class="reveal" style="--i:0">
           <h3>Installer herunterladen</h3>
-          <p><a class="btn btn-light" href="https://github.com/comanuchristian/ai-cockpit/releases/latest/download/AI-Cockpit-Windows-Setup.exe">Für Windows herunterladen <span class="arr"></span></a></p>
-          <p>Immer die neueste Version, bereitgestellt über GitHub-Releases.</p>
+          <p><a class="btn btn-light" id="winLink" href="ai-cockpit/download/" hidden>Für Windows herunterladen <span class="arr"></span></a></p>
+          <p id="winHint">Der Windows-Installer wird gerade bereitgestellt und erscheint hier in Kürze. Bis dahin lässt sich AI-Cockpit unter Windows aus dem Quellcode bauen (siehe „Für Entwickler“).</p>
         </li>
         <li class="reveal" style="--i:1">
           <h3>Installer ausführen</h3>
@@ -290,10 +290,18 @@
       .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
       .then(function (t) {
         var get = function (k) { var m = t.match(new RegExp('^' + k + '=(.+)$', 'm')); return m ? m[1].trim() : ''; };
-        var v = get('VERSION'), f = get('FILE');
+        var v = get('VERSION'), f = get('FILE'), w = get('WIN_FILE');
         if (!/^[0-9A-Za-z.\-]+$/.test(v) || !/^[0-9A-Za-z.\-]+\.zip$/.test(f)) return;
         document.getElementById('versionHint').textContent = 'Version ' + v + ' · MIT-Lizenz · Mac (Apple Silicon und Intel) und Windows';
         document.getElementById('zipLink').href = 'ai-cockpit/download/' + f;
+        /* Windows-Button erst zeigen, wenn der Installer wirklich auf dem Server liegt
+           (WIN_FILE in latest.txt, von scripts/release.sh eingetragen). */
+        if (/^[0-9A-Za-z.\-]+\.exe$/.test(w)) {
+          var win = document.getElementById('winLink');
+          win.href = 'ai-cockpit/download/' + w;
+          win.hidden = false;
+          document.getElementById('winHint').textContent = 'Version ' + (get('WIN_VERSION') || v) + ', direkt von diesem Server.';
+        }
       })
       .catch(function () {});
   </script>
