@@ -156,6 +156,13 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       aussieht; Anzeige als Streifen, damit sie nicht mit den Statusfarben (Punkt) verwechselt wird.
       Test: `farbe_optional_und_abwaertskompatibel` (`store.rs`). Nur per Typprüfung/Tests geprüft, **noch in der
       Dev-Version ansehen** (hell + dunkel).
+- [x] Bilder per ⌘V einfügen (02.12.): Bild aus der Zwischenablage → Temp-Datei (`paste.rs`), ins Terminal kommt der
+      Pfad (bracketed paste), Claude Code macht daraus einen Bild-Anhang. Entscheidung: Pfad statt ^V an Claude
+      weiterzureichen, weil das auch in Terminals, unter Windows und ohne Claudes Zwischenablage-Zugriff funktioniert;
+      Text in der Zwischenablage hat Vorrang. Tests in `paste.rs`. **Noch in der Dev-Version ausprobieren**
+      (liefert WKWebView das Bild im `paste`-Ereignis? erkennt Claude den Pfad?).
+      Grenzen: Bilder über 30 MB werden abgelehnt; in Finder kopierte Bild*dateien* kommen als Text (Dateiname) an,
+      nicht als Bild; unbekannte Bildformate werden als `.png` gespeichert.
 - [x] Nutzung des Abos anzeigen (02.12.): Unten in der Seitenleiste „Claude-Nutzung“ mit Balken für das
       5-Stunden-Fenster und die Woche (aufgeklappt alle Grenzen, „noch x % frei“, Zurücksetz-Zeitpunkt, Aktualisieren).
       Quelle: derselbe Dienst wie `/usage` (`api/oauth/usage`) mit der Anmeldung von Claude Code (Schlüsselbund bzw.

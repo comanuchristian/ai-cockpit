@@ -3,7 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { listen } from "@tauri-apps/api/event";
-import { api, b64ToBytes } from "./api";
+import { api, b64ToBytes, bytesToB64 } from "./api";
 import { getVariant, subscribeTheme, xtermTheme } from "./theme";
 import { isMac } from "./platform";
 
@@ -55,6 +55,32 @@ export function TerminalView({ sessionId, visible }: Props) {
       });
     }
     term.open(ref.current!);
+
+    // Bild in der Zwischenablage (⌘V / Strg+V): Ein Terminal versteht nur Text. Der Kern legt
+    // das Bild als Temp-Datei ab, eingefügt wird ihr Pfad. Claude Code macht daraus „[Image #1]“.
+    // Fängt in der Capture-Phase ab, also bevor xterm (das nur Text kennt) das Ereignis bekommt.
+    // Enthält die Zwischenablage auch Text (z. B. Zellen aus Excel), gewinnt der Text.
+    const onPaste = (e: ClipboardEvent) => {
+      const cd = e.clipboardData;
+      if (!cd || cd.getData("text/plain")) return;
+      const item = Array.from(cd.items).find((i) => i.kind === "file" && i.type.startsWith("image/"));
+      const file = item?.getAsFile();
+      if (!file) return;
+      e.preventDefault();
+      e.stopPropagation();
+      file
+        .arrayBuffer()
+        .then((buf) => api.savePastedImage(bytesToB64(new Uint8Array(buf)), file.type))
+        .then((path) => {
+          // Sitzung inzwischen geschlossen: nichts mehr einfügen
+          if (!disposed) term.paste(path);
+        })
+        .catch((err) => {
+          if (!disposed) term.write(`\r\n\x1b[31mBild nicht eingefügt: ${err}\x1b[0m\r\n`);
+        });
+    };
+    ref.current!.addEventListener("paste", onPaste, true);
+    const pasteEl = ref.current!;
     termRef.current = term;
     fitRef.current = fit;
 
@@ -104,6 +130,7 @@ export function TerminalView({ sessionId, visible }: Props) {
       disposed = true;
       unsubTheme();
       ro.disconnect();
+      pasteEl.removeEventListener("paste", onPaste, true);
       dataSub.dispose();
       unlistenP.then((u) => u());
       term.dispose();
