@@ -200,7 +200,16 @@ Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ei
   (`codesign --force --deep --sign -`; ohne das wäre nur die Programmdatei signiert und eine im Browser geladene ZIP
   gälte als „beschädigt“), packt sie mit `ditto` als
   `release/download/AI-Cockpit-<version>-macos-universal.zip` und schreibt `latest.txt` (`VERSION`, `FILE`, `SHA256`,
-  `DATE`). `--upload` lädt beides per `scp` auf den Server (erst ZIP, dann `latest.txt`).
+  `DATE`). `--upload` lädt alles per `scp` auf den Server (erst die Pakete, dann `latest.txt`).
+- Windows-Installer: Den kann der Mac nicht bauen. `release.sh` holt `AI-Cockpit-Windows-Setup.exe` per
+  `gh release download` aus dem GitHub-Release `v<version>` (oder nimmt `--windows <exe>`), legt ihn als
+  `AI-Cockpit-<version>-windows-setup.exe` daneben und ergänzt `latest.txt` um `WIN_VERSION`, `WIN_FILE`, `WIN_SHA256`.
+  Fehlt er, entfallen diese Zeilen (Warnung im Skript). `install.sh` liest nur `VERSION`/`FILE`/`SHA256` (Zeilenanfang),
+  die `WIN_*`-Zeilen stören es nicht.
+- Die Landingpage liest `latest.txt` per `fetch` und zeigt den Button „Für Windows herunterladen“ (`#winLink`, sonst
+  `hidden`) nur, wenn `WIN_FILE` ein gültiger `.exe`-Name ist; sonst bleibt der Hinweis `#winHint` („wird gerade
+  bereitgestellt“). Entscheidung: Download über comanu.de statt direkt auf `github.com/…/releases/latest/download/…`,
+  weil dieser Link ohne vorhandenes Release ins Leere führt (404) und so beide Systeme denselben Weg nehmen.
 - `website/ai-cockpit/install.sh` (ausgeliefert als https://comanu.de/ai-cockpit/install.sh) liest `latest.txt`
   (nur gelesen, nicht ausgeführt), prüft die Prüfsumme, beendet auf Nachfrage die laufende App
   (`tell application id "de.neufeld.aicockpit" to quit`) und tauscht das Paket in `/Applications` (sonst
@@ -227,7 +236,8 @@ Solche Builds betten den Quellordner des CI-Rechners ein. Den gibt es beim Nutze
 `source_found` falsch, und der Einstellungsdialog zeigt statt des Update-Buttons einen Hinweis: auf dem Mac den
 Installationsbefehl, unter Windows einen Link auf die Releases (`RELEASES_URL` in `SettingsDialog.tsx`, geöffnet über
 `tauri-plugin-opener`). Der Mac-Weg für Endnutzer bleibt `scripts/release.sh` + `install.sh` (comanu.de); das `.dmg`
-im GitHub-Release ist eine Alternative.
+im GitHub-Release ist eine Alternative. Der Windows-Installer aus dem Release wird von `scripts/release.sh` zusätzlich auf comanu.de
+gespiegelt (s. „Verteilung an andere“).
 
 ## Ereignisse (Kern → Fenster)
 

@@ -101,8 +101,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Jetzt wie beim Mac über comanu.de: `scripts/release.sh` holt den Installer aus dem GitHub-Release (oder
       `--windows <exe>`), lädt ihn als `AI-Cockpit-<Version>-windows-setup.exe` hoch und trägt `WIN_FILE` in `latest.txt` ein.
       Die Seite zeigt den Button nur, wenn `WIN_FILE` da ist, sonst „wird gerade bereitgestellt“.
-      **Noch offen (braucht Freigabe zum Pushen):** `main` + Tag `v0.1.0` pushen, Workflow-Lauf prüfen,
-      `scripts/release.sh --upload`, Seite ins Website-Repo kopieren und pushen (`website/README.md`).
+      **Noch offen:** `main` + Tag `v0.1.0` pushen (von Christian freigegeben; der Push aus Claude Code heraus wurde von
+      der Rechteprüfung blockiert, deshalb von Hand: `git push origin main`, `git tag v0.1.0 main && git push origin v0.1.0`),
+      Workflow-Lauf prüfen (erster Lauf überhaupt, Windows-Build ungetestet), dann `scripts/release.sh --upload`,
+      Seite ins Website-Repo kopieren und pushen (`website/README.md`), Button auf comanu.de prüfen.
+      Grenze: Der Windows-Installer ist unsigniert (SmartScreen-Hinweis bleibt).
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
       (Roadmap, Bedienung, Technik, Entscheidungen, offene Punkte) und zu committen; danach führt das Cockpit zusammen
