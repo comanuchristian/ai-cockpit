@@ -5,6 +5,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 
 - [x] Projektbaum (Ordner/Projekte, verschachtelt, Drag & Drop, umbenennen, löschen), gespeichert in
       `~/Library/Application Support/de.neufeld.aicockpit/projects.json`
+- [x] Fix (02.12.): Ordner und Projekte lassen sich wieder auf die oberste Ebene ziehen. Vorher zählte nur ein
+      Ablegen exakt auf der leeren Fläche des Baums; jetzt auch auf „Übersicht“ und auf Projekte (= in deren Ordner).
 - [x] Projekte mit mehreren verknüpften Ordnern (Ordnerauswahl, Arbeitsverzeichnis festlegen)
 - [x] Claude-/Terminal-Sitzungen im PTY, Anzeige mit xterm.js
 - [x] Sitzungen nach Neustart der App fortsetzen (`sessions.json`; Claude mit `--resume` und fester `--session-id`, Terminals als neue Shell)
