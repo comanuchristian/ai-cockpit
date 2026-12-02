@@ -92,7 +92,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       „Übersicht“ als Ablageziel für die oberste Ebene aus main bleibt erhalten.
       Entscheidungen: Umbenennen per Klick erst nach 0,45 s, damit ein Doppelklick nicht doppelt auslöst; Ablagezone
       wird erst nach dem Drag-Start eingeblendet, weil WebKit sonst das Ziehen abbrechen kann. Nur Frontend (`Sidebar.tsx`).
-      **Noch offen:** in der App (`npm run app:dev`) ausprobieren – bisher nur per `tsc` geprüft. Grenzen: Reihenfolge
+      **Noch offen:** in der App (`npm run app:dev`) ausprobieren – bisher nur per `tsc`, `vite build` und `cargo check` geprüft. Grenzen: Reihenfolge
       bleibt alphabetisch (Ordner vor Projekten), kein manuelles Sortieren; Menühöhe wird geschätzt, um am unteren
       Fensterrand nicht abgeschnitten zu werden; keine Tastaturbedienung (Enter/F2) zum Umbenennen.
 - [x] Kanban: Rückfragen mit Auswahl direkt auf der Karte (02.12.): Fragen und Optionen aus `AskUserQuestion`
