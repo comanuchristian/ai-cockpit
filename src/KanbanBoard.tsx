@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
 import { TerminalView } from "./TerminalView";
-import { modKey } from "./platform";
+import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
 import { effectiveColor } from "./colors";
+import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 
 type Column = "open" | "working" | "question" | "review" | "done";
 
@@ -148,7 +149,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         {col === "question" && s?.questions?.length ? (
           <QuestionList questions={s.questions} compact />
         ) : (
-          t.description && <div className="kanban-card-desc">{t.description}</div>
+          t.description && <div className="kanban-card-desc">{shortDescription(t.description)}</div>
         )}
         {overview && (
           <div className="kanban-card-project">
@@ -380,6 +381,7 @@ function NewTask(p: {
     .map((n) => ({ id: n.id, label: p.projectName(n.id) }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const ready = !!title.trim() && (!p.projects || !!projectId);
+  const onPaste = imagePasteHandler(setDesc);
   const create = (startNow: boolean) => {
     if (!ready) return;
     if (p.projects) {
@@ -408,6 +410,7 @@ function NewTask(p: {
         placeholder="Was soll erledigt werden?"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
+        onPaste={onPaste}
         onKeyDown={(e) => {
           if (e.key === "Escape") p.onCancel();
           if (e.key === "Enter") create(modKey(e));
@@ -415,11 +418,13 @@ function NewTask(p: {
       />
       <textarea
         rows={3}
-        placeholder="Details, Hinweise, Akzeptanzkriterien (optional)"
+        placeholder={`Details, Hinweise, Akzeptanzkriterien (optional) – Screenshots mit ${shortcut("V")} einfügen`}
         value={desc}
         onChange={(e) => setDesc(e.target.value)}
+        onPaste={onPaste}
         onKeyDown={(e) => e.key === "Escape" && p.onCancel()}
       />
+      <TaskImageStrip text={desc} onRemove={(path) => setDesc((d) => removeImage(d, path))} />
       <div className="kanban-card-actions">
         <button disabled={!ready} onClick={() => create(false)}>
           Anlegen
@@ -438,20 +443,23 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
   const [title, setTitle] = useState(task.title);
   const [desc, setDesc] = useState(task.description);
   const dirty = title !== task.title || desc !== task.description;
+  const onPaste = imagePasteHandler(setDesc);
   useEffect(() => {
     setTitle(task.title);
     setDesc(task.description);
   }, [task.title, task.description]);
   return (
     <div className="kanban-editor">
-      <input className="big-input" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input className="big-input" value={title} onChange={(e) => setTitle(e.target.value)} onPaste={onPaste} />
       <textarea
         className="big-input"
         rows={8}
         value={desc}
-        placeholder="Beschreibung"
+        placeholder={`Beschreibung – Screenshots mit ${shortcut("V")} einfügen`}
         onChange={(e) => setDesc(e.target.value)}
+        onPaste={onPaste}
       />
+      <TaskImageStrip text={desc} onRemove={(path) => setDesc((d) => removeImage(d, path))} />
       <div className="actions">
         <button disabled={!dirty} onClick={() => api.updateTask(task.id, title, desc)}>
           Speichern

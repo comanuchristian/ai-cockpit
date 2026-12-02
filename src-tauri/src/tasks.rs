@@ -253,6 +253,10 @@ fn task_prompt(t: &Task) -> String {
     if !t.description.trim().is_empty() {
         p += &format!("\n{}\n", t.description.trim());
     }
+    if !crate::paste::image_paths(&t.description).is_empty() {
+        p += "\nDie Beschreibung enthält Bilder (`[Bild: <pfad>]`, z. B. Screenshots). Sieh sie dir mit dem \
+              Read-Werkzeug an, bevor du anfängst.\n";
+    }
     if let (Some(branch), Some(base)) = (&t.branch, &t.base_branch) {
         p += &format!(
             "\nDu arbeitest in einem eigenen Git-Worktree auf dem Branch `{branch}` (abgezweigt von `{base}`). \
@@ -316,6 +320,17 @@ fn changed(app: &AppHandle) {
     let _ = app.emit("tasks-changed", ());
 }
 
+/// Eingefügte Bilder löschen, die keine Aufgabe mehr erwähnt (siehe `paste.rs`).
+/// Schonfrist ein Tag: Bilder in noch nicht gespeicherten Beschreibungen sollen bleiben.
+fn cleanup_images(state: &AppState) {
+    let store = state.tasks.lock().unwrap();
+    crate::paste::cleanup_task_images(
+        &crate::paste::task_image_dir(&state.data_dir),
+        store.tasks.iter().map(|t| t.description.as_str()),
+        std::time::Duration::from_secs(24 * 60 * 60),
+    );
+}
+
 #[tauri::command]
 pub fn list_tasks(state: State<AppState>) -> Vec<Task> {
     let mut list = state.tasks.lock().unwrap().tasks.clone();
@@ -366,6 +381,7 @@ pub fn create_task(app: AppHandle, state: State<AppState>, project_id: String, t
         has_changes: false,
     };
     state.tasks.lock().unwrap().put(t.clone())?;
+    cleanup_images(&state);
     changed(&app);
     Ok(t)
 }
@@ -378,6 +394,7 @@ pub fn update_task(app: AppHandle, state: State<AppState>, id: String, title: St
     t.description = description.trim().to_string();
     store.put(t)?;
     drop(store);
+    cleanup_images(&state);
     changed(&app);
     Ok(())
 }
@@ -791,6 +808,7 @@ pub fn delete_task(app: AppHandle, state: State<AppState>, id: String) -> Result
     store.tasks.retain(|x| x.id != id);
     store.save()?;
     drop(store);
+    cleanup_images(&state);
     changed(&app);
     Ok(())
 }

@@ -163,6 +163,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (liefert WKWebView das Bild im `paste`-Ereignis? erkennt Claude den Pfad?).
       Grenzen: Bilder über 30 MB werden abgelehnt; in Finder kopierte Bild*dateien* kommen als Text (Dateiname) an,
       nicht als Bild; unbekannte Bildformate werden als `.png` gespeichert.
+- [x] Screenshots in Kanban-Aufgaben (02.12.): ⌘V im Titel- oder Detailfeld („+ Aufgabe“ und Bearbeiten) legt das Bild
+      dauerhaft unter `<Datenordner>/task-images/` ab und fügt `[Bild: <pfad>]` in die Details ein; Vorschau mit
+      Vergrößern/Entfernen (`src/TaskImages.tsx`), Karte zeigt „[Bild]“. Startnachricht bittet Claude, die Bilder mit
+      Read anzusehen. Entscheidung: eigener Ordner statt Temp, weil Aufgaben oft erst Tage später starten; Pfad als
+      Text statt Anhang-Feld, damit `tasks.json` unverändert bleibt und Claude die Bilder ohne Sonderweg bekommt.
+      Aufräumen: Bilder, die keine Aufgabe mehr enthält, nach 1 Tag Schonfrist (bei Anlegen/Ändern/Löschen).
+      Tests: `bildpfade_aus_beschreibung`, `raeumt_nur_unbenutzte_aufgabenbilder_weg` (`paste.rs`).
+      **Noch in der Dev-Version ausprobieren.** Grenzen: wie beim Terminal (30 MB, Finder-Dateien kommen als Text);
+      laufende Sitzungen bekommen neue Bilder über ⌘V im Terminal.
 - [x] Nutzung des Abos anzeigen (02.12.): Unten in der Seitenleiste „Claude-Nutzung“ mit Balken für das
       5-Stunden-Fenster und die Woche (aufgeklappt alle Grenzen, „noch x % frei“, Zurücksetz-Zeitpunkt, Aktualisieren).
       Quelle: derselbe Dienst wie `/usage` (`api/oauth/usage`) mit der Anmeldung von Claude Code (Schlüsselbund bzw.
