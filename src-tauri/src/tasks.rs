@@ -143,11 +143,21 @@ impl TaskStore {
 
 // ---------- Git ----------
 
-fn git(dir: &str, args: &[&str]) -> Result<String, String> {
+/// Git-Aufruf vorbereiten. Unter Windows sind Pfade sonst auf 260 Zeichen begrenzt
+/// („Filename too long“); `core.longpaths` hebt das für Git auf.
+fn git_cmd() -> Command {
     let mut cmd = Command::new("git");
+    if cfg!(windows) {
+        cmd.args(["-c", "core.longpaths=true"]);
+    }
+    crate::platform::no_console_window(&mut cmd);
+    cmd
+}
+
+fn git(dir: &str, args: &[&str]) -> Result<String, String> {
+    let mut cmd = git_cmd();
     // Kein Terminal da: Git soll nicht auf eine Passworteingabe warten (Push).
     cmd.env("GIT_TERMINAL_PROMPT", "0");
-    crate::platform::no_console_window(&mut cmd);
     let out = cmd
         .arg("-C")
         .arg(dir)
@@ -220,7 +230,20 @@ fn create_worktree(task: &Task, workdir: &str) -> Result<Option<(String, String,
         initial_commit(&repo)?;
     }
     let base = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "HEAD".into());
-    git(&repo, &["worktree", "add", "-b", &branch, &wt_s])?;
+    // Windows: Der Worktree liegt tiefer als das Repo, lange Pfade überschreiten dann schnell
+    // die 260-Zeichen-Grenze. Lange Pfade im Repo dauerhaft erlauben – die Einstellung gilt
+    // für alle Worktrees, also auch für Claudes eigene Git-Befehle in der Sitzung.
+    if cfg!(windows) && git(&repo, &["config", "--bool", "core.longpaths"]).as_deref() != Ok("true") {
+        let _ = git(&repo, &["config", "core.longpaths", "true"]);
+    }
+    if let Err(e) = git(&repo, &["worktree", "add", "-b", &branch, &wt_s]) {
+        // Halb angelegten Worktree und Branch wieder entfernen, sonst scheitert jeder neue Versuch.
+        let _ = git(&repo, &["worktree", "remove", "--force", &wt_s]);
+        let _ = fs::remove_dir_all(&wt);
+        let _ = git(&repo, &["worktree", "prune"]);
+        let _ = git(&repo, &["branch", "-D", &branch]);
+        return Err(format!("Worktree konnte nicht angelegt werden:\n{e}"));
+    }
 
     // War das Arbeitsverzeichnis ein Unterordner des Repos, denselben Unterordner im Worktree nehmen.
     // Pfade vorher auflösen (macOS: /var ist ein Verweis auf /private/var).
@@ -579,8 +602,7 @@ fn merge(app: &AppHandle, state: &AppState, id: &str) -> Result<(String, String)
     }
     let target = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
     let msg = format!("Kanban-Aufgabe zusammengeführt: {}", t.title);
-    let mut cmd = Command::new("git");
-    crate::platform::no_console_window(&mut cmd);
+    let mut cmd = git_cmd();
     let out = cmd
         .arg("-C")
         .arg(&repo)

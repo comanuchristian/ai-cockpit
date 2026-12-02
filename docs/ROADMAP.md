@@ -71,6 +71,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `cargo check --target x86_64-pc-windows-msvc` auf dem Mac geprüft (ohne Warnungen).
       **Noch offen:** Test auf einem echten Windows-Rechner (Start, Claude-Sitzung, Hook-Status, Kanban-Worktree,
       Prüfauftrag); falls Claude Hooks dort in PowerShell ausführt, braucht der Hook-Befehl ein vorangestelltes `&`.
+- [x] Windows: Kanban-Worktree bei langen Pfaden (02.12.): `git worktree add` brach mit „Filename too long“ /
+      „Could not reset index file to revision 'HEAD'“ ab (260-Zeichen-Grenze, Worktree liegt tiefer als das Repo).
+      Git läuft unter Windows jetzt mit `core.longpaths=true` (Aufruf + Repo-Konfiguration); ein gescheiterter
+      Versuch räumt Worktree und Branch wieder ab.
 - [x] Landingpage + Installation (02.12.): `website/ai-cockpit.html` (im Stil der Firmenwebsite, nutzt deren CSS/JS),
       Installationsskript `website/ai-cockpit/install.sh` (`curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash`:
       Version aus `latest.txt`, SHA-256-Prüfung, laufende App auf Nachfrage beenden, Tausch in `/Applications`, Hinweis
