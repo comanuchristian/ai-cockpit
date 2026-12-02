@@ -146,6 +146,7 @@ pub fn restore_archive(app: AppHandle, state: State<AppState>, id: String) -> Re
             agent: entry.agent.clone(),
             folders,
             initial_prompt: None,
+            temporary: false,
             cols: 120,
             rows: 36,
             events_dir: state.data_dir.join("events"),

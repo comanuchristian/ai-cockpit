@@ -1,5 +1,6 @@
 mod archive;
 mod indicators;
+pub mod platform;
 mod reminders;
 mod sessions;
 mod source_hash;
@@ -104,12 +105,63 @@ fn start_session(
             agent,
             folders,
             initial_prompt: None,
+            temporary: false,
             cols,
             rows,
             events_dir: state.data_dir.join("events"),
             settings_file,
         },
     )
+}
+
+/// Temporäres Terminal öffnen: eine Shell im Ordner der gerade angezeigten Sitzung
+/// (z. B. im Worktree einer Aufgabe), sonst im Arbeitsverzeichnis des Projekts,
+/// ohne beides im Benutzerordner.
+#[tauri::command]
+fn start_temp_terminal(
+    app: AppHandle,
+    state: State<AppState>,
+    project_id: Option<String>,
+    session_id: Option<String>,
+    cols: u16,
+    rows: u16,
+) -> Result<SessionInfo, String> {
+    let from_session = session_id
+        .as_deref()
+        .and_then(|id| state.sessions.folders(id))
+        .filter(|f| !f.is_empty());
+    let folders = from_session.unwrap_or_else(|| {
+        project_id
+            .as_deref()
+            .and_then(|p| state.store.lock().unwrap().project(p).map(|n| n.folders.clone()))
+            .unwrap_or_default()
+    });
+    state.sessions.start(
+        app,
+        StartOptions {
+            id: None,
+            started_at: None,
+            last_activity: None,
+            snoozed_until: 0,
+            claude_id: None,
+            project_id: project_id.unwrap_or_default(),
+            title: "Terminal (temporär)".into(),
+            agent: "shell".into(),
+            folders,
+            initial_prompt: None,
+            temporary: true,
+            cols,
+            rows,
+            events_dir: state.data_dir.join("events"),
+            settings_file: state.data_dir.join("claude-hooks.json"),
+        },
+    )
+}
+
+/// Temporäres Terminal als normale Sitzung behalten.
+#[tauri::command]
+fn keep_session(app: AppHandle, state: State<AppState>, id: String, title: String) -> Result<SessionInfo, String> {
+    state.sessions.keep(&app, &id, title)
 }
 
 #[tauri::command]
@@ -181,6 +233,7 @@ fn resume_saved_sessions(app: &AppHandle, saved: Vec<sessions::SavedSession>) {
                 agent: s.agent,
                 folders,
                 initial_prompt: None,
+                temporary: false,
                 cols: 120,
                 rows: 36,
                 events_dir: state.data_dir.join("events"),
@@ -226,6 +279,8 @@ pub fn run() {
             save_nodes,
             list_sessions,
             start_session,
+            start_temp_terminal,
+            keep_session,
             write_session,
             resize_session,
             session_buffer,
@@ -247,7 +302,7 @@ pub fn run() {
             tasks::update_task,
             tasks::set_task_state,
             tasks::start_task,
-            tasks::initial_commit,
+            tasks::resolve_conflicts,
             tasks::merge_task,
             tasks::delete_task,
             update::check_update,
