@@ -145,6 +145,10 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
   mit `AI-Cockpit <ai-cockpit@localhost>`), erst nach dem Eintrag in `info/exclude`. Lag das Arbeitsverzeichnis in einem
   Unterordner des Repos, startet die Sitzung im selben Unterordner des Worktrees (Pfade werden vorher aufgelöst, weil
   macOS z. B. `/var` auf `/private/var` umleitet). Ohne Git läuft die Aufgabe im Projektordner.
+  **Windows:** Alle Git-Aufrufe laufen mit `-c core.longpaths=true` (`git_cmd()`), und vor dem Anlegen wird
+  `core.longpaths=true` in die Repo-Konfiguration geschrieben (gilt für alle Worktrees, also auch für Claudes eigene
+  Git-Befehle). Sonst scheitert der Checkout tief verschachtelter Dateien an der 260-Zeichen-Grenze („Filename too long“).
+  Schlägt `worktree add` fehl, werden halb angelegter Worktree und Branch wieder entfernt.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
