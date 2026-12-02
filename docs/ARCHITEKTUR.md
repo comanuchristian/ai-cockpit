@@ -29,14 +29,14 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review + Doku → Zusammenführen → Push), Übernehmen (Doku → Zusammenführen), Verwerfen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review + Doku → Zusammenführen → Push), Nur zusammenführen (Doku → Zusammenführen), Verwerfen |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
-| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Statusanzeigen |
-| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts mit Chat-Bereich |
+| `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Statusanzeigen. Ablegeziel (`dropTarget`): Ordner → hinein, Projekt → dessen Ordner, freie Fläche/„Übersicht“ → oberste Ebene (`parentId: null`). Zeilen stoppen das Ereignis (`stopPropagation`), damit der Baum darunter nicht zusätzlich „oberste Ebene“ auslöst |
+| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts oder aller Projekte (`project = null`, mit Projektzuordnung je Karte) mit Chat-Bereich |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
@@ -69,7 +69,8 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
 Nur Bequemlichkeiten liegen im `localStorage` der Oberfläche: eine Kopie der Einstellungen (gegen Aufblitzen beim
-Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
+Start) und die gewählte Ansicht (Liste/Kanban) je Projekt (Gesamtübersicht unter dem Schlüssel `__overview__`) sowie das
+zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
 
 ## Sitzungen und Status
 
@@ -144,8 +145,8 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
   `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Nur dann zeigt die
-  Karte „Übernehmen“.
-- **Übernehmen** (`merge_task`): läuft wie „Abschließen“ (gemeinsam über `request`, siehe unten), nur mit
+  Karte „Nur zusammenführen“.
+- **Nur zusammenführen** (`merge_task`, früher „Übernehmen“): läuft wie „Abschließen“ (gemeinsam über `request`, siehe unten), nur mit
   `task.finishMode = merge` und `merge_prompt`: Claude dokumentiert die Sitzung nach den Vorgaben des Projekts
   (`DOC_INSTRUCTION`, steckt auch in `finish_prompt`) und committet. Danach ruft `complete` das eigentliche `merge`,
   aber ohne `push`.
@@ -201,7 +202,16 @@ Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ei
   (`codesign --force --deep --sign -`; ohne das wäre nur die Programmdatei signiert und eine im Browser geladene ZIP
   gälte als „beschädigt“), packt sie mit `ditto` als
   `release/download/AI-Cockpit-<version>-macos-universal.zip` und schreibt `latest.txt` (`VERSION`, `FILE`, `SHA256`,
-  `DATE`). `--upload` lädt beides per `scp` auf den Server (erst ZIP, dann `latest.txt`).
+  `DATE`). `--upload` lädt alles per `scp` auf den Server (erst die Pakete, dann `latest.txt`).
+- Windows-Installer: Den kann der Mac nicht bauen. `release.sh` holt `AI-Cockpit-Windows-Setup.exe` per
+  `gh release download` aus dem GitHub-Release `v<version>` (oder nimmt `--windows <exe>`), legt ihn als
+  `AI-Cockpit-<version>-windows-setup.exe` daneben und ergänzt `latest.txt` um `WIN_VERSION`, `WIN_FILE`, `WIN_SHA256`.
+  Fehlt er, entfallen diese Zeilen (Warnung im Skript). `install.sh` liest nur `VERSION`/`FILE`/`SHA256` (Zeilenanfang),
+  die `WIN_*`-Zeilen stören es nicht.
+- Die Landingpage liest `latest.txt` per `fetch` und zeigt den Button „Für Windows herunterladen“ (`#winLink`, sonst
+  `hidden`) nur, wenn `WIN_FILE` ein gültiger `.exe`-Name ist; sonst bleibt der Hinweis `#winHint` („wird gerade
+  bereitgestellt“). Entscheidung: Download über comanu.de statt direkt auf `github.com/…/releases/latest/download/…`,
+  weil dieser Link ohne vorhandenes Release ins Leere führt (404) und so beide Systeme denselben Weg nehmen.
 - `website/ai-cockpit/install.sh` (ausgeliefert als https://comanu.de/ai-cockpit/install.sh) liest `latest.txt`
   (nur gelesen, nicht ausgeführt), prüft die Prüfsumme, beendet auf Nachfrage die laufende App
   (`tell application id "de.neufeld.aicockpit" to quit`) und tauscht das Paket in `/Applications` (sonst
@@ -228,7 +238,8 @@ Solche Builds betten den Quellordner des CI-Rechners ein. Den gibt es beim Nutze
 `source_found` falsch, und der Einstellungsdialog zeigt statt des Update-Buttons einen Hinweis: auf dem Mac den
 Installationsbefehl, unter Windows einen Link auf die Releases (`RELEASES_URL` in `SettingsDialog.tsx`, geöffnet über
 `tauri-plugin-opener`). Der Mac-Weg für Endnutzer bleibt `scripts/release.sh` + `install.sh` (comanu.de); das `.dmg`
-im GitHub-Release ist eine Alternative.
+im GitHub-Release ist eine Alternative. Der Windows-Installer aus dem Release wird von `scripts/release.sh` zusätzlich auf comanu.de
+gespiegelt (s. „Verteilung an andere“).
 
 ## Ereignisse (Kern → Fenster)
 
@@ -252,7 +263,8 @@ App-Symbol: Quelle `src-tauri/icons/app-icon.svg`; alle Größen (`.icns`, `.ico
 
 Projektfarben sind bewusst **nicht** Teil des Farbschemas: Sie sollen in jedem Schema gleich aussehen. Sitzungs- und
 Archivzeilen bekommen die Farbe als CSS-Variable `--pc` und zeigen sie als Innenschatten-Streifen links (verschiebt das
-Layout nicht). Statusfarben (Punkt) und Projektfarbe (Streifen) bleiben dadurch unterscheidbar.
+Layout nicht). Statusfarben (Punkt) und Projektfarbe (Streifen) bleiben dadurch unterscheidbar. Kanban-Karten der Gesamtübersicht färben
+nur das Projektsymbol, weil der linke Streifen dort „Rückfrage“ bedeutet.
 
 Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 16 Terminalfarben je Variante.
 

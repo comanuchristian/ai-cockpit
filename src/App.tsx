@@ -29,6 +29,8 @@ import { useUpdate } from "./update";
 
 type ViewMode = "list" | "kanban";
 const VIEW_KEY = "ai-cockpit.views";
+/** Schlüssel der Gesamtübersicht in `views` (statt einer Projekt-ID). */
+const OVERVIEW = "__overview__";
 
 /** Ansicht je Projekt (Liste/Kanban) merken – nur eine Bequemlichkeit, daher localStorage. */
 function loadViews(): Record<string, ViewMode> {
@@ -417,7 +419,9 @@ export default function App() {
   }
 
   const active = sessions.find((s) => s.id === activeSession) ?? null;
-  const kanban = selected?.kind === "project" && views[selected.id] === "kanban";
+  // Kanban je Projekt oder in der Gesamtübersicht (alle Aufgaben mit Projektzuordnung)
+  const overviewKanban = !selected && nodes.length > 0 && views[OVERVIEW] === "kanban";
+  const kanban = (selected?.kind === "project" && views[selected.id] === "kanban") || overviewKanban;
 
   // ---------- Temporäres Terminal ----------
   // Öffnet sich im Ordner der angezeigten Sitzung (bei Aufgaben deren Worktree),
@@ -483,15 +487,17 @@ export default function App() {
     </button>
   );
 
-  const viewToggle = (project: TreeNode) => {
-    const v = views[project.id] ?? "list";
-    const open = tasks.filter((t) => t.projectId === project.id && t.state !== "done").length;
+  // project = null: Gesamtübersicht
+  const viewToggle = (project: TreeNode | null) => {
+    const key = project?.id ?? OVERVIEW;
+    const v = views[key] ?? "list";
+    const open = tasks.filter((t) => (!project || t.projectId === project.id) && t.state !== "done").length;
     return (
       <div className="segmented small-seg">
-        <button className={v === "list" ? "on" : ""} onClick={() => setView(project.id, "list")}>
+        <button className={v === "list" ? "on" : ""} onClick={() => setView(key, "list")}>
           <Icon name="list" /> Liste
         </button>
-        <button className={v === "kanban" ? "on" : ""} onClick={() => setView(project.id, "kanban")}>
+        <button className={v === "kanban" ? "on" : ""} onClick={() => setView(key, "kanban")}>
           <Icon name="kanban" /> Kanban{open ? ` (${open})` : ""}
         </button>
       </div>
@@ -641,6 +647,21 @@ export default function App() {
         onDelete={deleteNode}
       />
 
+      {overviewKanban && (
+        <section className="kanban-area">
+          <div className="kanban-top">
+            <h2>Alle Aufgaben</h2>
+            {viewToggle(null)}
+          </div>
+          <KanbanBoard
+            project={null}
+            tasks={tasks}
+            sessions={sessions}
+            nodes={nodes}
+            onOpenProject={setSelectedId}
+          />
+        </section>
+      )}
       {kanban && selected && (
         <section className="kanban-area">
           <div className="kanban-top">
@@ -671,7 +692,10 @@ export default function App() {
 
         {nodes.length > 0 && !selected && (
           <>
-            <h2>Alle Sitzungen</h2>
+            <div className="kanban-top">
+              <h2>Alle Sitzungen</h2>
+              {viewToggle(null)}
+            </div>
             {archivePanel(() => true, true, "due")}
             {idleHint(idle)}
             {sessions.length === 0 && <p className="muted">Keine laufende Sitzung. Wähle links ein Projekt und starte einen Agenten.</p>}

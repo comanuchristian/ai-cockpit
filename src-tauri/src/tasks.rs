@@ -9,7 +9,7 @@
 //! „Abschließen“ läuft in Schritten: Das Cockpit schickt Claude den Auftrag für Review und
 //! Commit (`finish_prompt`). Sobald Claude damit fertig ist (Sitzung erst „arbeitet“, dann
 //! wieder „wartet“, siehe `on_session_status`), führt das Cockpit den Branch zusammen und pusht.
-//! „Übernehmen“ läuft genauso, nur dokumentiert Claude vorher (statt Review) und es wird nicht gepusht.
+//! „Nur zusammenführen“ läuft genauso, nur dokumentiert Claude vorher (statt Review) und es wird nicht gepusht.
 
 use crate::sessions::{claude_transcript_exists, hook_settings_json, SessionInfo, StartOptions};
 use crate::AppState;
@@ -50,7 +50,7 @@ pub enum Finish {
 }
 
 /// Was nach Claudes Schritt passiert: „Abschließen“ (Review, zusammenführen, pushen) oder
-/// „Übernehmen“ (dokumentieren, zusammenführen, nicht pushen).
+/// „Nur zusammenführen“ (dokumentieren, zusammenführen, nicht pushen).
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum FinishMode {
@@ -263,14 +263,14 @@ fn task_prompt(t: &Task) -> String {
     p
 }
 
-/// Gemeinsamer Doku-Teil für „Abschließen“ und „Übernehmen“: Claude soll alles festhalten, was in der
+/// Gemeinsamer Doku-Teil für „Abschließen“ und „Nur zusammenführen“: Claude soll alles festhalten, was in der
 /// Sitzung entstanden ist, nach den Vorgaben des Projekts. Eine Zeile (siehe `finish_prompt`).
 const DOC_INSTRUCTION: &str = "Dokumentiere alles, was in dieser Sitzung gemacht wurde, nach den Vorgaben des Projekts \
      (CLAUDE.md, README, AGENTS.md o. Ä.: z. B. Roadmap/Changelog, Bedienungs- und Technik-Doku, Kommentare): neue \
      Funktionen, geänderte Abläufe, Entscheidungen samt Begründung, offene Punkte und bekannte Grenzen. Gibt es keine \
      Vorgaben, ergänze die vorhandene Doku (sonst das README) knapp. Ist schon alles dokumentiert, ändere nichts.";
 
-/// Auftrag für „Übernehmen“: dokumentieren und committen, danach führt das Cockpit zusammen.
+/// Auftrag für „Nur zusammenführen“: dokumentieren und committen, danach führt das Cockpit zusammen.
 /// Eine Zeile, weil er bei laufender Sitzung ins Terminal getippt wird.
 fn merge_prompt(t: &Task) -> String {
     let branch = t.branch.as_deref().unwrap_or("diesem Branch");
@@ -527,7 +527,7 @@ pub fn resolve_conflicts(app: AppHandle, state: State<AppState>, id: String, fil
     Ok(())
 }
 
-/// „Übernehmen“: Claude dokumentiert die Sitzung und committet; ist Claude fertig, führt
+/// „Nur zusammenführen“: Claude dokumentiert die Sitzung und committet; ist Claude fertig, führt
 /// `on_session_status` → `complete` den Branch zusammen (ohne Push).
 #[tauri::command]
 pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
@@ -612,7 +612,7 @@ pub fn finish_task(app: AppHandle, state: State<AppState>, id: String) -> Result
     request(&app, &state, &id, FinishMode::Complete, finish_prompt(&t))
 }
 
-/// Schickt Claude den Auftrag für Abschließen bzw. Übernehmen und merkt sich den Stand.
+/// Schickt Claude den Auftrag für Abschließen bzw. „Nur zusammenführen“ und merkt sich den Stand.
 fn request(app: &AppHandle, state: &AppState, id: &str, mode: FinishMode, prompt: String) -> Result<(), String> {
     use crate::sessions::Status;
     let mut t = state.tasks.lock().unwrap().get(id)?;
@@ -709,7 +709,7 @@ pub fn on_session_status(app: &AppHandle, session_id: &str, status: crate::sessi
             t.finish = None;
             t.finish_error = Some(match t.finish_mode {
                 FinishMode::Complete => "Die Sitzung wurde beendet, bevor der Abschluss fertig war.".into(),
-                FinishMode::Merge => "Die Sitzung wurde beendet, bevor das Übernehmen fertig war.".into(),
+                FinishMode::Merge => "Die Sitzung wurde beendet, bevor das Zusammenführen fertig war.".into(),
             });
         }
         _ => return,
@@ -724,13 +724,13 @@ pub fn on_session_status(app: &AppHandle, session_id: &str, status: crate::sessi
     }
 }
 
-/// Letzter Schritt von „Abschließen“ bzw. „Übernehmen“: zusammenführen (und beim Abschließen
+/// Letzter Schritt von „Abschließen“ bzw. „Nur zusammenführen“: zusammenführen (und beim Abschließen
 /// pushen), Ergebnis als Mitteilung.
 fn complete(app: &AppHandle, id: &str) {
     let state = app.state::<AppState>();
     let Ok(t) = state.tasks.lock().unwrap().get(id) else { return };
     let merging = t.finish_mode == FinishMode::Merge;
-    let (done_title, fail_title) = if merging { ("Übernommen", "Übernehmen nicht möglich") } else { ("Abgeschlossen", "Abschließen nicht möglich") };
+    let (done_title, fail_title) = if merging { ("Zusammengeführt", "Zusammenführen nicht möglich") } else { ("Abgeschlossen", "Abschließen nicht möglich") };
     let result = if t.worktree.is_some() {
         merge(app, &state, id).map(|(repo, target)| {
             let pushed = if merging { Ok(String::new()) } else { push(&repo, &target) };
@@ -824,7 +824,7 @@ mod tests {
         assert!(Path::new(&cwd).join("a.txt").exists());
         // Worktree-Ordner taucht im Haupt-Repo nicht als Änderung auf
         assert_eq!(git(&repo, &["status", "--porcelain"]).unwrap(), "");
-        // „Übernehmen“ nur, wenn es etwas gibt: frisch nichts, nach einem Commit schon
+        // „Nur zusammenführen“ nur, wenn es etwas gibt: frisch nichts, nach einem Commit schon
         let mut t = task.clone();
         t.repo = Some(repo.clone());
         t.worktree = Some(wt.clone());

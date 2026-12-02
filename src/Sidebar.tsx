@@ -57,13 +57,34 @@ export function Sidebar(p: Props) {
     p.sessions.filter((s) => s.projectId === id && s.status === st && s.agent !== "shell").length +
     children(id).reduce((sum, c) => sum + count(c.id, st), 0);
 
-  const drop = (targetGroupId: string | null, e: React.DragEvent) => {
+  /**
+   * Ziel eines Ablegens: Ordner → hinein; Projekt → in denselben Ordner wie das Projekt
+   * (liegt es oben, also auf die oberste Ebene); freie Fläche oder „Übersicht“ → oberste Ebene.
+   */
+  const dropTarget = (n: TreeNode | null): string | null =>
+    n === null ? null : n.kind === "group" ? n.id : n.parentId;
+
+  const dragKey = (target: string | null) => target ?? "__root";
+
+  const over = (target: string | null, e: React.DragEvent) => {
+    // preventDefault erlaubt das Ablegen; stopPropagation verhindert, dass der Baum darunter
+    // (oberste Ebene) das Ereignis zusätzlich bekommt.
     e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "move";
+    if (dragOver !== dragKey(target)) setDragOver(dragKey(target));
+  };
+
+  const drop = (target: string | null, e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
     setDragOver(null);
     const id = e.dataTransfer.getData("text/plain");
-    if (!id || id === targetGroupId) return;
-    if (targetGroupId && isDescendant(p.nodes, targetGroupId, id)) return;
-    p.onMove(id, targetGroupId);
+    if (!id || id === target) return;
+    const node = p.nodes.find((n) => n.id === id);
+    if (!node || node.parentId === target) return; // liegt schon dort
+    if (target && isDescendant(p.nodes, target, id)) return; // Ordner nicht in sich selbst
+    p.onMove(id, target);
   };
 
   const renderNode = (n: TreeNode, depth: number) => {
@@ -76,18 +97,17 @@ export function Sidebar(p: Props) {
           className={
             "tree-row" +
             (p.selectedId === n.id ? " selected" : "") +
-            (dragOver === n.id ? " drop-target" : "")
+            (isGroup && dragOver === n.id ? " drop-target" : "")
           }
           style={{ paddingLeft: 8 + depth * 14 }}
           draggable={editing !== n.id}
-          onDragStart={(e) => e.dataTransfer.setData("text/plain", n.id)}
-          onDragOver={(e) => {
-            if (!isGroup) return;
-            e.preventDefault();
-            setDragOver(n.id);
+          onDragStart={(e) => {
+            e.dataTransfer.setData("text/plain", n.id);
+            e.dataTransfer.effectAllowed = "move";
           }}
-          onDragLeave={() => setDragOver(null)}
-          onDrop={(e) => isGroup && drop(n.id, e)}
+          onDragEnd={() => setDragOver(null)}
+          onDragOver={(e) => over(dropTarget(n), e)}
+          onDrop={(e) => drop(dropTarget(n), e)}
           onClick={() => p.onSelect(n.id)}
           onDoubleClick={() => setEditing(n.id)}
           onContextMenu={(e) => {
@@ -149,8 +169,16 @@ export function Sidebar(p: Props) {
         />
       )}
       <div
-        className={"tree-row overview-row" + (p.selectedId === null ? " selected" : "")}
+        className={
+          "tree-row overview-row" +
+          (p.selectedId === null ? " selected" : "") +
+          (dragOver === "__root" ? " drop-target" : "")
+        }
         onClick={() => p.onSelect(null)}
+        title="Hierher ziehen = auf die oberste Ebene verschieben"
+        onDragOver={(e) => over(null, e)}
+        onDragLeave={() => setDragOver(null)}
+        onDrop={(e) => drop(null, e)}
       >
         <span className="icon"><Icon name="dashboard" /></span>
         <span className="name">Übersicht</span>
@@ -160,13 +188,12 @@ export function Sidebar(p: Props) {
       </div>
       <div
         className={"tree" + (dragOver === "__root" ? " drop-target" : "")}
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (e.target === e.currentTarget) setDragOver("__root");
+        onDragOver={(e) => over(null, e)}
+        onDragLeave={(e) => {
+          // Nur zurücksetzen, wenn der Zeiger den Baum wirklich verlässt (nicht beim Wechsel auf eine Zeile)
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(null);
         }}
-        onDrop={(e) => {
-          if (e.target === e.currentTarget) drop(null, e);
-        }}
+        onDrop={(e) => drop(null, e)}
       >
         {children(null).map((n) => renderNode(n, 0))}
       </div>
@@ -187,7 +214,7 @@ export function Sidebar(p: Props) {
           <Icon name="settings" />
         </button>
       </div>
-      <div className="hint">Doppelklick = umbenennen · Rechtsklick = Farbe · Ziehen = verschieben</div>
+      <div className="hint">Doppelklick = umbenennen · Rechtsklick = Farbe · Ziehen = verschieben (auf „Übersicht“ = oberste Ebene)</div>
     </aside>
   );
 }
