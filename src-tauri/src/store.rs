@@ -62,3 +62,28 @@ impl Store {
             .find(|n| n.id == id && n.kind == NodeKind::Project)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn farbe_optional_und_abwaertskompatibel() {
+        // Alte projects.json ohne Farbe lädt weiter
+        let alt = r#"{"nodes":[{"id":"a","parentId":null,"kind":"project","name":"Webshop","folders":[],"order":0}]}"#;
+        let s: Store = serde_json::from_str(alt).unwrap();
+        assert_eq!(s.nodes[0].color, None);
+        // Ohne Farbe wird das Feld nicht geschrieben, `null` aus der Oberfläche wird zu None
+        assert!(!serde_json::to_string(&s).unwrap().contains("color"));
+        let mit: Node = serde_json::from_str(
+            r#"{"id":"b","parentId":null,"kind":"group","name":"Kunde A","color":"blue"}"#,
+        )
+        .unwrap();
+        assert_eq!(mit.color.as_deref(), Some("blue"));
+        let ohne: Node = serde_json::from_str(
+            r#"{"id":"c","parentId":null,"kind":"group","name":"Kunde B","color":null}"#,
+        )
+        .unwrap();
+        assert_eq!(ohne.color, None);
+    }
+}

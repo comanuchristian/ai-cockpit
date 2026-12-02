@@ -25,8 +25,10 @@ export function colorHex(key: string | null | undefined): string | null {
 
 /** Farbe eines Knotens: eigene, sonst die des nächsten farbigen Ordners darüber. */
 export function effectiveColor(nodes: TreeNode[], id: string | null | undefined): string | null {
+  const seen = new Set<string>(); // Schutz bei fehlerhaftem Baum (Zyklus)
   let cur = nodes.find((n) => n.id === id);
-  while (cur) {
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
     const hex = colorHex(cur.color);
     if (hex) return hex;
     cur = cur.parentId ? nodes.find((n) => n.id === cur!.parentId) : undefined;

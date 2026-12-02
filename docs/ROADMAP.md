@@ -106,6 +106,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Auswahl per Rechtsklick im Baum oder in der Projekt-/Ordneransicht, Projekte erben die Farbe ihres Ordners.
       Sichtbar am Baumsymbol, als Streifen an Sitzungs- und Archivzeilen und im Kopf der Sitzung.
       Noch nicht in der Menüleiste (Sitzungsmenü) und nicht auf Kanban-Karten (dort ohnehin nur ein Projekt).
+      Entscheidung: feste Palette statt Farbwähler und unabhängig vom Farbschema, damit ein Projekt überall gleich
+      aussieht; Anzeige als Streifen, damit sie nicht mit den Statusfarben (Punkt) verwechselt wird.
+      Test: `farbe_optional_und_abwaertskompatibel` (`store.rs`). Nur per Typprüfung/Tests geprüft, **noch in der
+      Dev-Version ansehen** (hell + dunkel).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
