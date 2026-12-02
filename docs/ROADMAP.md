@@ -131,6 +131,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       **Erledigt (02.12.):** Release **0.1.1** – Tag `v0.1.1` auf GitHub, erster Workflow-Lauf: Windows-Build grün
       (NSIS, ~8 Min.). Installer per `scripts/release.sh --upload --windows <exe>` auf comanu.de, Seite im Website-Repo
       (Commit `ccd740d`). Live: `latest.txt` mit `WIN_FILE`, Button „Für Windows herunterladen“ statt Hinweis.
+      Entscheidung: neue Version 0.1.1 statt Windows zu 0.1.0 nachzureichen (gleicher Quellstand für beide Pakete).
+      Tag sitzt auf dem Kanban-Branch-Commit (kommt per `merge --no-ff` unverändert nach `main`). GitHub-Release v0.1.1
+      enthält zusätzlich `.dmg` und `.exe`. Ablauf/Abkürzung: `website/README.md`, „Neue Version veröffentlichen“.
+      Offen: Installer auf einem echten Windows-PC testen; der Kanban-Branch liegt noch auf GitHub (kann gelöscht
+      werden); Workflow-Warnung „Node.js 20 deprecated“ (Actions `@v4` bei Gelegenheit anheben).
       Grenze: Der Windows-Installer ist unsigniert (SmartScreen-Hinweis bleibt).
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
