@@ -236,12 +236,31 @@ fn create_worktree(task: &Task, workdir: &str) -> Result<Option<(String, String,
     if cfg!(windows) && git(&repo, &["config", "--bool", "core.longpaths"]).as_deref() != Ok("true") {
         let _ = git(&repo, &["config", "core.longpaths", "true"]);
     }
-    if let Err(e) = git(&repo, &["worktree", "add", "-b", &branch, &wt_s]) {
+    // Reste eines früheren, abgebrochenen Versuchs (z. B. „Filename too long“ mit einer älteren Version):
+    // verwaisten Worktree-Ordner entfernen und einen schon vorhandenen Branch weiterverwenden statt
+    // mit „a branch named … already exists“ abzubrechen. Commits auf dem Branch bleiben so erhalten.
+    // (Diese Funktion läuft nur, wenn die Aufgabe noch keinen Worktree hat.)
+    let _ = git(&repo, &["worktree", "prune"]);
+    if wt.exists() {
+        let _ = git(&repo, &["worktree", "remove", "--force", &wt_s]);
+        let _ = fs::remove_dir_all(&wt);
+        let _ = git(&repo, &["worktree", "prune"]);
+    }
+    let branch_exists = git(&repo, &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{branch}")]).is_ok();
+    let add: Vec<&str> = if branch_exists {
+        vec!["worktree", "add", &wt_s, &branch]
+    } else {
+        vec!["worktree", "add", "-b", &branch, &wt_s]
+    };
+    if let Err(e) = git(&repo, &add) {
         // Halb angelegten Worktree und Branch wieder entfernen, sonst scheitert jeder neue Versuch.
         let _ = git(&repo, &["worktree", "remove", "--force", &wt_s]);
         let _ = fs::remove_dir_all(&wt);
         let _ = git(&repo, &["worktree", "prune"]);
-        let _ = git(&repo, &["branch", "-D", &branch]);
+        // Nur einen selbst angelegten Branch löschen, einen weiterverwendeten nicht (Commits!).
+        if !branch_exists {
+            let _ = git(&repo, &["branch", "-D", &branch]);
+        }
         return Err(format!("Worktree konnte nicht angelegt werden:\n{e}"));
     }
 
@@ -908,6 +927,33 @@ mod tests {
         git(&l, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "b"]).unwrap();
         assert!(push(&l, "main").unwrap().starts_with("„main“ gepusht"));
         assert_eq!(git(&r, &["rev-parse", "main"]).unwrap(), git(&l, &["rev-parse", "HEAD"]).unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn worktree_trotz_resten_eines_abgebrochenen_versuchs() {
+        let dir = std::env::temp_dir().join(format!("aic-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let d = dir.to_string_lossy().to_string();
+        git(&d, &["init", "-q"]).unwrap();
+        fs::write(dir.join("a.txt"), "x").unwrap();
+        git(&d, &["add", "."]).unwrap();
+        git(&d, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]).unwrap();
+        let task = Task {
+            id: "abcdef123".into(), project_id: "p".into(), title: "Rest".into(),
+            description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
+            claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
+            base_branch: None, merged: false, finish: None, finish_mode: FinishMode::Complete, finish_error: None,
+            conflicts: vec![],
+            has_changes: false,
+        };
+        // Übrig vom gescheiterten Versuch: Branch und halber Worktree-Ordner
+        git(&d, &["branch", "ai-cockpit/rest-abcdef"]).unwrap();
+        fs::create_dir_all(dir.join(".worktrees/rest-abcdef/halb")).unwrap();
+        let (_repo, wt, branch, _base, _cwd) = create_worktree(&task, &d).unwrap().unwrap();
+        assert_eq!(branch, "ai-cockpit/rest-abcdef");
+        assert!(Path::new(&wt).join("a.txt").exists());
+        assert!(!Path::new(&wt).join("halb").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 
