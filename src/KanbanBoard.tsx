@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { api, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
+import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey } from "./platform";
 import { Icon } from "./Icons";
@@ -27,13 +27,20 @@ function columnOf(t: Task, sessions: SessionInfo[]): Column {
 }
 
 interface Props {
-  project: TreeNode;
+  /** Projekt der Ansicht; null = Gesamtübersicht über alle Projekte. */
+  project: TreeNode | null;
   tasks: Task[];
   sessions: SessionInfo[];
+  /** Nur Gesamtübersicht: alle Knoten (Projektauswahl beim Anlegen, Projektpfad auf den Karten). */
+  nodes?: TreeNode[];
+  /** Nur Gesamtübersicht: Klick auf die Projektzuordnung öffnet das Projekt. */
+  onOpenProject?: (projectId: string) => void;
 }
 
-/** Kanban-Ansicht eines Projekts: jede Aufgabe löst eine eigene Sitzung (bei Git im eigenen Worktree). */
-export function KanbanBoard({ project, tasks, sessions }: Props) {
+/** Kanban-Ansicht eines Projekts oder aller Projekte: jede Aufgabe löst eine eigene Sitzung (bei Git im eigenen Worktree). */
+export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject }: Props) {
+  const overview = !project;
+  const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -134,6 +141,19 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
         ) : (
           t.description && <div className="kanban-card-desc">{t.description}</div>
         )}
+        {overview && (
+          <div className="kanban-card-project" title={`Projekt: ${projectName(t.projectId)} – klicken zum Öffnen`}>
+            <button
+              className="link-button with-icon"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenProject?.(t.projectId);
+              }}
+            >
+              <Icon name="project" /> {projectName(t.projectId)}
+            </button>
+          </div>
+        )}
         <div className="kanban-card-meta">
           {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
@@ -217,10 +237,12 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
               {c.id === "open" &&
                 (adding ? (
                   <NewTask
+                    projects={overview ? nodes.filter((n) => n.kind === "project") : undefined}
+                    projectName={projectName}
                     onCancel={() => setAdding(false)}
-                    onCreate={async (title, desc, startNow) => {
+                    onCreate={async (projectId, title, desc, startNow) => {
                       setAdding(false);
-                      const t = await api.createTask(project.id, title, desc).catch((e) => {
+                      const t = await api.createTask(project?.id ?? projectId, title, desc).catch((e) => {
                         message(String(e), { kind: "warning" });
                         return null;
                       });
@@ -246,6 +268,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             <span className="muted small">
               {session ? STATUS_LABEL[session.status] : task.state === "open" ? "nicht gestartet" : "Sitzung beendet"}
               {task.branch && !task.merged && <> · <Icon name="branch" /> {task.branch}</>}
+              {overview && <> · <Icon name="project" /> {projectName(task.projectId)}</>}
             </span>
             <span style={{ flex: 1 }} />
             {session && running && (
@@ -311,14 +334,55 @@ function QuestionList({ questions, compact }: { questions: Question[]; compact?:
   );
 }
 
+const LAST_PROJECT_KEY = "ai-cockpit.kanban.lastProject";
+
 function NewTask(p: {
+  /** Gesamtübersicht: Projekte zur Auswahl; sonst steht das Projekt fest. */
+  projects?: TreeNode[];
+  projectName: (id: string) => string;
   onCancel: () => void;
-  onCreate: (title: string, description: string, startNow: boolean) => void;
+  onCreate: (projectId: string, title: string, description: string, startNow: boolean) => void;
 }) {
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
+  // Zuletzt gewähltes Projekt vorschlagen – nur Bequemlichkeit, daher localStorage.
+  const [projectId, setProjectId] = useState(() => {
+    if (!p.projects) return "";
+    let last = "";
+    try {
+      last = localStorage.getItem(LAST_PROJECT_KEY) ?? "";
+    } catch {
+      /* egal */
+    }
+    return p.projects.some((n) => n.id === last) ? last : p.projects[0]?.id ?? "";
+  });
+  const sorted = (p.projects ?? [])
+    .map((n) => ({ id: n.id, label: p.projectName(n.id) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const ready = !!title.trim() && (!p.projects || !!projectId);
+  const create = (startNow: boolean) => {
+    if (!ready) return;
+    if (p.projects) {
+      try {
+        localStorage.setItem(LAST_PROJECT_KEY, projectId);
+      } catch {
+        /* egal */
+      }
+    }
+    p.onCreate(projectId, title, desc, startNow);
+  };
   return (
     <div className="kanban-new">
+      {p.projects && (
+        <select value={projectId} onChange={(e) => setProjectId(e.target.value)} title="Projekt der Aufgabe">
+          {sorted.length === 0 && <option value="">Noch kein Projekt angelegt</option>}
+          {sorted.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
       <input
         autoFocus
         placeholder="Was soll erledigt werden?"
@@ -326,7 +390,7 @@ function NewTask(p: {
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Escape") p.onCancel();
-          if (e.key === "Enter" && title.trim()) p.onCreate(title, desc, modKey(e));
+          if (e.key === "Enter") create(modKey(e));
         }}
       />
       <textarea
@@ -337,10 +401,10 @@ function NewTask(p: {
         onKeyDown={(e) => e.key === "Escape" && p.onCancel()}
       />
       <div className="kanban-card-actions">
-        <button disabled={!title.trim()} onClick={() => p.onCreate(title, desc, false)}>
+        <button disabled={!ready} onClick={() => create(false)}>
           Anlegen
         </button>
-        <button className="primary" disabled={!title.trim()} onClick={() => p.onCreate(title, desc, true)}>
+        <button className="primary" disabled={!ready} onClick={() => create(true)}>
           <Icon name="play" /> Anlegen &amp; starten
         </button>
         <button onClick={p.onCancel}>Abbrechen</button>

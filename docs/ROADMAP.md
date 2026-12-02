@@ -79,6 +79,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Kanban: Rückfragen mit Auswahl direkt auf der Karte (02.12.): Fragen und Optionen aus `AskUserQuestion`
       (auch mehrere Fragen, Einfach-/Mehrfachauswahl) stehen auf der Karte und über dem Terminal der Aufgabe.
       Antworten weiterhin im Terminal; Antworten per Klick wäre ein möglicher nächster Schritt.
+- [x] Kanban in der Gesamtübersicht (02.12.): Umschalter Liste/Kanban auch bei „Alle Sitzungen“. Das Board zeigt die
+      Aufgaben aller Projekte, jede Karte mit Projektpfad (Klick öffnet das Projekt). Neue Aufgaben bekommen dort eine
+      Projektauswahl. Kein Backend-Umbau nötig (`KanbanBoard` mit `project = null`).
 
 - [x] Kanban: Abschließen (02.12.): Button „✓ Abschließen“ in „Prüfen“ schickt Claude den Auftrag für ein
       vollständiges Review mit Commit; ist Claude fertig, führt das Cockpit den Branch zusammen und pusht den
