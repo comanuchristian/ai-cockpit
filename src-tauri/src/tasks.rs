@@ -138,17 +138,24 @@ pub fn slug(title: &str) -> String {
     if out.is_empty() { "aufgabe".into() } else { out }
 }
 
-/// Fehlerkennung für die Oberfläche: Repo ohne Commit. Sie bietet dann `initial_commit` an.
-pub const NO_COMMIT: &str = "NO_COMMIT";
+/// Ersten Commit „Erster Stand“ anlegen (alle Dateien außer den per .gitignore ausgeschlossenen),
+/// damit ein Worktree möglich ist. Ist keine Git-Identität eingerichtet, wird eine neutrale benutzt.
+fn initial_commit(repo: &str) -> Result<(), String> {
+    git(repo, &["add", "-A"])?;
+    let has_identity = git(repo, &["config", "user.name"]).is_ok() && git(repo, &["config", "user.email"]).is_ok();
+    let mut args: Vec<&str> = vec![];
+    if !has_identity {
+        args.extend(["-c", "user.name=AI-Cockpit", "-c", "user.email=ai-cockpit@localhost"]);
+    }
+    args.extend(["commit", "--allow-empty", "-q", "-m", "Erster Stand"]);
+    git(repo, &args).map_err(|e| format!("Erster Commit fehlgeschlagen: {e}"))?;
+    Ok(())
+}
 
 /// Legt den Worktree an. Gibt (repo, worktree, branch, base, Arbeitsordner im Worktree) zurück,
 /// oder None, wenn der Ordner kein Git-Repo ist.
 fn create_worktree(task: &Task, workdir: &str) -> Result<Option<(String, String, String, String, String)>, String> {
     let Ok(repo) = git(workdir, &["rev-parse", "--show-toplevel"]) else { return Ok(None) };
-    let base = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "HEAD".into());
-    if git(&repo, &["rev-parse", "--verify", "HEAD"]).is_err() {
-        return Err(NO_COMMIT.into());
-    }
     let name = format!("{}-{}", slug(&task.title), &task.id[..6]);
     let branch = format!("ai-cockpit/{name}");
     let wt = Path::new(&repo).join(".worktrees").join(&name);
@@ -163,6 +170,12 @@ fn create_worktree(task: &Task, workdir: &str) -> Result<Option<(String, String,
             let _ = fs::write(&path, format!("{cur}{}/.worktrees/\n", if cur.ends_with('\n') || cur.is_empty() { "" } else { "\n" }));
         }
     }
+    // Ein Worktree braucht mindestens einen Commit: fehlt er, automatisch anlegen
+    // (erst nach dem Eintrag in info/exclude, damit .worktrees nie mitcommittet wird).
+    if git(&repo, &["rev-parse", "--verify", "HEAD"]).is_err() {
+        initial_commit(&repo)?;
+    }
+    let base = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "HEAD".into());
     git(&repo, &["worktree", "add", "-b", &branch, &wt_s])?;
 
     // War das Arbeitsverzeichnis ein Unterordner des Repos, denselben Unterordner im Worktree nehmen.
@@ -317,29 +330,6 @@ pub fn start_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
     Ok(info)
 }
 
-/// Ersten Commit im Repo des Aufgabenprojekts anlegen (alle Dateien außer den per
-/// .gitignore ausgeschlossenen), damit ein Worktree möglich ist. Nur nach Rückfrage aufrufen.
-#[tauri::command]
-pub fn initial_commit(state: State<AppState>, id: String) -> Result<String, String> {
-    let t = state.tasks.lock().unwrap().get(&id)?;
-    let workdir = state
-        .store
-        .lock()
-        .unwrap()
-        .project(&t.project_id)
-        .and_then(|p| p.folders.first().cloned())
-        .ok_or("Projekt hat keinen Ordner")?;
-    let repo = git(&workdir, &["rev-parse", "--show-toplevel"]).map_err(|_| "Kein Git-Repository".to_string())?;
-    if git(&repo, &["rev-parse", "--verify", "HEAD"]).is_ok() {
-        return Ok("Das Repository hat bereits einen Commit.".into());
-    }
-    git(&repo, &["add", "-A"])?;
-    let files = git(&repo, &["diff", "--cached", "--name-only"])?.lines().count();
-    git(&repo, &["commit", "--allow-empty", "-m", "Erster Stand"])
-        .map_err(|e| format!("Commit fehlgeschlagen: {e}"))?;
-    Ok(format!("Erster Commit mit {files} Dateien angelegt."))
-}
-
 /// Branch der Aufgabe ins Haupt-Repo zusammenführen und Worktree aufräumen.
 #[tauri::command]
 pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<String, String> {
@@ -430,6 +420,28 @@ mod tests {
         fs::create_dir_all(&plain).unwrap();
         assert!(create_worktree(&task, &plain.to_string_lossy()).unwrap().is_none());
         let _ = fs::remove_dir_all(&plain);
+    }
+
+    #[test]
+    fn worktree_ohne_commit() {
+        let dir = std::env::temp_dir().join(format!("aic-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let d = dir.to_string_lossy().to_string();
+        git(&d, &["init", "-q"]).unwrap();
+        fs::write(dir.join("a.txt"), "x").unwrap();
+        let task = Task {
+            id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
+            description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
+            claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
+            base_branch: None, merged: false,
+        };
+        let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
+        assert_ne!(base, "HEAD");
+        assert_eq!(git(&repo, &["log", "--format=%s"]).unwrap(), "Erster Stand");
+        assert!(Path::new(&cwd).join("a.txt").exists());
+        assert_eq!(git(&repo, &["status", "--porcelain"]).unwrap(), "");
+        git(&repo, &["worktree", "remove", &wt]).unwrap();
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

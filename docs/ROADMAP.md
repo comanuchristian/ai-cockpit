@@ -45,11 +45,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Vertrauensfrage beim Start als Rückfrage (02.12.): Claude fragt bei unbekannten Ordnern (auch `--add-dir`,
       Antwort gilt nur für die Sitzung), ob man ihnen vertraut, und meldet sich vorher nicht per Hook. Die Sitzung
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
-- [x] Kanban: Repo ohne Commit (02.12.): statt Abbruch fragt die App, ob sie den ersten Commit anlegen soll, und startet
-      die Aufgabe danach.
+- [x] Kanban: Repo ohne Commit (02.12.): Start legt den ersten Commit „Erster Stand“ automatisch an
+      (ohne Rückfrage; ohne Git-Identität als „AI-Cockpit“), dann den Worktree.
 
 ## Offene Organisation (Stand 02.12.2026)
-- **Git:** initialisiert, **noch kein Commit**.
+- **Git:** erster Commit vorhanden.
 - **Produktivversion** (`/Applications/AI-Cockpit.app`) ist vom Stand vor Themes, Statusanzeige, Archiv, Kanban und Update-Button;
   diese Funktionen gibt es bisher nur in der Dev-Version. Neu bauen beendet die laufenden Sitzungen (werden fortgesetzt).
 - **GitHub:** Repository noch nicht angelegt.

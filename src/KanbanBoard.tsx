@@ -53,20 +53,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
 
   const start = (t: Task) =>
     run(t.id, async () => {
-      try {
-        await api.startTask(t.id);
-      } catch (e) {
-        if (e !== "NO_COMMIT") throw e;
-        // Worktree braucht einen Commit: anbieten, ihn selbst anzulegen.
-        const ok = await ask(
-          "Das Repository hat noch keinen Commit. Für einen eigenen Arbeitszweig (Worktree) braucht es mindestens einen.\n\n" +
-            "Jetzt einen ersten Commit „Erster Stand“ mit allen Dateien anlegen? Was in .gitignore steht, bleibt draußen.",
-          { title: "Erster Commit", kind: "info", okLabel: "Commit anlegen", cancelLabel: "Abbrechen" }
-        );
-        if (!ok) return;
-        await api.initialCommit(t.id);
-        await api.startTask(t.id);
-      }
+      await api.startTask(t.id);
       setSelected(t.id);
     });
 
