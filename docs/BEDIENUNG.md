@@ -25,7 +25,7 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   im Kopf der geöffneten Sitzung. In der Kanban-Gesamtübersicht ist das Projektsymbol auf jeder Karte eingefärbt.
   Das Feld ✕ entfernt die eigene Farbe.
 - **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
-  ✕ löst die Verknüpfung (auf der Festplatte wird nichts gelöscht).
+  ✕ löst die Verknüpfung nach einer Rückfrage (auf der Festplatte wird nichts gelöscht).
 - **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.
 
 ## 3. Sitzungen
