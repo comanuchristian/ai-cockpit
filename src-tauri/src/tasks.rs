@@ -61,6 +61,10 @@ pub struct Task {
     pub base_branch: Option<String>,
     #[serde(default)]
     pub merged: bool,
+    /// Nur für die Oberfläche, beim Auflisten berechnet: Gibt es im Worktree etwas zu übernehmen
+    /// (neue Commits auf dem Branch oder noch nicht committete Änderungen)?
+    #[serde(default, skip_deserializing)]
+    pub has_changes: bool,
 }
 
 #[derive(Default)]
@@ -209,7 +213,24 @@ fn changed(app: &AppHandle) {
 
 #[tauri::command]
 pub fn list_tasks(state: State<AppState>) -> Vec<Task> {
-    state.tasks.lock().unwrap().tasks.clone()
+    let mut list = state.tasks.lock().unwrap().tasks.clone();
+    for t in list.iter_mut() {
+        t.has_changes = has_changes(t);
+    }
+    list
+}
+
+/// Neue Commits auf dem Aufgaben-Branch (gegenüber dem aktuellen Stand des Haupt-Repos)
+/// oder offene Änderungen im Worktree? Ohne Worktree oder nach dem Zusammenführen: nein.
+fn has_changes(t: &Task) -> bool {
+    let (Some(repo), Some(wt), Some(branch)) = (&t.repo, &t.worktree, &t.branch) else { return false };
+    if t.merged || !Path::new(wt).is_dir() {
+        return false;
+    }
+    let ahead = git(repo, &["rev-list", "--count", &format!("HEAD..{branch}")])
+        .map(|n| n != "0")
+        .unwrap_or(false);
+    ahead || git(wt, &["status", "--porcelain"]).map(|s| !s.is_empty()).unwrap_or(false)
 }
 
 #[tauri::command]
@@ -233,6 +254,7 @@ pub fn create_task(app: AppHandle, state: State<AppState>, project_id: String, t
         branch: None,
         base_branch: None,
         merged: false,
+        has_changes: false,
     };
     state.tasks.lock().unwrap().put(t.clone())?;
     changed(&app);
@@ -472,7 +494,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false,
+            base_branch: None, merged: false, has_changes: false,
         };
         let (repo, wt, branch, _base, cwd) =
             create_worktree(&task, &sub.to_string_lossy()).unwrap().unwrap();
@@ -481,6 +503,17 @@ mod tests {
         assert!(Path::new(&cwd).join("a.txt").exists());
         // Worktree-Ordner taucht im Haupt-Repo nicht als Änderung auf
         assert_eq!(git(&repo, &["status", "--porcelain"]).unwrap(), "");
+        // „Übernehmen“ nur, wenn es etwas gibt: frisch nichts, nach einem Commit schon
+        let mut t = task.clone();
+        t.repo = Some(repo.clone());
+        t.worktree = Some(wt.clone());
+        t.branch = Some(branch.clone());
+        assert!(!has_changes(&t));
+        fs::write(Path::new(&cwd).join("b.txt"), "neu").unwrap();
+        assert!(has_changes(&t), "offene Änderung zählt");
+        git(&wt, &["add", "-A"]).unwrap();
+        git(&wt, &["-c", "user.name=T", "-c", "user.email=t@t", "commit", "-qm", "b"]).unwrap();
+        assert!(has_changes(&t), "neuer Commit zählt");
         git(&repo, &["worktree", "remove", &wt]).unwrap();
         let _ = fs::remove_dir_all(&dir);
         // Kein Git-Ordner → None
@@ -501,7 +534,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false,
+            base_branch: None, merged: false, has_changes: false,
         };
         let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
         assert_ne!(base, "HEAD");

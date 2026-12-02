@@ -50,6 +50,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Kanban: Konflikte beim Übernehmen (02.12.): Die Meldung war leer, weil Git Konflikte auf stdout meldet. Jetzt
       nennt die App die betroffenen Dateien und lässt auf Wunsch Claude in der Aufgabe `main` hineinholen, die
       Konflikte lösen und committen. Ursache ist meist die Doku (ROADMAP/BEDIENUNG), die jede Aufgabe mitpflegt.
+- [x] Kanban: „Übernehmen“ nur bei Änderungen (02.12.): Ohne neue Commits und ohne offene Änderungen im Worktree
+      verschwindet der Button, die Karte zeigt „keine Änderungen“ (`hasChanges`).
 - [x] Moderne Symbole (02.12.): Emojis und Unicode-Zeichen in der Oberfläche durch einheitliche SVG-Strichsymbole
       ersetzt (`src/Icons.tsx`, Formen nach Lucide), die sich der Farbe des Schemas anpassen. Eigenes App-Symbol
       (dunkle Kachel mit drei Sitzungen in den Statusfarben) statt des Tauri-Standardlogos, Quelle `src-tauri/icons/app-icon.svg`.

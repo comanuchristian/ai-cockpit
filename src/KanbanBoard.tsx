@@ -119,6 +119,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
           {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
           {t.state !== "open" && !t.branch && !t.merged && <span>ohne Worktree</span>}
+          {t.state !== "open" && t.worktree && !t.merged && !t.hasChanges && <span>keine Änderungen</span>}
         </div>
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === t.id && <span className="muted small">…</span>}
@@ -128,11 +129,11 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             </button>
           )}
           {col === "review" && !s && t.state === "started" && <button onClick={() => start(t)}><Icon name="play" /> Weiter</button>}
-          {col === "review" && t.worktree && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
+          {col === "review" && t.worktree && t.hasChanges && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
           {col === "review" && (
             <button onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}><Icon name="check" /> Erledigt</button>
           )}
-          {col === "done" && !t.merged && t.worktree && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
+          {col === "done" && !t.merged && t.worktree && t.hasChanges && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
           {col === "done" && (
             <button title="Wieder öffnen" onClick={() => run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"))}>
               <Icon name="undo" />

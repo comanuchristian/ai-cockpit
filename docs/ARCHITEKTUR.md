@@ -120,6 +120,9 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
   macOS z. B. `/var` auf `/private/var` umleitet). Ohne Git läuft die Aufgabe im Projektordner.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
+- **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
+  `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Nur dann zeigt die
+  Karte „Übernehmen“.
 - **Übernehmen** (`merge_task`): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
   `git merge --no-ff` in den aktuellen Branch des Haupt-Repos (bei Fehler `git merge --abort`), danach Sitzung
   beenden, `git worktree remove`, `git branch -d`. Konflikte (`git diff --name-only --diff-filter=U` vor dem Abbruch)

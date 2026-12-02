@@ -72,6 +72,8 @@ export interface Task {
   branch: string | null;
   baseBranch: string | null;
   merged: boolean;
+  /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
+  hasChanges: boolean;
 }
 
 /** Stand der Aktualisierung (siehe src-tauri/src/update.rs) */

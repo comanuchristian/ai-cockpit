@@ -126,7 +126,8 @@ Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wah
 bearbeiten und starten bzw. fortsetzen.
 
 **Abschließen:**
-- **⤵ Übernehmen:** führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
+- **⤵ Übernehmen:** erscheint nur, wenn die Aufgabe etwas geändert hat (neue Commits oder offene Änderungen; sonst
+  steht auf der Karte „keine Änderungen“). Führt den Branch in den gerade ausgecheckten Branch des Haupt-Repos zusammen und entfernt danach
   Sitzung, Worktree und Branch. Voraussetzung: Alles ist committet. Bei Konflikten (dieselben Stellen wurden
   inzwischen auch im Haupt-Repo geändert, z. B. von einer anderen Aufgabe) bricht es ab, ohne etwas zu ändern, nennt
   die betroffenen Dateien und bietet **„Claude lösen lassen“** an: Claude holt in der Aufgabe den aktuellen Stand,
