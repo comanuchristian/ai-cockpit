@@ -10,6 +10,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Entscheidung: „Übersicht“ als festes Ziel, weil bei vollem Baum kaum freie Fläche bleibt.
       Offen: nur per Typprüfung geprüft, Ziehen in der Dev-App noch nicht ausprobiert.
 - [x] Projekte mit mehreren verknüpften Ordnern (Ordnerauswahl, Arbeitsverzeichnis festlegen)
+- [x] Verknüpfung eines Ordners lösen (✕) nur nach Rückfrage (02.12.), mit Hinweis, wenn es das Arbeitsverzeichnis
+      bzw. der einzige Ordner ist (Tauri-Dialog `ask`, wie beim Entfernen von Projekten). Entscheidung: Im Assistenten
+      „Neues Projekt“ bleibt das Entfernen ohne Rückfrage, weil dort noch nichts gespeichert ist.
+      Offen: nur per Typprüfung geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Claude-/Terminal-Sitzungen im PTY, Anzeige mit xterm.js
 - [x] Sitzungen nach Neustart der App fortsetzen (`sessions.json`; Claude mit `--resume` und fester `--session-id`, Terminals als neue Shell)
 - [x] Status über Claude-Code-Hooks (getestet: SessionStart → UserPromptSubmit → Stop → SessionEnd)
@@ -80,6 +84,17 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
       Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
       macht es dauerhaft.
+- [x] Projektbaum bedienbarer (02.12.): Klick auf den Namen eines ausgewählten Eintrags benennt ihn um (verzögert,
+      Doppelklick geht weiter). Verschieben: Ablegen auf einem Projekt = in dessen Ordner, Ablageleiste „oberste Ebene“
+      beim Ziehen, zugeklappte Ordner klappen beim Verweilen auf, ungültige Ziele werden nicht hervorgehoben.
+      Rechtsklick-Menü: Umbenennen, Farbe …, Eine Ebene höher, Verschieben nach (alle Ordner), Löschen. Beim
+      Zusammenführen mit den Projektfarben (die vorher direkt per Rechtsklick kamen) wurde die Farbwahl ein Menüeintrag;
+      „Übersicht“ als Ablageziel für die oberste Ebene aus main bleibt erhalten.
+      Entscheidungen: Umbenennen per Klick erst nach 0,45 s, damit ein Doppelklick nicht doppelt auslöst; Ablagezone
+      wird erst nach dem Drag-Start eingeblendet, weil WebKit sonst das Ziehen abbrechen kann. Nur Frontend (`Sidebar.tsx`).
+      **Noch offen:** in der App (`npm run app:dev`) ausprobieren – bisher nur per `tsc`, `vite build` und `cargo check` geprüft. Grenzen: Reihenfolge
+      bleibt alphabetisch (Ordner vor Projekten), kein manuelles Sortieren; Menühöhe wird geschätzt, um am unteren
+      Fensterrand nicht abgeschnitten zu werden; keine Tastaturbedienung (Enter/F2) zum Umbenennen.
 - [x] Kanban: Rückfragen mit Auswahl direkt auf der Karte (02.12.): Fragen und Optionen aus `AskUserQuestion`
       (auch mehrere Fragen, Einfach-/Mehrfachauswahl) stehen auf der Karte und über dem Terminal der Aufgabe.
       Antworten weiterhin im Terminal; Antworten per Klick wäre ein möglicher nächster Schritt.
@@ -106,18 +121,21 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Einstellungsdialog verlinkt bei heruntergeladenen Versionen auf die Releases.
       Landingpage `website/ai-cockpit.html`: Installieren mit Abschnitten „Mac“ und „Windows 10/11“ (Anker `#windows`), Windows-Button verlinkt auf
       GitHub-Releases (inzwischen ersetzt, s. „Windows-Download auf der Website repariert“), FAQ/Metadaten auf „macOS und Windows“. Im Browser geprüft (schmal).
-      **Noch offen:** erstes Release auslösen (`git tag v0.1.0 && git push origin v0.1.0`) und Lauf prüfen; danach die
-      geänderte Landingpage ins Website-Repo kopieren (`website/README.md`, Schritt 1).
+      Erstes Release ausgelöst: `v0.1.1` (s. u.).
 - [x] Windows-Download auf der Website repariert (02.12.): Der Button zeigte auf
       `github.com/…/releases/latest/download/AI-Cockpit-Windows-Setup.exe` → **404**, weil es noch kein Release gibt
       (Workflow und `main` sind nicht auf GitHub gepusht); zudem war die Live-Seite noch die alte Fassung ohne Windows.
       Jetzt wie beim Mac über comanu.de: `scripts/release.sh` holt den Installer aus dem GitHub-Release (oder
       `--windows <exe>`), lädt ihn als `AI-Cockpit-<Version>-windows-setup.exe` hoch und trägt `WIN_FILE` in `latest.txt` ein.
       Die Seite zeigt den Button nur, wenn `WIN_FILE` da ist, sonst „wird gerade bereitgestellt“.
-      **Noch offen:** `main` + Tag `v0.1.0` pushen (von Christian freigegeben; der Push aus Claude Code heraus wurde von
-      der Rechteprüfung blockiert, deshalb von Hand: `git push origin main`, `git tag v0.1.0 main && git push origin v0.1.0`),
-      Workflow-Lauf prüfen (erster Lauf überhaupt, Windows-Build ungetestet), dann `scripts/release.sh --upload`,
-      Seite ins Website-Repo kopieren und pushen (`website/README.md`), Button auf comanu.de prüfen.
+      **Erledigt (02.12.):** Release **0.1.1** – Tag `v0.1.1` auf GitHub, erster Workflow-Lauf: Windows-Build grün
+      (NSIS, ~8 Min.). Installer per `scripts/release.sh --upload --windows <exe>` auf comanu.de, Seite im Website-Repo
+      (Commit `ccd740d`). Live: `latest.txt` mit `WIN_FILE`, Button „Für Windows herunterladen“ statt Hinweis.
+      Entscheidung: neue Version 0.1.1 statt Windows zu 0.1.0 nachzureichen (gleicher Quellstand für beide Pakete).
+      Tag sitzt auf dem Kanban-Branch-Commit (kommt per `merge --no-ff` unverändert nach `main`). GitHub-Release v0.1.1
+      enthält zusätzlich `.dmg` und `.exe`. Ablauf/Abkürzung: `website/README.md`, „Neue Version veröffentlichen“.
+      Offen: Installer auf einem echten Windows-PC testen; der Kanban-Branch liegt noch auf GitHub (kann gelöscht
+      werden); Workflow-Warnung „Node.js 20 deprecated“ (Actions `@v4` bei Gelegenheit anheben).
       Grenze: Der Windows-Installer ist unsigniert (SmartScreen-Hinweis bleibt).
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
@@ -130,7 +148,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Unterschied (kein Review, kein Push) war nicht erkennbar. „Abschließen“ bleibt der hervorgehobene Hauptbutton,
       „Nur zusammenführen“ ist eine kleine, unterstrichene Nebenoption (CSS-Klasse `subtle`). Ablauf unverändert.
 - [x] Projekte farblich markieren (02.12.): Farbe je Ordner/Projekt (`color` in `projects.json`, 11 feste Farben),
-      Auswahl per Rechtsklick im Baum oder in der Projekt-/Ordneransicht, Projekte erben die Farbe ihres Ordners.
+      Auswahl per Rechtsklick → „Farbe …“ im Baum oder in der Projekt-/Ordneransicht, Projekte erben die Farbe ihres Ordners.
       Sichtbar am Baumsymbol, als Streifen an Sitzungs- und Archivzeilen, im Kopf der Sitzung und in der
       Kanban-Gesamtübersicht als eingefärbtes Projektsymbol (kein Streifen, den nutzt dort die Spalte „Rückfrage“).
       Noch nicht in der Menüleiste (Sitzungsmenü; die Tauri-Menüs bieten keine Textfarben).

@@ -18,14 +18,21 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 - **Erstes Projekt:** Bei leerem Cockpit startet der Assistent „Neues Projekt“ (Bereich → Name → Ordner →
   Zusammenfassung). Am Ende kann Claude direkt gestartet werden.
 - **Weitere:** unten links „+ Ordner“ bzw. „+ Projekt“. Neues landet im gerade gewählten Ordner.
-- **Umbenennen:** Doppelklick auf den Eintrag. **Verschieben:** per Ziehen auf einen Ordner (hinein), auf ein Projekt (in dessen Ordner) oder auf die oberste Ebene: in den freien Bereich des Baums, auf ein Projekt der obersten Ebene oder auf „Übersicht“.
-- **Farbe:** Rechtsklick auf einen Ordner oder ein Projekt im Baum, oder „Farbe“ in der Projekt-/Ordneransicht.
+- **Umbenennen:** Eintrag auswählen und dann noch einmal auf den Namen klicken (wie im Finder), per Doppelklick
+  oder per Rechtsklick → „Umbenennen“. Enter übernimmt, Escape bricht ab.
+- **Verschieben:** Eintrag ziehen und
+  - auf einem **Ordner** ablegen → landet darin (zugeklappte Ordner klappen auf, wenn man kurz darüber verweilt),
+  - auf einem **Projekt** ablegen → landet im selben Ordner wie dieses Projekt,
+  - auf der Leiste **„Hier ablegen: oberste Ebene“** (erscheint beim Ziehen oben im Baum), auf **„Übersicht“** oder
+    im freien Bereich → oberste Ebene.
+  Ohne Ziehen: **Rechtsklick** → „Eine Ebene höher“ oder „Verschieben nach“ mit der Liste aller Ordner.
+- **Farbe:** Rechtsklick auf einen Ordner oder ein Projekt im Baum → „Farbe …“, oder „Farbe“ in der Projekt-/Ordneransicht.
   Projekte ohne eigene Farbe erben die ihres Ordners (z. B. alle Projekte von „Kunde A“ blau). Die Farbe erscheint am
   Symbol im Baum, als Streifen links an jeder Sitzung und jedem Archiveintrag (Übersicht, Ordner, Projekt) und als Punkt
   im Kopf der geöffneten Sitzung. In der Kanban-Gesamtübersicht ist das Projektsymbol auf jeder Karte eingefärbt.
   Das Feld ✕ entfernt die eigene Farbe.
 - **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
-  ✕ löst die Verknüpfung (auf der Festplatte wird nichts gelöscht).
+  ✕ löst die Verknüpfung nach einer Rückfrage (auf der Festplatte wird nichts gelöscht).
 - **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.
 
 ## 3. Sitzungen
