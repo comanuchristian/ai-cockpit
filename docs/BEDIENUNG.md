@@ -154,6 +154,10 @@ das Fenster wieder nach vorne kommt). Dann erscheint unten links **„⬆ Update
 3. Beim Neustart beendet sich die App, die neue Version ersetzt die alte, und sie startet wieder. Laufende Sitzungen
    werden gespeichert und fortgesetzt; ein gerade laufender Arbeitsschritt von Claude bricht allerdings ab.
 
+Das gilt für eine aus dem Quellcode gebaute App. Wer AI-Cockpit mit dem Installationsbefehl
+(`curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash`) installiert hat, aktualisiert, indem er den Befehl erneut
+ausführt. Läuft die App dabei, fragt das Skript, ob es sie beenden darf; Sitzungen werden fortgesetzt.
+
 Manuell: ⚙ → „Version“ → „Nach Updates suchen“. Schlägt der Austausch fehl, bleibt die alte Version erhalten.
 In der Entwicklungsversion (`npm run app:dev`) gibt es das nicht, sie aktualisiert sich selbst.
 

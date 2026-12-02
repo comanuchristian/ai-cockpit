@@ -17,6 +17,18 @@ Lebensbereichen sortiert, und ein Projekt kann aus **mehreren Ordnern** bestehen
 
 **Dokumentation:** [Bedienung](docs/BEDIENUNG.md) · [Architektur](docs/ARCHITEKTUR.md) · [Roadmap](docs/ROADMAP.md)
 
+## Installation (macOS)
+Im Terminal:
+
+```bash
+curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash
+```
+
+Das Skript lädt die aktuelle Version (Apple Silicon und Intel), prüft die Prüfsumme und legt die App nach
+`/Applications`. Aktualisieren: denselben Befehl erneut ausführen. Voraussetzung ist
+[Claude Code](https://docs.anthropic.com/de/docs/claude-code/overview). Mehr dazu und Download als ZIP:
+[comanu.de/ai-cockpit](https://comanu.de/ai-cockpit).
+
 ## Funktionen (v0.1)
 - **Projektbaum wie ein Dateisystem:** Ordner beliebig verschachteln, per Drag & Drop verschieben, per Doppelklick umbenennen.
 - **Projekte mit mehreren verknüpften Ordnern.** Der erste Ordner ist das Arbeitsverzeichnis, die weiteren werden Claude per `--add-dir` freigegeben.
@@ -54,6 +66,7 @@ npm install
 npm run app:dev       # Entwicklungsversion „AI-Cockpit (dev)“
 npm run app:build     # Produktivversion als .app in src-tauri/target/release/bundle/macos
 npm run tauri build   # alle Pakete (.app / .dmg)
+scripts/release.sh    # Universal-App als ZIP + latest.txt für das Installationsskript (siehe website/README.md)
 cd src-tauri && cargo test   # Tests des Rust-Kerns
 ```
 

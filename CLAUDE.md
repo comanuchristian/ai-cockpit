@@ -39,6 +39,8 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt (Umschalter Liste/Kanban) |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns |
+| `website/` | Landingpage comanu.de/ai-cockpit + `ai-cockpit/install.sh`; Einbau in die Website: `website/README.md` |
+| `scripts/release.sh` | Release: Universal-App als ZIP + `latest.txt` (`--upload` lädt auf den Server) |
 
 ## Befehle
 ```bash

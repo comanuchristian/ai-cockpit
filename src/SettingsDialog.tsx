@@ -102,7 +102,9 @@ export function SettingsDialog({
               Entwicklungsversion – sie aktualisiert sich über <code>npm run app:dev</code> selbst.
             </p>
           ) : update && !update.sourceFound ? (
-            <p className="muted small">Quellcode nicht gefunden ({update.sourceDir}), Aktualisieren nicht möglich.</p>
+            <p className="muted small">
+              Installierte Version ohne Quellcode. Neue Versionen: den Installationsbefehl erneut ausführen.
+            </p>
           ) : (
             <div className="actions" style={{ alignItems: "center" }}>
               <span className="muted small" style={{ flex: 1 }}>
