@@ -2,6 +2,8 @@ import { ReactNode, useState } from "react";
 import { TreeNode, SessionInfo, isDescendant } from "./api";
 import { shortcut } from "./platform";
 import { Icon } from "./Icons";
+import { effectiveColor } from "./colors";
+import { ColorPopover } from "./ColorPicker";
 
 interface Props {
   nodes: TreeNode[];
@@ -10,6 +12,7 @@ interface Props {
   onSelect: (id: string | null) => void;
   onAdd: (kind: "group" | "project", parentId: string | null) => void;
   onRename: (id: string, name: string) => void;
+  onColor: (id: string, color: string | null) => void;
   onMove: (id: string, parentId: string | null) => void;
   onDelete: (id: string) => void;
   onSettings: () => void;
@@ -40,6 +43,7 @@ export function Sidebar(p: Props) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const [colorMenu, setColorMenu] = useState<{ id: string; x: number; y: number } | null>(null);
 
   const children = (parentId: string | null) =>
     p.nodes
@@ -86,6 +90,7 @@ export function Sidebar(p: Props) {
   const renderNode = (n: TreeNode, depth: number) => {
     const isGroup = n.kind === "group";
     const open = !collapsed[n.id];
+    const color = effectiveColor(p.nodes, n.id);
     return (
       <div key={n.id}>
         <div
@@ -105,6 +110,10 @@ export function Sidebar(p: Props) {
           onDrop={(e) => drop(dropTarget(n), e)}
           onClick={() => p.onSelect(n.id)}
           onDoubleClick={() => setEditing(n.id)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setColorMenu({ id: n.id, x: e.clientX, y: e.clientY });
+          }}
         >
           <span
             className="twisty"
@@ -115,7 +124,9 @@ export function Sidebar(p: Props) {
           >
             {isGroup && <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />}
           </span>
-          <span className="icon"><Icon name={isGroup ? "folder" : "project"} /></span>
+          <span className="icon" style={color ? { color } : undefined}>
+            <Icon name={isGroup ? "folder" : "project"} />
+          </span>
           {editing === n.id ? (
             <input
               autoFocus
@@ -141,10 +152,22 @@ export function Sidebar(p: Props) {
   };
 
   const selected = p.nodes.find((n) => n.id === p.selectedId);
+  const menuNode = colorMenu && p.nodes.find((n) => n.id === colorMenu.id);
   const parentForNew = selected ? (selected.kind === "group" ? selected.id : selected.parentId) : null;
 
   return (
     <aside className="sidebar">
+      {colorMenu && menuNode && (
+        <ColorPopover
+          x={colorMenu.x}
+          y={colorMenu.y}
+          title={menuNode.name}
+          value={menuNode.color}
+          inherited={effectiveColor(p.nodes, menuNode.parentId)}
+          onChange={(c) => p.onColor(menuNode.id, c)}
+          onClose={() => setColorMenu(null)}
+        />
+      )}
       <div
         className={
           "tree-row overview-row" +
@@ -191,7 +214,7 @@ export function Sidebar(p: Props) {
           <Icon name="settings" />
         </button>
       </div>
-      <div className="hint">Doppelklick = umbenennen · Ziehen = verschieben (auf „Übersicht“ = oberste Ebene)</div>
+      <div className="hint">Doppelklick = umbenennen · Rechtsklick = Farbe · Ziehen = verschieben (auf „Übersicht“ = oberste Ebene)</div>
     </aside>
   );
 }
