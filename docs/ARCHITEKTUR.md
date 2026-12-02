@@ -259,6 +259,6 @@ Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 1
 ## Tests
 
 ```bash
-cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck
+cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json
 npx tsc --noEmit             # Typprüfung der Oberfläche
 ```
