@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArchiveEntry, daysFromNow, fmtDate, nodePath, nowSec, TreeNode, DAY } from "./api";
+import { effectiveColor } from "./colors";
 import { Icon } from "./Icons";
 
 interface Props {
@@ -22,8 +23,12 @@ function ago(ts: number): string {
 
 /** Ein archivierter Eintrag mit Wiedervorlage-Infos und Aktionen. */
 function Entry({ e, p }: { e: ArchiveEntry; p: Props }) {
+  const color = effectiveColor(p.nodes, e.projectId);
   return (
-    <div className={"archive-entry" + (e.due ? " due" : "")}>
+    <div
+      className={"archive-entry" + (e.due ? " due" : "") + (color ? " colored" : "")}
+      style={color ? ({ "--pc": color } as React.CSSProperties) : undefined}
+    >
       <div className="session-main">
         <div className="session-title">
           <Icon name={e.due ? "alarm" : "archive"} />

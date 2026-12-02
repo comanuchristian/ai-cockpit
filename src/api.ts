@@ -9,6 +9,8 @@ export interface TreeNode {
   name: string;
   folders: string[];
   order: number;
+  /** Farbmarkierung (Schlüssel aus colors.ts), fehlt = keine eigene Farbe */
+  color?: string | null;
 }
 
 export type Status = "starting" | "working" | "waiting" | "needs_input" | "exited";
