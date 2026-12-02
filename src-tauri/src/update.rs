@@ -6,6 +6,9 @@
 //! 2. Neu starten: Ein kleines Skript wartet, bis die App beendet ist, ersetzt das
 //!    .app-Paket und startet es. Die Sitzungen werden dabei gespeichert und fortgesetzt.
 //!
+//! Nur auf macOS (das Paket-Tauschen ist auf .app-Pakete zugeschnitten). Auf Windows
+//! meldet die App nie ein Update; dort neu bauen und den Installer ausführen.
+//!
 //! Später kommt für die Community ein Update über GitHub Releases dazu.
 
 use crate::source_hash::{source_files, source_hash};
@@ -24,6 +27,8 @@ const BUILD_HASH: &str = env!("AI_COCKPIT_SOURCE_HASH");
 const BUILT_AT: &str = env!("AI_COCKPIT_BUILT_AT");
 /// So viele Zeilen der Bauausgabe bleiben für die Anzeige erhalten.
 const LOG_LINES: usize = 200;
+/// Aktualisieren per Button gibt es nur auf macOS.
+const SUPPORTED: bool = cfg!(target_os = "macos");
 
 #[derive(Default)]
 struct BuildState {
@@ -84,7 +89,7 @@ fn info(available: bool, changed_files: usize) -> UpdateInfo {
 pub async fn check_update() -> UpdateInfo {
     tauri::async_runtime::spawn_blocking(|| {
         let root = Path::new(SOURCE_DIR);
-        if cfg!(debug_assertions) || !root.join("src-tauri").is_dir() {
+        if cfg!(debug_assertions) || !SUPPORTED || !root.join("src-tauri").is_dir() {
             return info(false, 0);
         }
         let available = source_hash(root) != BUILD_HASH;
@@ -125,6 +130,9 @@ pub fn start_update(app: AppHandle) -> Result<(), String> {
     if cfg!(debug_assertions) {
         return Err("In der Entwicklungsversion nicht verfügbar.".into());
     }
+    if !SUPPORTED {
+        return Err("Aktualisieren per Button gibt es bisher nur auf macOS.".into());
+    }
     {
         let mut b = BUILD.lock().unwrap();
         if b.building {
@@ -152,7 +160,7 @@ pub fn start_update(app: AppHandle) -> Result<(), String> {
 }
 
 fn build(app: &AppHandle) -> Result<PathBuf, String> {
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+    let shell = crate::platform::login_shell();
     // Login-Shell für PATH (npm); Rust-Werkzeuge sicherheitshalber dazuladen.
     let script = r#"[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"; npm install --no-audit --no-fund && npm run app:build"#;
     push_log(app, format!("$ npm install && npm run app:build   (in {SOURCE_DIR})"));

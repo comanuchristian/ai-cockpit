@@ -138,17 +138,24 @@ impl Archive {
 // ---------- Claude im Hintergrund fragen ----------
 
 /// Startet `claude -p` auf einer Kopie des Gesprächs und gibt den Antworttext zurück.
-/// Läuft über die Login-Shell, damit `claude` wie im Terminal gefunden wird.
+/// Läuft über die Login-Shell, damit `claude` wie im Terminal gefunden wird (Windows: direkt).
 /// Schreibende Werkzeuge sind gesperrt; es wird nichts gespeichert.
 pub fn ask_claude(folders: &[String], claude_id: &str, prompt: &str, timeout: Duration) -> Result<String, String> {
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     let cwd = folders
         .first()
         .cloned()
-        .or_else(|| std::env::var("HOME").ok())
+        .or_else(crate::platform::home_dir)
         .unwrap_or_else(|| "/".into());
-    let mut cmd = Command::new(shell);
-    cmd.args(["-l", "-c", r#"exec claude "$@""#, "claude", "-p"])
+    #[cfg(not(windows))]
+    let mut cmd = {
+        let mut c = Command::new(crate::platform::login_shell());
+        c.args(["-l", "-c", r#"exec claude "$@""#, "claude"]);
+        c
+    };
+    #[cfg(windows)]
+    let mut cmd = Command::new(crate::platform::claude_program());
+    crate::platform::no_console_window(&mut cmd);
+    cmd.arg("-p")
         .args(["--resume", claude_id, "--fork-session", "--no-session-persistence"])
         .args(["--output-format", "json"])
         .args(["--disallowedTools", "Edit", "Write", "NotebookEdit"]);
