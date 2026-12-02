@@ -74,6 +74,8 @@ export interface Task {
   branch: string | null;
   baseBranch: string | null;
   merged: boolean;
+  /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
+  hasChanges: boolean;
 }
 
 /** Stand der Aktualisierung (siehe src-tauri/src/update.rs) */
@@ -130,9 +132,9 @@ export const api = {
     invoke<void>("update_task", { id, title, description }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
-  /** Ersten Commit im Repo der Aufgabe anlegen (Fehler "NO_COMMIT" von startTask). */
-  initialCommit: (id: string) => invoke<string>("initial_commit", { id }),
   mergeTask: (id: string) => invoke<string>("merge_task", { id }),
+  /** Claude in der Aufgabe die Konflikte lösen lassen (Fehler "MERGE_CONFLICT:…" von mergeTask). */
+  resolveConflicts: (id: string, files: string[]) => invoke<void>("resolve_conflicts", { id, files }),
   deleteTask: (id: string) => invoke<void>("delete_task", { id }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   startUpdate: () => invoke<void>("start_update"),
@@ -187,7 +189,8 @@ export function isDescendant(nodes: TreeNode[], id: string, ancestorId: string):
 }
 
 export function shortPath(p: string): string {
-  return p.replace(/^\/Users\/[^/]+/, "~");
+  // macOS /Users/<name>, Windows C:\Users\<name> → ~
+  return p.replace(/^\/Users\/[^/]+/, "~").replace(/^[A-Za-z]:[\\/]Users[\\/][^\\/]+/i, "~");
 }
 
 export const DAY = 86400;
