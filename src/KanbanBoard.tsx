@@ -3,6 +3,7 @@ import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey } from "./platform";
+import { Icon } from "./Icons";
 
 type Column = "open" | "working" | "question" | "review" | "done";
 
@@ -54,20 +55,7 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
 
   const start = (t: Task) =>
     run(t.id, async () => {
-      try {
-        await api.startTask(t.id);
-      } catch (e) {
-        if (e !== "NO_COMMIT") throw e;
-        // Worktree braucht einen Commit: anbieten, ihn selbst anzulegen.
-        const ok = await ask(
-          "Das Repository hat noch keinen Commit. Für einen eigenen Arbeitszweig (Worktree) braucht es mindestens einen.\n\n" +
-            "Jetzt einen ersten Commit „Erster Stand“ mit allen Dateien anlegen? Was in .gitignore steht, bleibt draußen.",
-          { title: "Erster Commit", kind: "info", okLabel: "Commit anlegen", cancelLabel: "Abbrechen" }
-        );
-        if (!ok) return;
-        await api.initialCommit(t.id);
-        await api.startTask(t.id);
-      }
+      await api.startTask(t.id);
       setSelected(t.id);
     });
 
@@ -79,7 +67,27 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
         { title: "Zusammenführen", kind: "info" }
       );
       if (!ok) return;
-      const msg = await api.mergeTask(t.id);
+      let msg: string;
+      try {
+        msg = await api.mergeTask(t.id);
+      } catch (e) {
+        const err = String(e);
+        if (!err.startsWith("MERGE_CONFLICT:")) throw e;
+        // Konflikt: Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen lassen.
+        const files = err.slice("MERGE_CONFLICT:".length).split("\n").filter(Boolean);
+        const fix = await ask(
+          "Die Aufgabe lässt sich nicht automatisch übernehmen: Seit ihrem Start wurden dieselben Stellen auch im " +
+            "Haupt-Repository geändert (Konflikt). Es wurde nichts verändert.\n\nBetroffen:\n" +
+            files.map((f) => `• ${f}`).join("\n") +
+            "\n\nSoll Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen? " +
+            "Danach noch einmal „Übernehmen“.",
+          { title: "Konflikt beim Übernehmen", kind: "warning", okLabel: "Claude lösen lassen", cancelLabel: "Abbrechen" }
+        );
+        if (!fix) return;
+        await api.resolveConflicts(t.id, files);
+        setSelected(t.id);
+        return;
+      }
       await message(msg, { title: "Zusammengeführt" });
     });
 
@@ -109,31 +117,31 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
         </div>
         {t.description && <div className="kanban-card-desc">{t.description}</div>}
         <div className="kanban-card-meta">
-          {t.branch && !t.merged && <span title={t.worktree ?? ""}>⎇ {t.branch.replace("ai-cockpit/", "")}</span>}
-          {t.merged && <span>✓ zusammengeführt</span>}
+          {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
+          {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
           {t.state !== "open" && !t.branch && !t.merged && <span>ohne Worktree</span>}
         </div>
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === t.id && <span className="muted small">…</span>}
           {col === "open" && (
             <button className="primary" onClick={() => start(t)}>
-              ▶ Starten
+              <Icon name="play" /> Starten
             </button>
           )}
-          {col === "review" && !s && t.state === "started" && <button onClick={() => start(t)}>▶ Weiter</button>}
-          {col === "review" && t.worktree && <button onClick={() => merge(t)}>⤵ Übernehmen</button>}
+          {col === "review" && !s && t.state === "started" && <button onClick={() => start(t)}><Icon name="play" /> Weiter</button>}
+          {col === "review" && t.worktree && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
           {col === "review" && (
-            <button onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}>✓ Erledigt</button>
+            <button onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}><Icon name="check" /> Erledigt</button>
           )}
-          {col === "done" && !t.merged && t.worktree && <button onClick={() => merge(t)}>⤵ Übernehmen</button>}
+          {col === "done" && !t.merged && t.worktree && <button onClick={() => merge(t)}><Icon name="merge" /> Übernehmen</button>}
           {col === "done" && (
-            <button onClick={() => run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"))}>
-              ↺
+            <button title="Wieder öffnen" onClick={() => run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"))}>
+              <Icon name="undo" />
             </button>
           )}
           {col !== "working" && col !== "question" && (
             <button className="danger" title="Löschen" onClick={() => remove(t)}>
-              ✕
+              <Icon name="x" />
             </button>
           )}
         </div>
@@ -184,16 +192,16 @@ export function KanbanBoard({ project, tasks, sessions }: Props) {
             <strong className="kanban-detail-title">{task.title}</strong>
             <span className="muted small">
               {session ? STATUS_LABEL[session.status] : task.state === "open" ? "nicht gestartet" : "Sitzung beendet"}
-              {task.branch && !task.merged && <> · ⎇ {task.branch}</>}
+              {task.branch && !task.merged && <> · <Icon name="branch" /> {task.branch}</>}
             </span>
             <span style={{ flex: 1 }} />
             {session && running && (
               <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(session.id, session.title)}>
-                ⧉
+                <Icon name="window" />
               </button>
             )}
             <button title="Schließen" onClick={() => setSelected(null)}>
-              ✕
+              <Icon name="x" />
             </button>
           </div>
           {running ? (
@@ -244,7 +252,7 @@ function NewTask(p: {
           Anlegen
         </button>
         <button className="primary" disabled={!title.trim()} onClick={() => p.onCreate(title, desc, true)}>
-          ▶ Anlegen &amp; starten
+          <Icon name="play" /> Anlegen &amp; starten
         </button>
         <button onClick={p.onCancel}>Abbrechen</button>
       </div>
@@ -277,7 +285,7 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
         </button>
         {task.state !== "done" && (
           <button className="primary" disabled={busy} onClick={onStart}>
-            {task.state === "open" ? "▶ Starten" : "▶ Sitzung fortsetzen"}
+            <Icon name="play" /> {task.state === "open" ? "Starten" : "Sitzung fortsetzen"}
           </button>
         )}
       </div>

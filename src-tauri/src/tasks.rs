@@ -140,17 +140,24 @@ pub fn slug(title: &str) -> String {
     if out.is_empty() { "aufgabe".into() } else { out }
 }
 
-/// Fehlerkennung für die Oberfläche: Repo ohne Commit. Sie bietet dann `initial_commit` an.
-pub const NO_COMMIT: &str = "NO_COMMIT";
+/// Ersten Commit „Erster Stand“ anlegen (alle Dateien außer den per .gitignore ausgeschlossenen),
+/// damit ein Worktree möglich ist. Ist keine Git-Identität eingerichtet, wird eine neutrale benutzt.
+fn initial_commit(repo: &str) -> Result<(), String> {
+    git(repo, &["add", "-A"])?;
+    let has_identity = git(repo, &["config", "user.name"]).is_ok() && git(repo, &["config", "user.email"]).is_ok();
+    let mut args: Vec<&str> = vec![];
+    if !has_identity {
+        args.extend(["-c", "user.name=AI-Cockpit", "-c", "user.email=ai-cockpit@localhost"]);
+    }
+    args.extend(["commit", "--allow-empty", "-q", "-m", "Erster Stand"]);
+    git(repo, &args).map_err(|e| format!("Erster Commit fehlgeschlagen: {e}"))?;
+    Ok(())
+}
 
 /// Legt den Worktree an. Gibt (repo, worktree, branch, base, Arbeitsordner im Worktree) zurück,
 /// oder None, wenn der Ordner kein Git-Repo ist.
 fn create_worktree(task: &Task, workdir: &str) -> Result<Option<(String, String, String, String, String)>, String> {
     let Ok(repo) = git(workdir, &["rev-parse", "--show-toplevel"]) else { return Ok(None) };
-    let base = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "HEAD".into());
-    if git(&repo, &["rev-parse", "--verify", "HEAD"]).is_err() {
-        return Err(NO_COMMIT.into());
-    }
     let name = format!("{}-{}", slug(&task.title), &task.id[..6]);
     let branch = format!("ai-cockpit/{name}");
     let wt = Path::new(&repo).join(".worktrees").join(&name);
@@ -165,6 +172,12 @@ fn create_worktree(task: &Task, workdir: &str) -> Result<Option<(String, String,
             let _ = fs::write(&path, format!("{cur}{}/.worktrees/\n", if cur.ends_with('\n') || cur.is_empty() { "" } else { "\n" }));
         }
     }
+    // Ein Worktree braucht mindestens einen Commit: fehlt er, automatisch anlegen
+    // (erst nach dem Eintrag in info/exclude, damit .worktrees nie mitcommittet wird).
+    if git(&repo, &["rev-parse", "--verify", "HEAD"]).is_err() {
+        initial_commit(&repo)?;
+    }
+    let base = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "HEAD".into());
     git(&repo, &["worktree", "add", "-b", &branch, &wt_s])?;
 
     // War das Arbeitsverzeichnis ein Unterordner des Repos, denselben Unterordner im Worktree nehmen.
@@ -319,27 +332,55 @@ pub fn start_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
     Ok(info)
 }
 
-/// Ersten Commit im Repo des Aufgabenprojekts anlegen (alle Dateien außer den per
-/// .gitignore ausgeschlossenen), damit ein Worktree möglich ist. Nur nach Rückfrage aufrufen.
+/// Fehlerkennung für die Oberfläche: Konflikte beim Zusammenführen. Danach folgen die
+/// betroffenen Dateien, eine pro Zeile. Die Oberfläche bietet dann `resolve_conflicts` an.
+pub const MERGE_CONFLICT: &str = "MERGE_CONFLICT:";
+
+/// Auftrag an Claude, den Stand des Ziel-Branches in den Aufgaben-Branch zu holen und
+/// die Konflikte zu lösen. Eine Zeile, damit sie als eine Eingabe im Terminal ankommt.
+fn conflict_prompt(target: &str, files: &[String]) -> String {
+    format!(
+        "Das Zusammenführen dieser Aufgabe in „{target}“ scheitert an Konflikten in: {}. \
+         Bitte hol den aktuellen Stand mit `git merge {target}` in deinen Branch, löse die Konflikte so, \
+         dass die Änderungen beider Seiten erhalten bleiben, prüf, ob alles noch baut und funktioniert, \
+         und committe dann. Kurze Rückmeldung, wenn du fertig bist.",
+        files.join(", ")
+    )
+}
+
+/// Claude in der Sitzung der Aufgabe die Konflikte lösen lassen. Läuft die Sitzung nicht,
+/// wird sie gestartet bzw. fortgesetzt; der Auftrag geht raus, sobald Claude bereit ist.
 #[tauri::command]
-pub fn initial_commit(state: State<AppState>, id: String) -> Result<String, String> {
+pub fn resolve_conflicts(app: AppHandle, state: State<AppState>, id: String, files: Vec<String>) -> Result<(), String> {
     let t = state.tasks.lock().unwrap().get(&id)?;
-    let workdir = state
-        .store
-        .lock()
-        .unwrap()
-        .project(&t.project_id)
-        .and_then(|p| p.folders.first().cloned())
-        .ok_or("Projekt hat keinen Ordner")?;
-    let repo = git(&workdir, &["rev-parse", "--show-toplevel"]).map_err(|_| "Kein Git-Repository".to_string())?;
-    if git(&repo, &["rev-parse", "--verify", "HEAD"]).is_ok() {
-        return Ok("Das Repository hat bereits einen Commit.".into());
-    }
-    git(&repo, &["add", "-A"])?;
-    let files = git(&repo, &["diff", "--cached", "--name-only"])?.lines().count();
-    git(&repo, &["commit", "--allow-empty", "-m", "Erster Stand"])
-        .map_err(|e| format!("Commit fehlgeschlagen: {e}"))?;
-    Ok(format!("Erster Commit mit {files} Dateien angelegt."))
+    let repo = t.repo.clone().ok_or("Diese Aufgabe hat keinen Worktree.")?;
+    let target = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "main".into());
+    let prompt = conflict_prompt(&target, &files);
+    let info = start_task(app, state.clone(), id)?;
+    let sessions = state.sessions.clone();
+    std::thread::spawn(move || {
+        use crate::sessions::Status;
+        // Bis zu 10 Minuten warten, bis Claude auf eine Eingabe wartet. Nie in eine offene
+        // Rückfrage hineinschreiben; kommt Claude nicht dorthin, entfällt der Auftrag.
+        let mut ready = false;
+        for _ in 0..1200 {
+            match sessions.meta(&info.id).map(|(i, _)| i.status) {
+                Some(Status::Waiting) => {
+                    ready = true;
+                    break;
+                }
+                Some(Status::Exited) | None => return,
+                _ => std::thread::sleep(std::time::Duration::from_millis(500)),
+            }
+        }
+        if !ready {
+            return;
+        }
+        let _ = sessions.write(&info.id, &prompt);
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        let _ = sessions.write(&info.id, "\r");
+    });
+    Ok(())
 }
 
 /// Branch der Aufgabe ins Haupt-Repo zusammenführen und Worktree aufräumen.
@@ -357,9 +398,28 @@ pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<
     }
     let target = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_default();
     let msg = format!("Kanban-Aufgabe zusammengeführt: {}", t.title);
-    if let Err(e) = git(&repo, &["merge", "--no-ff", "-m", &msg, &branch]) {
+    let mut cmd = Command::new("git");
+    crate::platform::no_console_window(&mut cmd);
+    let out = cmd
+        .arg("-C")
+        .arg(&repo)
+        .args(["merge", "--no-ff", "-m", &msg, &branch])
+        .output()
+        .map_err(|e| format!("git nicht gefunden: {e}"))?;
+    if !out.status.success() {
+        // Git meldet Konflikte auf stdout, andere Fehler auf stderr: beides auswerten.
+        let conflicts = git(&repo, &["diff", "--name-only", "--diff-filter=U"]).unwrap_or_default();
         let _ = git(&repo, &["merge", "--abort"]);
-        return Err(format!("Zusammenführen nicht möglich (nichts geändert):\n{e}"));
+        if !conflicts.is_empty() {
+            return Err(format!("{MERGE_CONFLICT}{conflicts}"));
+        }
+        let detail = [out.stderr, out.stdout]
+            .iter()
+            .map(|b| String::from_utf8_lossy(b).trim().to_string())
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        return Err(format!("Zusammenführen nicht möglich (nichts geändert):\n{detail}"));
     }
     // Aufräumen: Sitzung beenden, Worktree und Branch entfernen
     if let Some(sid) = &t.session_id {
@@ -432,6 +492,28 @@ mod tests {
         fs::create_dir_all(&plain).unwrap();
         assert!(create_worktree(&task, &plain.to_string_lossy()).unwrap().is_none());
         let _ = fs::remove_dir_all(&plain);
+    }
+
+    #[test]
+    fn worktree_ohne_commit() {
+        let dir = std::env::temp_dir().join(format!("aic-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let d = dir.to_string_lossy().to_string();
+        git(&d, &["init", "-q"]).unwrap();
+        fs::write(dir.join("a.txt"), "x").unwrap();
+        let task = Task {
+            id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
+            description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
+            claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
+            base_branch: None, merged: false,
+        };
+        let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
+        assert_ne!(base, "HEAD");
+        assert_eq!(git(&repo, &["log", "--format=%s"]).unwrap(), "Erster Stand");
+        assert!(Path::new(&cwd).join("a.txt").exists());
+        assert_eq!(git(&repo, &["status", "--porcelain"]).unwrap(), "");
+        git(&repo, &["worktree", "remove", &wt]).unwrap();
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

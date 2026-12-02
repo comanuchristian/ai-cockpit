@@ -125,9 +125,9 @@ export const api = {
     invoke<void>("update_task", { id, title, description }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
-  /** Ersten Commit im Repo der Aufgabe anlegen (Fehler "NO_COMMIT" von startTask). */
-  initialCommit: (id: string) => invoke<string>("initial_commit", { id }),
   mergeTask: (id: string) => invoke<string>("merge_task", { id }),
+  /** Claude in der Aufgabe die Konflikte lösen lassen (Fehler "MERGE_CONFLICT:…" von mergeTask). */
+  resolveConflicts: (id: string, files: string[]) => invoke<void>("resolve_conflicts", { id, files }),
   deleteTask: (id: string) => invoke<void>("delete_task", { id }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   startUpdate: () => invoke<void>("start_update"),
