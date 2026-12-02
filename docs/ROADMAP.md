@@ -74,7 +74,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Windows: Kanban-Worktree bei langen Pfaden (02.12.): `git worktree add` brach mit „Filename too long“ /
       „Could not reset index file to revision 'HEAD'“ ab (260-Zeichen-Grenze, Worktree liegt tiefer als das Repo).
       Git läuft unter Windows jetzt mit `core.longpaths=true` (Aufruf + Repo-Konfiguration); ein gescheiterter
-      Versuch räumt Worktree und Branch wieder ab.
+      Versuch räumt Worktree und Branch wieder ab. Reste älterer Versuche („a branch named … already exists“):
+      vorhandener Branch wird weiterverwendet, verwaister Worktree-Ordner entfernt (Test `worktree_trotz_resten_…`).
 - [x] Windows: Aktualisieren per Button (02.12., ab 0.1.2): Prüft das neueste GitHub-Release (Umleitung von
       `/releases/latest`, 15 min Zwischenspeicher), lädt `AI-Cockpit-Windows-Setup.exe` und installiert beim Neustart
       still (`/S`) per PowerShell, danach Neustart. Version auf 0.1.2 gesetzt. **Noch offen:** Test auf echtem Windows
