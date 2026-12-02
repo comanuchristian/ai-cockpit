@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TreeNode, SessionInfo, isDescendant } from "./api";
+import { shortcut } from "./platform";
 
 interface Props {
   nodes: TreeNode[];
@@ -156,7 +157,7 @@ export function Sidebar(p: Props) {
             🗑
           </button>
         )}
-        <button className="icon-btn" onClick={p.onSettings} title="Einstellungen (⌘,)">
+        <button className="icon-btn" onClick={p.onSettings} title={`Einstellungen (${shortcut(",")})`}>
           ⚙
         </button>
       </div>

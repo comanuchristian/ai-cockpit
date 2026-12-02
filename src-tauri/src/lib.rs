@@ -1,5 +1,6 @@
 mod archive;
 mod indicators;
+pub mod platform;
 mod reminders;
 mod sessions;
 mod source_hash;

@@ -30,6 +30,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Zusammenführen, Verwerfen |
+| `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
@@ -43,11 +44,13 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bauausgabe |
+| `src/platform.ts` | Mac oder nicht: Befehlstaste (⌘/Strg), Bezeichnungen |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns, Hilfsfunktionen |
 
 ## Datenablage
 
 Alles liegt im App-Datenordner `~/Library/Application Support/de.neufeld.aicockpit/`
+(Windows: `%APPDATA%\de.neufeld.aicockpit\`)
 (Dev-Version: `de.neufeld.aicockpit.dev`). JSON-Dateien werden **atomar** geschrieben (erst `*.json.tmp`, dann
 umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 
@@ -68,10 +71,17 @@ Start) und die gewählte Ansicht (Liste/Kanban) je Projekt.
 
 - Jede Sitzung ist ein **PTY** (Pseudo-Terminal, `portable-pty`) mit einer Login-Shell. Claude wird über
   `$SHELL -l -i -c 'exec claude "$@"'` gestartet, damit `PATH` wie im normalen Terminal gesetzt ist.
+  **Windows** (`platform.rs`, `session_command`): keine Login-Shell. Claude wird direkt gestartet (`claude_program`:
+  PATH mit PATHEXT, sonst `%USERPROFILE%\.local\bin\claude.exe` oder `%APPDATA%\npm\claude.cmd`), Terminals mit
+  `pwsh`/`powershell.exe -NoLogo`. Das PTY ist dort ConPTY (über `portable-pty`). Hintergrundprogramme (`git`,
+  `claude -p`) starten mit `CREATE_NO_WINDOW`, damit kein Konsolenfenster aufblitzt.
 - Claude bekommt `--settings claude-hooks.json`, `--name <Titel>`, `--session-id <neue ID>` bzw. `--resume <ID>`
   und `--add-dir` für weitere Ordner. Kanban-Aufgaben bekommen zusätzlich die Aufgabe als erste Nachricht (nach `--`).
 - **Status aus Hooks:** Jeder Hook hängt sein JSON an `$AI_COCKPIT_EVENTS` an (ohne die Variable tut er nichts, also
-  auch nicht außerhalb des Cockpits). Ein Thread pro Sitzung liest die Datei alle 400 ms (`status_for_event`):
+  auch nicht außerhalb des Cockpits). Auf macOS/Linux ist der Hook ein Shell-Einzeiler; auf Windows ruft er die App
+  selbst auf (`"C:/…/ai-cockpit.exe" --hook`). `main.rs` prüft das als Erstes (`run_hook_if_requested`), hängt stdin an
+  die Datei an und beendet sich ohne Fenster. Grund: Claude Code führt Hooks auf Windows je nach Einrichtung in Git
+  Bash oder cmd aus; der Aufruf mit Pfad in Anführungszeichen und `/` funktioniert in beiden. Ein Thread pro Sitzung liest die Datei alle 400 ms (`status_for_event`):
 
   | Hook | Status |
   |---|---|
@@ -131,6 +141,8 @@ Sichtbares geändert hat (Hooks feuern bei jedem Werkzeug):
 - Menüleisten-Titel `◆ ?n ⏰n ⟳n ✓n` und Menü (fällige Wiedervorlagen, Sitzungen nach Dringlichkeit, Öffnen, Beenden).
   Ein Klick schickt `focus-session` bzw. `show-overview` an das Hauptfenster.
 - Dock-Zahl = Rückfragen + fällige Wiedervorlagen.
+- Windows/Linux: Der Titel wird dort nicht angezeigt; das Symbol bekommt deshalb das App-Icon und die Zähler stehen im
+  Tooltip. `set_badge_count` wirkt auf Windows nicht (Fehler wird ignoriert).
 
 Mac-Mitteilungen bei Rückfrage/fertig kommen aus der Oberfläche (`notify.ts`, nur Hauptfenster, abhängig von den
 Einstellungen), Mitteilungen zu Wiedervorlagen aus dem Kern (`reminders.rs`).
@@ -149,6 +161,8 @@ Ein Test prüft, dass der eingebettete Wert zum Quellcode passt.
 - `install_update`: startet ein `/bin/sh`-Skript, das wartet, bis die App beendet ist, das laufende `.app`-Paket
   ersetzt (altes als `*.alt` zur Sicherheit, bei Fehler zurück) und es mit `open` startet. Dann `app.exit(0)`, wobei
   `kill_all` die Sitzungen für das Fortsetzen speichert.
+
+Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ein Update und `start_update` lehnt ab.
 
 Für die Community folgt später der Tauri-Updater mit signierten GitHub Releases.
 
