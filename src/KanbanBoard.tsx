@@ -4,6 +4,7 @@ import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } fr
 import { TerminalView } from "./TerminalView";
 import { modKey } from "./platform";
 import { Icon } from "./Icons";
+import { effectiveColor } from "./colors";
 
 type Column = "open" | "working" | "question" | "review" | "done";
 
@@ -43,6 +44,12 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
   // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
   const projectExists = (id: string) => nodes.some((n) => n.id === id);
+  /** Projektsymbol in der Projektfarbe (kein Streifen: den nutzt die Spalte „Rückfrage“) */
+  const projectIcon = (id: string) => (
+    <span className="ic-wrap" style={{ color: effectiveColor(nodes, id) ?? undefined }}>
+      <Icon name="project" />
+    </span>
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -154,11 +161,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
                   onOpenProject?.(t.projectId);
                 }}
               >
-                <Icon name="project" /> <span className="ellipsis">{projectName(t.projectId)}</span>
+                {projectIcon(t.projectId)} <span className="ellipsis">{projectName(t.projectId)}</span>
               </button>
             ) : (
               <span className="muted">
-                <Icon name="project" /> {projectName(t.projectId)}
+                {projectIcon(t.projectId)} {projectName(t.projectId)}
               </span>
             )}
           </div>
@@ -281,7 +288,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             <span className="muted small">
               {session ? STATUS_LABEL[session.status] : task.state === "open" ? "nicht gestartet" : "Sitzung beendet"}
               {task.branch && !task.merged && <> · <Icon name="branch" /> {task.branch}</>}
-              {overview && <> · <Icon name="project" /> {projectName(task.projectId)}</>}
+              {overview && <> · {projectIcon(task.projectId)} {projectName(task.projectId)}</>}
             </span>
             <span style={{ flex: 1 }} />
             {session && running && (

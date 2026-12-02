@@ -43,6 +43,8 @@ function loadViews(): Record<string, ViewMode> {
 import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
+import { effectiveColor } from "./colors";
+import { ColorSwatches } from "./ColorPicker";
 
 const params = new URLSearchParams(window.location.search);
 const windowSessionId = params.get("session");
@@ -502,10 +504,36 @@ export default function App() {
     );
   };
 
+  /** Farbstreifen links an Sitzungs-/Archivzeilen, wenn das Projekt eine Farbe hat. */
+  const colorStyle = (projectId: string) => {
+    const c = effectiveColor(nodes, projectId);
+    return c ? ({ "--pc": c } as React.CSSProperties) : undefined;
+  };
+
+  const setColor = (id: string, color: string | null) =>
+    persist(nodes.map((n) => (n.id === id ? { ...n, color } : n)));
+
+  /** Farbauswahl in der Projekt-/Ordneransicht */
+  const colorRow = (n: TreeNode) => (
+    <div className="color-row">
+      <span className="muted">Farbe</span>
+      <ColorSwatches
+        value={n.color}
+        inherited={effectiveColor(nodes, n.parentId)}
+        onChange={(c) => setColor(n.id, c)}
+      />
+    </div>
+  );
+
   const sessionRow = (s: SessionInfo, showProject: boolean) => (
     <div
       key={s.id}
-      className={"session-row" + (activeSession === s.id ? " active" : "")}
+      className={
+        "session-row" +
+        (activeSession === s.id ? " active" : "") +
+        (effectiveColor(nodes, s.projectId) ? " colored" : "")
+      }
+      style={colorStyle(s.projectId)}
       onClick={() => setActiveSession(s.id)}
     >
       <StatusDot s={s} />
@@ -614,6 +642,7 @@ export default function App() {
         onSelect={setSelectedId}
         onAdd={addNode}
         onRename={(id, name) => persist(nodes.map((n) => (n.id === id ? { ...n, name } : n)))}
+        onColor={setColor}
         onMove={(id, parentId) => persist(nodes.map((n) => (n.id === id ? { ...n, parentId } : n)))}
         onDelete={deleteNode}
       />
@@ -636,7 +665,9 @@ export default function App() {
       {kanban && selected && (
         <section className="kanban-area">
           <div className="kanban-top">
-            <h2 className="with-icon"><Icon name="project" /> {nodePath(nodes, selected.id)}</h2>
+            <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
+              <Icon name="project" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+            </h2>
             {viewToggle(selected)}
           </div>
           <KanbanBoard
@@ -675,7 +706,10 @@ export default function App() {
 
         {selected?.kind === "group" && (
           <>
-            <h2 className="with-icon"><Icon name="folder" /> {nodePath(nodes, selected.id)}</h2>
+            <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
+              <Icon name="folder" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+            </h2>
+            {colorRow(selected)}
             <p className="muted">
               Ordner zum Sortieren. Lege darin Projekte an (Button „+ Projekt“ unten links).
             </p>
@@ -697,9 +731,12 @@ export default function App() {
         {selected?.kind === "project" && (
           <>
             <div className="kanban-top">
-              <h2 className="with-icon"><Icon name="project" /> {nodePath(nodes, selected.id)}</h2>
+              <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
+                <Icon name="project" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+              </h2>
               {viewToggle(selected)}
             </div>
+            {colorRow(selected)}
             <div className="actions">
               <button className="primary" onClick={() => startSession(selected, "claude")}>
                 <Icon name="play" /> Claude starten
@@ -757,6 +794,9 @@ export default function App() {
             <StatusDot s={active} />
             <strong>{active.title}</strong>
             <span className="muted">
+              {effectiveColor(nodes, active.projectId) && (
+                <span className="project-dot" style={colorStyle(active.projectId)} />
+              )}
               {nodePath(nodes, active.projectId)} · {statusLabel(active)}
             </span>
             <span className="spacer" />

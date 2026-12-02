@@ -41,6 +41,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
+| `src/colors.ts` / `src/ColorPicker.tsx` | Farbmarkierung: feste Palette (unabhängig vom Farbschema), Vererbung vom Ordner (`effectiveColor`) / Farbfelder und Rechtsklick-Auswahl |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
@@ -59,7 +60,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 
 | Datei | Inhalt |
 |---|---|
-| `projects.json` | Projektbaum |
+| `projects.json` | Projektbaum (je Knoten optional `color`, Schlüssel aus `src/colors.ts`) |
 | `settings.json` | Einstellungen der Oberfläche (Farbschema, Erscheinungsbild, Mitteilungen). Der Kern speichert nur und verteilt. |
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
@@ -260,11 +261,16 @@ alle weiteren Farben (Hover, Auswahl, Buttons) leitet `App.css` per `color-mix` 
 `prefers-color-scheme`, die Titelleiste per `window.setTheme(null)`; bei Hell/Dunkel wird sie fest gesetzt.
 App-Symbol: Quelle `src-tauri/icons/app-icon.svg`; alle Größen (`.icns`, `.ico`, PNGs) erzeugt `npx tauri icon src-tauri/icons/app-icon.svg` (danach die erzeugten Ordner `android/`, `ios/` und `64x64.png` löschen, sie werden nicht gebraucht).
 
+Projektfarben sind bewusst **nicht** Teil des Farbschemas: Sie sollen in jedem Schema gleich aussehen. Sitzungs- und
+Archivzeilen bekommen die Farbe als CSS-Variable `--pc` und zeigen sie als Innenschatten-Streifen links (verschiebt das
+Layout nicht). Statusfarben (Punkt) und Projektfarbe (Streifen) bleiben dadurch unterscheidbar. Kanban-Karten der Gesamtübersicht färben
+nur das Projektsymbol, weil der linke Streifen dort „Rückfrage“ bedeutet.
+
 Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 16 Terminalfarben je Variante.
 
 ## Tests
 
 ```bash
-cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck
+cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json
 npx tsc --noEmit             # Typprüfung der Oberfläche
 ```
