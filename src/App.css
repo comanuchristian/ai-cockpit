@@ -110,6 +110,19 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .workspace { display: flex; flex-direction: column; position: relative; min-width: 0; min-height: 0; }
 .workspace-header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .workspace-empty { padding: 12px; }
+.workspace-header .spacer { flex: 1; }
+.workspace-header.workspace-empty { padding: 8px 12px; }
+.temp-toggle.on { background: var(--select); border-color: var(--select-line); }
+.dot.shell { background: transparent; border: 1.5px solid var(--muted); border-radius: 2px; }
+
+/* Temporäres Terminal unten im Arbeitsbereich */
+.temp-term { flex: none; border-top: 1px solid var(--line); background: var(--panel); }
+.temp-term-bar { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 12px; font-size: 12px; }
+.temp-term:not(.open) .temp-term-bar { cursor: pointer; }
+.temp-term:not(.open) .temp-term-bar:hover { background: var(--hover); }
+.temp-term-bar .spacer { flex: 1; }
+.temp-term-bar button { padding: 2px 8px; }
+.temp-term-body { position: relative; height: 38vh; min-height: 140px; border-top: 1px solid var(--line); }
 .terminals { flex: 1; min-height: 0; position: relative; }
 .terminal { position: absolute; inset: 0; padding: 6px 0 0 8px; }
 .session-window { height: 100%; position: relative; }

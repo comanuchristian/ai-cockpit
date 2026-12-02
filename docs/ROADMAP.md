@@ -72,6 +72,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Live seit 02.12.: Website-Commit `377b8a2` (comanu-website), Server-Volume
       `/root/docker/comanu-website/downloads/ai-cockpit` eingehängt, Release 0.1.0 (Universal, ad-hoc signiert) hochgeladen.
       Hinweis: Die Website-Dateien sind Kopien – Quelle bleibt `website/` hier, nach Änderungen ins Website-Repo kopieren.
+- [x] Terminal dauerhaft und temporär (02.12.): „Terminal“ ist eine eigene Sitzung wie ein Chat (Status „Terminal“,
+      eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
+      Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
+      macht es dauerhaft.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

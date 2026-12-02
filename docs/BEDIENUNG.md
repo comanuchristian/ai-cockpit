@@ -25,7 +25,15 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 
 ## 3. Sitzungen
 
-- **Starten:** In der Projektansicht „Claude starten“ oder „Terminal“.
+- **Starten:** In der Projektansicht „Claude starten“ oder „Terminal“. „Terminal“ ist ein **dauerhaftes
+  Terminal**: eine eigene Sitzung wie ein Chat, nur ohne Claude. Es steht in der Sitzungsliste (mit einem Quadrat statt
+  Statuspunkt, Status „Terminal“) und wird nach einem Neustart wieder geöffnet.
+- **Temporäres Terminal:** Der Button „Terminal“ oben rechts über der Sitzung (oder **⌘J**, unter Windows **Strg+J**)
+  klappt unten ein Terminal auf – im Ordner der gerade angezeigten Sitzung (bei Kanban-Aufgaben also in deren
+  Worktree), sonst im Projektordner. Erneut ⌘J bzw. der Pfeil nach unten **minimiert** es zu einer schmalen Leiste;
+  die Shell läuft weiter, ein Klick auf die Leiste öffnet sie wieder. ✕ (oder `exit`) beendet es. Es erscheint nicht
+  in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
+  (Stecknadel) wird daraus ein dauerhaftes Terminal.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
 - **Beenden:** ✕ an der Sitzung.
 - **App beenden:** Die Sitzungen enden mit der App, werden beim nächsten Start aber **automatisch fortgesetzt**:
