@@ -42,7 +42,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns |
 | `website/` | Landingpage comanu.de/ai-cockpit + `ai-cockpit/install.sh`; Einbau in die Website: `website/README.md` |
-| `scripts/release.sh` | Release: Universal-App als ZIP + `latest.txt` (`--upload` lädt auf den Server) |
+| `scripts/release.sh` | Release: Universal-App als ZIP, Windows-Installer aus dem GitHub-Release, `latest.txt` (`--upload` lädt auf den Server) |
 
 ## Befehle
 ```bash
