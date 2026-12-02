@@ -11,7 +11,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Offen: nur per Typprüfung geprüft, Ziehen in der Dev-App noch nicht ausprobiert.
 - [x] Projekte mit mehreren verknüpften Ordnern (Ordnerauswahl, Arbeitsverzeichnis festlegen)
 - [x] Verknüpfung eines Ordners lösen (✕) nur nach Rückfrage (02.12.), mit Hinweis, wenn es das Arbeitsverzeichnis
-      bzw. der einzige Ordner ist. Offen: nur per Typprüfung geprüft, in der Dev-App noch nicht ausprobiert.
+      bzw. der einzige Ordner ist (Tauri-Dialog `ask`, wie beim Entfernen von Projekten). Entscheidung: Im Assistenten
+      „Neues Projekt“ bleibt das Entfernen ohne Rückfrage, weil dort noch nichts gespeichert ist.
+      Offen: nur per Typprüfung geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Claude-/Terminal-Sitzungen im PTY, Anzeige mit xterm.js
 - [x] Sitzungen nach Neustart der App fortsetzen (`sessions.json`; Claude mit `--resume` und fester `--session-id`, Terminals als neue Shell)
 - [x] Status über Claude-Code-Hooks (getestet: SessionStart → UserPromptSubmit → Stop → SessionEnd)
