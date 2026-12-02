@@ -40,6 +40,10 @@ so zeigt `latest.txt` nie auf eine Datei, die noch fehlt.
 
 ## Einmalig: in comanu.de einbauen
 
+**Erledigt am 02.12.2026** (Website-Commit `377b8a2`, Volume auf dem Server eingehängt, Release 0.1.0 hochgeladen).
+Nach Änderungen an Seite, Stilen oder Skript: Schritt 1 wiederholen, im Website-Repo committen und pushen.
+Zur Nachvollziehbarkeit hier die Schritte:
+
 Im Website-Repo (`~/Documents/Business/comanu/comanu/Website/comanu`). Achtung: Ein Push auf
 `main` ist dort nach etwa 5 Minuten live.
 

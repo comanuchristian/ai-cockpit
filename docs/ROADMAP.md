@@ -53,9 +53,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       falls Claude Code fehlt), `scripts/release.sh` (Universal-App als ZIP + `latest.txt`, `--upload` per scp).
       Skript lokal gegen eine Attrappe getestet (Erstinstallation, Update, falsche Prüfsumme). Seite im Browser geprüft
       (Desktop + schmal). Einstellungen zeigen bei installierter App statt Quellpfad den Hinweis auf den Befehl.
-      **Noch offen:** Einbau in das Website-Repo + Server (Download-Ordner einhängen, nginx-Regeln) laut
-      `website/README.md`, erster echter Release (`scripts/release.sh --upload`), Universal-Build einmal testen
-      (braucht `rustup target add x86_64-apple-darwin`).
+      Live seit 02.12.: Website-Commit `377b8a2` (comanu-website), Server-Volume
+      `/root/docker/comanu-website/downloads/ai-cockpit` eingehängt, Release 0.1.0 (Universal, ad-hoc signiert) hochgeladen.
+      Hinweis: Die Website-Dateien sind Kopien – Quelle bleibt `website/` hier, nach Änderungen ins Website-Repo kopieren.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **Git:** initialisiert, **noch kein Commit**.
