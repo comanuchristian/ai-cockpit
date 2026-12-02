@@ -138,6 +138,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       aussieht; Anzeige als Streifen, damit sie nicht mit den Statusfarben (Punkt) verwechselt wird.
       Test: `farbe_optional_und_abwaertskompatibel` (`store.rs`). Nur per Typprüfung/Tests geprüft, **noch in der
       Dev-Version ansehen** (hell + dunkel).
+- [x] Nutzung des Abos anzeigen (02.12.): Unten in der Seitenleiste „Claude-Nutzung“ mit Balken für das
+      5-Stunden-Fenster und die Woche (aufgeklappt alle Grenzen, „noch x % frei“, Zurücksetz-Zeitpunkt, Aktualisieren).
+      Quelle: derselbe Dienst wie `/usage` (`api/oauth/usage`) mit der Anmeldung von Claude Code (Schlüsselbund bzw.
+      `~/.claude/.credentials.json`), Abfrage per `curl`, 60 s Zwischenspeicher, Oberfläche alle 5 min/bei Fokus.
+      Entscheidung: abgelaufene Tokens nicht selbst erneuern (würde Claude Code abmelden), stattdessen Hinweis.
+      Tests: `grenzen_aus_antwort`, `anmeldedaten_lesen` (`usage.rs`).
+      **Noch offen:** echte Abfrage in `npm run app:dev` prüfen (in der Entwicklungssitzung war der Zugriff auf den
+      Schlüsselbund gesperrt, deshalb nur mit Beispielantwort getestet; evtl. fragt macOS beim ersten Mal nach
+      Schlüsselbund-Zugriff). Mögliche Erweiterung: Prozent auch in der Menüleiste.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

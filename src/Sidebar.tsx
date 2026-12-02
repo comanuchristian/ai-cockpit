@@ -1,4 +1,5 @@
 import { ReactNode, useState } from "react";
+import { UsagePanel } from "./UsagePanel";
 import { TreeNode, SessionInfo, isDescendant } from "./api";
 import { shortcut } from "./platform";
 import { Icon } from "./Icons";
@@ -197,6 +198,7 @@ export function Sidebar(p: Props) {
       >
         {children(null).map((n) => renderNode(n, 0))}
       </div>
+      <UsagePanel />
       {p.updateLabel && (
         <button className="update-banner" onClick={p.onUpdate}>
           {p.updateLabel}
