@@ -63,6 +63,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
   „⬆ Update verfügbar“ (ab der ersten Version mit dieser Funktion; die allererste muss einmal von Hand gebaut und kopiert werden). Doku dazu in README (Abschnitt „Produktiv- und Entwicklungsversion nebeneinander“) und CLAUDE.md.
 - **Werkzeuge** auf dem Mac installiert: Rust per rustup (`source ~/.cargo/env`), GitHub-CLI `gh`.
 - **Community-Tool:** keine persönlichen Bereiche oder Beispiele (comanu usw.) in App oder README, nur neutrale Beispiele.
+- **Verweis auf der Website des Entwicklers** (02.12., online): Abschnitt „AI-Cockpit“ in `produkte.html`
+  (Anker `#ai-cockpit`) und Eintrag in `llms.txt` des Website-Repos. Ist das GitHub-Repo öffentlich, dort den
+  Hinweis „erscheint in Kürze auf GitHub“ durch einen Link ersetzen.
 
 ## Nächste Schritte
 1. **Praxistest im Alltag** und Feinschliff der Bedienung
