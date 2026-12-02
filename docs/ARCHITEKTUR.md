@@ -1,3 +1,4 @@
+| `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein |
 # Architektur
 
 Technischer Überblick für alle, die am AI-Cockpit mitentwickeln. Die Bedienung steht in [BEDIENUNG.md](BEDIENUNG.md).
