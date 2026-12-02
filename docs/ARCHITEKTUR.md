@@ -47,6 +47,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bauausgabe |
 | `src/platform.ts` | Mac oder nicht: Befehlstaste (⌘/Strg), Bezeichnungen |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns, Hilfsfunktionen |
+| `scripts/release.sh` | Release bauen (Universal-App als ZIP + `latest.txt`), optional hochladen |
+| `website/` | Landingpage, Stile und Installationsskript für die Download-Seite (Einbau: `website/README.md`) |
 
 ## Datenablage
 
@@ -172,7 +174,22 @@ Ein Test prüft, dass der eingebettete Wert zum Quellcode passt.
 
 Nur macOS (`SUPPORTED` in `update.rs`): Auf Windows meldet `check_update` nie ein Update und `start_update` lehnt ab.
 
-Für die Community folgt später der Tauri-Updater mit signierten GitHub Releases.
+### Verteilung an andere (Installationsskript)
+- `scripts/release.sh` baut die Universal-App (`--target universal-apple-darwin`), signiert das ganze Paket ad-hoc
+  (`codesign --force --deep --sign -`; ohne das wäre nur die Programmdatei signiert und eine im Browser geladene ZIP
+  gälte als „beschädigt“), packt sie mit `ditto` als
+  `release/download/AI-Cockpit-<version>-macos-universal.zip` und schreibt `latest.txt` (`VERSION`, `FILE`, `SHA256`,
+  `DATE`). `--upload` lädt beides per `scp` auf den Server (erst ZIP, dann `latest.txt`).
+- `website/ai-cockpit/install.sh` (ausgeliefert als https://comanu.de/ai-cockpit/install.sh) liest `latest.txt`
+  (nur gelesen, nicht ausgeführt), prüft die Prüfsumme, beendet auf Nachfrage die laufende App
+  (`tell application id "de.neufeld.aicockpit" to quit`) und tauscht das Paket in `/Applications` (sonst
+  `~/Applications`). Per `curl` geladen trägt die ZIP kein Quarantäne-Kennzeichen, deshalb startet die noch nicht
+  notarisierte App ohne Gatekeeper-Sperre.
+- So installierte Apps finden ihren Quellordner nicht (`sourceFound: false`); die Einstellungen verweisen dann auf den
+  Installationsbefehl.
+- Landingpage `website/ai-cockpit.html` und Einbau in die Website: `website/README.md`.
+
+Später: Tauri-Updater mit signierten, notarisierten GitHub Releases.
 
 ## Ereignisse (Kern → Fenster)
 
