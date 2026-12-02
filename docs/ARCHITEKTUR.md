@@ -44,6 +44,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/update.ts` / `src/UpdateDialog.tsx` | Update-Prüfung (Start, alle 10 min, Fensterfokus) / Dialog mit Bauausgabe |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns, Hilfsfunktionen |
+| `scripts/release.sh` | Release bauen (Universal-App als ZIP + `latest.txt`), optional hochladen |
+| `website/` | Landingpage, Stile und Installationsskript für die Download-Seite (Einbau: `website/README.md`) |
 
 ## Datenablage
 
@@ -150,7 +152,20 @@ Ein Test prüft, dass der eingebettete Wert zum Quellcode passt.
   ersetzt (altes als `*.alt` zur Sicherheit, bei Fehler zurück) und es mit `open` startet. Dann `app.exit(0)`, wobei
   `kill_all` die Sitzungen für das Fortsetzen speichert.
 
-Für die Community folgt später der Tauri-Updater mit signierten GitHub Releases.
+### Verteilung an andere (Installationsskript)
+- `scripts/release.sh` baut die Universal-App (`--target universal-apple-darwin`), packt sie mit `ditto` als
+  `release/download/AI-Cockpit-<version>-macos-universal.zip` und schreibt `latest.txt` (`VERSION`, `FILE`, `SHA256`,
+  `DATE`). `--upload` lädt beides per `scp` auf den Server (erst ZIP, dann `latest.txt`).
+- `website/ai-cockpit/install.sh` (ausgeliefert als https://comanu.de/ai-cockpit/install.sh) liest `latest.txt`
+  (nur gelesen, nicht ausgeführt), prüft die Prüfsumme, beendet auf Nachfrage die laufende App
+  (`tell application id "de.neufeld.aicockpit" to quit`) und tauscht das Paket in `/Applications` (sonst
+  `~/Applications`). Per `curl` geladen trägt die ZIP kein Quarantäne-Kennzeichen, deshalb startet die noch nicht
+  notarisierte App ohne Gatekeeper-Sperre.
+- So installierte Apps finden ihren Quellordner nicht (`sourceFound: false`); die Einstellungen verweisen dann auf den
+  Installationsbefehl.
+- Landingpage `website/ai-cockpit.html` und Einbau in die Website: `website/README.md`.
+
+Später: Tauri-Updater mit signierten, notarisierten GitHub Releases.
 
 ## Ereignisse (Kern → Fenster)
 

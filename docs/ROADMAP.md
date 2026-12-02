@@ -47,6 +47,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
 - [x] Kanban: Repo ohne Commit (02.12.): statt Abbruch fragt die App, ob sie den ersten Commit anlegen soll, und startet
       die Aufgabe danach.
+- [x] Landingpage + Installation (02.12.): `website/ai-cockpit.html` (im Stil der Firmenwebsite, nutzt deren CSS/JS),
+      Installationsskript `website/ai-cockpit/install.sh` (`curl -fsSL https://comanu.de/ai-cockpit/install.sh | bash`:
+      Version aus `latest.txt`, SHA-256-Prüfung, laufende App auf Nachfrage beenden, Tausch in `/Applications`, Hinweis
+      falls Claude Code fehlt), `scripts/release.sh` (Universal-App als ZIP + `latest.txt`, `--upload` per scp).
+      Skript lokal gegen eine Attrappe getestet (Erstinstallation, Update, falsche Prüfsumme). Seite im Browser geprüft
+      (Desktop + schmal). Einstellungen zeigen bei installierter App statt Quellpfad den Hinweis auf den Befehl.
+      **Noch offen:** Einbau in das Website-Repo + Server (Download-Ordner einhängen, nginx-Regeln) laut
+      `website/README.md`, erster echter Release (`scripts/release.sh --upload`), Universal-Build einmal testen
+      (braucht `rustup target add x86_64-apple-darwin`).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **Git:** initialisiert, **noch kein Commit**.
@@ -68,7 +77,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 4. **Frühere Claude-Gespräche eines Projekts** (außerhalb des Cockpits begonnen) anzeigen und fortsetzen
 5. Weitere Agenten: Codex, Gemini CLI
 6. Projekte aus vorhandenen `CLAUDE.md`-Strukturen importieren
-7. Release-Build signieren/notarisieren, GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
+7. Release-Build signieren/notarisieren (dann ZIP auch ohne „Rechtsklick → Öffnen“), GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
 8. Später: Windows
 
 ## Bekannte Grenzen v0.1
