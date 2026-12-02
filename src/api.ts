@@ -131,6 +131,10 @@ export const api = {
   /** Bild aus der Zwischenablage als Temp-Datei ablegen, liefert den einzufügenden Pfad */
   savePastedImage: (data: string, mime: string) =>
     invoke<string>("save_pasted_image", { data, mime }),
+  /** Bild für eine Kanban-Aufgabe dauerhaft ablegen (Datenordner/task-images); Rückgabe: Pfad */
+  saveTaskImage: (data: string, mime: string) => invoke<string>("save_task_image", { data, mime }),
+  /** Aufgabenbild als Data-URL (Vorschau) */
+  taskImageData: (path: string) => invoke<string>("task_image_data", { path }),
   resizeSession: (id: string, cols: number, rows: number) =>
     invoke<void>("resize_session", { id, cols, rows }),
   startTempTerminal: (projectId: string | null, sessionId: string | null, cols: number, rows: number) =>

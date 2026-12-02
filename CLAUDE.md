@@ -42,6 +42,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/ArchiveDialog.tsx`, `src/ArchivePanel.tsx` | Archivieren mit Wiedervorlage/Prüfauftrag/Vorschlag; Anzeige „Meldet sich“ und Archiv |
 | `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt und in der Gesamtübersicht (Umschalter Liste/Kanban) |
+| `src/TaskImages.tsx` | Screenshots in Aufgaben: ⌘V ins Detailfeld, `[Bild: …]`-Markierung, Vorschau |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns |
 | `website/` | Landingpage comanu.de/ai-cockpit + `ai-cockpit/install.sh`; Einbau in die Website: `website/README.md` |
