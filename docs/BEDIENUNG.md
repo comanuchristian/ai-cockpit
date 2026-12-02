@@ -134,6 +134,13 @@ Alles andere – Starten, Rückfragen, Abschließen, Nur zusammenführen – fun
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
 „Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.
 
+**Screenshots in der Aufgabe:** Ein Bild aus der Zwischenablage (z. B. Bildschirmfoto mit ⌘⇧⌃4) lässt sich mit
+⌘V (Windows: Strg+V) in Titel oder Details einfügen, auch später beim Bearbeiten einer noch nicht laufenden Aufgabe.
+In den Details erscheint dann `[Bild: <pfad>]`, darunter eine Vorschau (Klick vergrößert, ✕ entfernt das Bild).
+Auf der Karte steht nur „[Bild]“. Beim Start bekommt Claude die Pfade mit dem Hinweis, sich die Bilder anzusehen.
+Die Bilder liegen im Datenordner der App unter `task-images/` und werden gelöscht, sobald keine Aufgabe sie mehr
+enthält (mit einem Tag Schonfrist für noch nicht gespeicherte Eingaben).
+
 **Was beim Start passiert:**
 - **Git-Projekt:** Das Cockpit legt einen eigenen **Worktree** an, eine zweite Arbeitskopie des Repositorys auf einem
   neuen Branch `ai-cockpit/<aufgabe>`, in `<repo>/.worktrees/`. So stören sich mehrere Aufgaben nicht gegenseitig

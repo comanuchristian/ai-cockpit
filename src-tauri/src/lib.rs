@@ -285,6 +285,8 @@ pub fn run() {
             keep_session,
             write_session,
             paste::save_pasted_image,
+            paste::save_task_image,
+            paste::task_image_data,
             resize_session,
             session_buffer,
             close_session,
