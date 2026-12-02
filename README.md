@@ -90,12 +90,14 @@ npm run app:dev       # Entwicklungsversion „AI-Cockpit (dev)“
 npm run app:build     # Produktivversion als .app in src-tauri/target/release/bundle/macos
 npm run app:build:windows   # Windows: Installer (.exe) in src-tauri/target/release/bundle/nsis
 npm run tauri build   # alle Pakete des Systems (.app / .dmg bzw. .msi / .exe)
-scripts/release.sh    # macOS: Universal-App als ZIP + latest.txt für das Installationsskript (siehe website/README.md)
+scripts/release.sh    # macOS-ZIP (+ Windows-Installer aus dem GitHub-Release) + latest.txt (siehe website/README.md)
 cd src-tauri && cargo test   # Tests des Rust-Kerns
 ```
 
 ### Neue Version veröffentlichen
 Mac (Installationsbefehl/ZIP auf comanu.de): `scripts/release.sh --upload`, siehe `website/README.md`.
+Erst den Tag `v<Version>` pushen und den GitHub-Lauf abwarten: Dann lädt `release.sh` auch den Windows-Installer
+aus dem Release mit auf comanu.de (ohne ihn zeigt die Website statt des Windows-Buttons „wird gerade bereitgestellt“).
 
 Windows (und zusätzlich `.dmg`): Der Workflow `.github/workflows/release.yml` baut auf GitHub das Mac-Paket (`.dmg`, universal) und den
 Windows-Installer (`.exe`) und hängt beide an ein Release. Auslöser ist ein Versions-Tag:
