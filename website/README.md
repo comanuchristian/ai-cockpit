@@ -7,7 +7,7 @@ Die Seite **comanu.de/ai-cockpit** besteht aus drei Teilen:
 | Landingpage | `ai-cockpit.html` | `ai-cockpit.html` | https://comanu.de/ai-cockpit |
 | Stile der Seite | `assets/css/seite-ai-cockpit.css` | `assets/css/seite-ai-cockpit.css` | – |
 | Installationsskript | `ai-cockpit/install.sh` | `ai-cockpit/install.sh` | https://comanu.de/ai-cockpit/install.sh |
-| App-Download | – (von `scripts/release.sh` erzeugt) | **nicht** im Repo, Ordner auf dem Server | https://comanu.de/ai-cockpit/download/ |
+| App-Download (Mac-ZIP, Windows-Installer) | – (von `scripts/release.sh` erzeugt) | **nicht** im Repo, Ordner auf dem Server | https://comanu.de/ai-cockpit/download/ |
 
 Die Seite ist für die comanu-Website gebaut: Sie nutzt deren `seite.css`, `seite-produkte.css`,
 `seite.js`, Logo und Schriften und hält sich an deren Regeln (keine fremden Quellen, keine Cookies).
@@ -35,8 +35,23 @@ scripts/release.sh            # baut Universal-App (Apple Silicon + Intel) → r
 scripts/release.sh --upload   # zusätzlich per scp auf den Server
 ```
 
-`release/` steht in `.gitignore`. Der Upload lädt erst die ZIP, dann `latest.txt` –
+`release/` steht in `.gitignore`. Der Upload lädt erst die Pakete, dann `latest.txt` –
 so zeigt `latest.txt` nie auf eine Datei, die noch fehlt.
+
+**Windows-Installer:** Der Mac kann ihn nicht bauen. Das erledigt der GitHub-Workflow
+`.github/workflows/release.yml` beim Tag `v<Version>` (Datei `AI-Cockpit-Windows-Setup.exe` im Release).
+`scripts/release.sh` holt ihn dort per `gh release download`, legt ihn als
+`AI-Cockpit-<Version>-windows-setup.exe` neben die ZIP und trägt `WIN_VERSION`, `WIN_FILE`, `WIN_SHA256`
+in `latest.txt` ein. Alternativ von Hand: `scripts/release.sh --upload --windows <Pfad zur Setup.exe>`.
+Die Landingpage zeigt den Button „Für Windows herunterladen“ **nur**, wenn `WIN_FILE` in `latest.txt` steht;
+sonst den Hinweis „wird gerade bereitgestellt“. So führt der Button nie ins Leere (früher: Link auf ein
+GitHub-Release, das es noch nicht gab → 404).
+
+Reihenfolge für ein Release mit Windows:
+1. Version hochzählen, committen, `main` und Tag pushen: `git push origin main && git tag v0.1.0 && git push origin v0.1.0`
+2. Auf GitHub warten, bis der Workflow „Release“ grün ist (`gh run watch`).
+3. `scripts/release.sh --upload` – lädt Mac-ZIP, Windows-Installer und `latest.txt` hoch.
+4. Geänderte Seite ins Website-Repo kopieren (Schritt 1 unten), dort committen und pushen.
 
 ## Einmalig: in comanu.de einbauen
 
@@ -93,7 +108,7 @@ Im Website-Repo (`~/Documents/Business/comanu/comanu/Website/comanu`). Achtung: 
 ```bash
 curl -I https://comanu.de/ai-cockpit                         # 200, text/html
 curl -s https://comanu.de/ai-cockpit/install.sh | head -3     # Skript als Text
-curl -s https://comanu.de/ai-cockpit/download/latest.txt      # VERSION, FILE, SHA256
+curl -s https://comanu.de/ai-cockpit/download/latest.txt      # VERSION, FILE, SHA256 (+ WIN_* mit Windows)
 AI_COCKPIT_DEST=/tmp/ai-cockpit-test AI_COCKPIT_OPEN=0 \
   bash -c "$(curl -fsSL https://comanu.de/ai-cockpit/install.sh)"   # Testinstallation ohne /Applications
 ```
