@@ -95,6 +95,13 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       GitHub-Releases, FAQ/Metadaten auf „macOS und Windows“. Im Browser geprüft (schmal).
       **Noch offen:** erstes Release auslösen (`git tag v0.1.0 && git push origin v0.1.0`) und Lauf prüfen; danach die
       geänderte Landingpage ins Website-Repo kopieren (`website/README.md`, Schritt 1).
+- [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
+      schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
+      (Roadmap, Bedienung, Technik, Entscheidungen, offene Punkte) und zu committen; danach führt das Cockpit zusammen
+      (ohne Push). Läuft über denselben Ablauf wie „Abschließen“ (`finishMode`), dessen Auftrag jetzt ebenfalls
+      ausdrücklich die Doku enthält. Konflikte beim Zusammenführen merkt sich die Aufgabe (`conflicts`); die Karte zeigt
+      dafür den Button „Konflikte lösen“. Nebenbei: nicht committete Änderungen blockieren das Übernehmen nicht mehr,
+      weil Claude sie mitcommittet. Test: `uebernehmen_auftrag_dokumentiert`. **Noch im echten Ablauf testen** (Dev-Version).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
@@ -124,7 +131,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
   Werkzeugen und Freigaben ab; im Hintergrund kann niemand Erlaubnis-Abfragen bestätigen.
 - Kanban: Zusammenführen geht in den gerade ausgecheckten Branch des Haupt-Repos; bei Konflikten wird abgebrochen
   und nichts geändert (dann in der Sitzung lösen lassen). Kein Drag & Drop zwischen Spalten, Steuerung über Buttons.
-- Kanban-Abschluss: Beendet man die App (oder aktualisiert sie), während Claude das Review macht, wird der Abschluss
+- Kanban-Abschluss und -Übernehmen: Beendet man die App (oder aktualisiert sie), während Claude Review bzw. Doku macht, wird der Ablauf
   abgebrochen und muss neu angestoßen werden. Erkennt der Kern „arbeitet“ nicht (sehr schnelle Antwort innerhalb
   von 0,4 s), bleibt die Karte auf „Review läuft“; dann „Abbrechen“ und erneut abschließen. Endet Claude mit einer Frage im
   normalen Text, aber sauber committet, wird trotzdem zusammengeführt.
