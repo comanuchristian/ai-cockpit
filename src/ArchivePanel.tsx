@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArchiveEntry, daysFromNow, fmtDate, nodePath, nowSec, TreeNode, DAY } from "./api";
+import { Icon } from "./Icons";
 
 interface Props {
   entries: ArchiveEntry[];
@@ -25,7 +26,7 @@ function Entry({ e, p }: { e: ArchiveEntry; p: Props }) {
     <div className={"archive-entry" + (e.due ? " due" : "")}>
       <div className="session-main">
         <div className="session-title">
-          {e.due ? "⏰ " : "🗄 "}
+          <Icon name={e.due ? "alarm" : "archive"} />
           {e.title}
         </div>
         <div className="session-sub">
@@ -37,19 +38,19 @@ function Entry({ e, p }: { e: ArchiveEntry; p: Props }) {
         {e.due && e.dueReason && <div className="due-reason">{e.dueReason}</div>}
         {e.note && <div className="archive-note">{e.note}</div>}
         {e.checking ? (
-          <div className="session-sub">🔎 prüft gerade …</div>
+          <div className="session-sub with-icon"><Icon name="search" /> prüft gerade …</div>
         ) : (
           e.lastCheckAt &&
           e.lastCheckResult &&
           !e.due && (
             <div className="session-sub" title={e.checkPrompt ?? ""}>
-              🔎 {fmtDate(e.lastCheckAt)}: {e.lastCheckResult}
+              <Icon name="search" /> {fmtDate(e.lastCheckAt)}: {e.lastCheckResult}
             </div>
           )
         )}
         <div className="archive-actions">
           <button className="primary" onClick={() => p.onRestore(e)}>
-            ▶ Fortsetzen
+            <Icon name="play" /> Fortsetzen
           </button>
           {e.due && (
             <>
@@ -57,10 +58,10 @@ function Entry({ e, p }: { e: ArchiveEntry; p: Props }) {
               <button onClick={() => p.onDismiss(e, null)}>Gesehen</button>
             </>
           )}
-          <button onClick={() => p.onEdit(e)}>✎ Wiedervorlage</button>
-          {e.checkPrompt && !e.checking && <button onClick={() => p.onCheckNow(e)}>🔎 Jetzt prüfen</button>}
+          <button onClick={() => p.onEdit(e)}><Icon name="pencil" /> Wiedervorlage</button>
+          {e.checkPrompt && !e.checking && <button onClick={() => p.onCheckNow(e)}><Icon name="search" /> Jetzt prüfen</button>}
           <button className="danger" title="Endgültig löschen" onClick={() => p.onDelete(e)}>
-            ✕
+            <Icon name="x" />
           </button>
         </div>
       </div>
@@ -82,7 +83,7 @@ export function ArchivePanel(p: Props) {
     <>
       {due.length > 0 && (
         <>
-          <h3>⏰ Meldet sich ({due.length})</h3>
+          <h3 className="with-icon"><Icon name="alarm" /> Meldet sich ({due.length})</h3>
           {due.map((e) => (
             <Entry key={e.id} e={e} p={p} />
           ))}
@@ -90,8 +91,8 @@ export function ArchivePanel(p: Props) {
       )}
       {rest.length > 0 && (
         <>
-          <h3 className="clickable" onClick={() => setOpen(!open)}>
-            {open ? "▾" : "▸"} Archiv ({rest.length})
+          <h3 className="clickable with-icon" onClick={() => setOpen(!open)}>
+            <Icon name={open ? "chevronDown" : "chevronRight"} /> Archiv ({rest.length})
           </h3>
           {open && rest.map((e) => <Entry key={e.id} e={e} p={p} />)}
         </>

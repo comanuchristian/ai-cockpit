@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ArchiveEntry, ArchivePlan, daysFromNow, fmtDate } from "./api";
+import { Icon } from "./Icons";
 
 interface Props {
   /** Titel der Sitzung */
@@ -109,9 +110,9 @@ export function ArchiveDialog(p: Props) {
           {p.isClaude && p.sessionId && (
             <div className="suggest-row">
               {suggesting ? (
-                <span className="muted">✨ Claude überlegt, wann sich die Sitzung melden sollte …</span>
+                <span className="muted"><Icon name="sparkles" /> Claude überlegt, wann sich die Sitzung melden sollte …</span>
               ) : (
-                <button onClick={suggest}>✨ Vorschlag von Claude</button>
+                <button onClick={suggest}><Icon name="sparkles" /> Vorschlag von Claude</button>
               )}
               {suggestError && <span className="error small">{suggestError}</span>}
             </div>
@@ -208,7 +209,7 @@ export function ArchiveDialog(p: Props) {
             disabled={checkOn && p.isClaude && !checkPrompt.trim()}
             onClick={submit}
           >
-            {p.entry ? "Speichern" : "🗄 Archivieren"}
+            {p.entry ? "Speichern" : <><Icon name="archive" /> Archivieren</>}
           </button>
         </div>
       </div>

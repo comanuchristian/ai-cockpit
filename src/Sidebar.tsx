@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { TreeNode, SessionInfo, isDescendant } from "./api";
+import { shortcut } from "./platform";
+import { Icon } from "./Icons";
 
 interface Props {
   nodes: TreeNode[];
@@ -12,7 +14,7 @@ interface Props {
   onDelete: (id: string) => void;
   onSettings: () => void;
   /** Hinweis auf ein Update (null = keins) */
-  updateLabel: string | null;
+  updateLabel: ReactNode | null;
   onUpdate: () => void;
 }
 
@@ -46,9 +48,9 @@ export function Sidebar(p: Props) {
         a.kind !== b.kind ? (a.kind === "group" ? -1 : 1) : a.name.localeCompare(b.name, "de")
       );
 
-  // Sitzungen je Status, inkl. Unterordnern
+  // Sitzungen je Status, inkl. Unterordnern. Terminals melden keinen Status und zählen nicht.
   const count = (id: string, st: SessionInfo["status"]): number =>
-    p.sessions.filter((s) => s.projectId === id && s.status === st).length +
+    p.sessions.filter((s) => s.projectId === id && s.status === st && s.agent !== "shell").length +
     children(id).reduce((sum, c) => sum + count(c.id, st), 0);
 
   const drop = (targetGroupId: string | null, e: React.DragEvent) => {
@@ -91,9 +93,9 @@ export function Sidebar(p: Props) {
               if (isGroup) setCollapsed({ ...collapsed, [n.id]: open });
             }}
           >
-            {isGroup ? (open ? "▾" : "▸") : ""}
+            {isGroup && <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />}
           </span>
-          <span className="icon">{isGroup ? "📁" : "◆"}</span>
+          <span className="icon"><Icon name={isGroup ? "folder" : "project"} /></span>
           {editing === n.id ? (
             <input
               autoFocus
@@ -127,9 +129,11 @@ export function Sidebar(p: Props) {
         className={"tree-row overview-row" + (p.selectedId === null ? " selected" : "")}
         onClick={() => p.onSelect(null)}
       >
-        <span className="icon">◎</span>
+        <span className="icon"><Icon name="dashboard" /></span>
         <span className="name">Übersicht</span>
-        <StatusBadges count={(st) => p.sessions.filter((s) => s.status === st).length} />
+        <StatusBadges
+          count={(st) => p.sessions.filter((s) => s.status === st && s.agent !== "shell").length}
+        />
       </div>
       <div
         className={"tree" + (dragOver === "__root" ? " drop-target" : "")}
@@ -149,15 +153,15 @@ export function Sidebar(p: Props) {
         </button>
       )}
       <div className="sidebar-actions">
-        <button onClick={() => p.onAdd("group", parentForNew)}>+ Ordner</button>
-        <button onClick={() => p.onAdd("project", parentForNew)}>+ Projekt</button>
+        <button onClick={() => p.onAdd("group", parentForNew)}><Icon name="plus" /> Ordner</button>
+        <button onClick={() => p.onAdd("project", parentForNew)}><Icon name="plus" /> Projekt</button>
         {selected && (
           <button className="danger" onClick={() => p.onDelete(selected.id)} title="Löschen">
-            🗑
+            <Icon name="trash" />
           </button>
         )}
-        <button className="icon-btn" onClick={p.onSettings} title="Einstellungen (⌘,)">
-          ⚙
+        <button className="icon-btn" onClick={p.onSettings} title={`Einstellungen (${shortcut(",")})`}>
+          <Icon name="settings" />
         </button>
       </div>
       <div className="hint">Doppelklick = umbenennen · Ziehen = verschieben</div>
