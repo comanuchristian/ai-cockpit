@@ -631,7 +631,6 @@ impl Sessions {
             }
             let _ = app.emit("session-status", info);
             crate::indicators::refresh(app);
-            crate::tasks::on_session_status(app, id, status);
         }
     }
 
