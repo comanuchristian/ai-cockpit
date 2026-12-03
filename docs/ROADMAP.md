@@ -114,15 +114,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Kanban in der Gesamtübersicht (02.12.): Umschalter Liste/Kanban auch bei „Alle Sitzungen“. Das Board zeigt die
       Aufgaben aller Projekte, jede Karte mit Projektpfad (Klick öffnet das Projekt). Neue Aufgaben bekommen dort eine
       Projektauswahl. Kein Backend-Umbau nötig (`KanbanBoard` mit `project = null`).
-- [x] Umschalter Liste/Kanban an fester Stelle (03.12.): steht links vor dem Titel (CSS `order: -1` in `.kanban-top`),
-      damit er beim Wechsel zwischen schmaler Liste und breitem Board nicht nach rechts springt. Nur Symbole,
-      Name als Tooltip, neben ▦ die Zahl offener Aufgaben.
       Entscheidung: dasselbe Board wiederverwenden statt eigener Übersichtskomponente, damit alle Aktionen
       (Starten, Abschließen, Nur zusammenführen, Konflikte) an einer Stelle gepflegt werden.
       Aufgaben gelöschter Projekte (bleiben in `tasks.json`) erscheinen dort als „(Projekt gelöscht)“ ohne Link und
       lassen sich löschen; Starten scheitert bei ihnen mit Meldung.
       **Noch offen:** in `npm run app:dev` ansehen (bisher nur Typprüfung); Kanban auch für Ordner (Bereiche) und
       ein Projektfilter im Gesamt-Board wären mögliche nächste Schritte.
+- [x] Umschalter Liste/Kanban an fester Stelle (03.12.): steht links vor dem Titel (CSS `order: -1` in `.kanban-top`),
+      damit er beim Wechsel zwischen schmaler Liste und breitem Board nicht nach rechts springt. Nur Symbole,
+      Name als Tooltip, neben ▦ die Zahl offener Aufgaben.
+      **Noch offen:** in `npm run app:dev` ansehen (bisher nur Typprüfung).
 
 - [x] Kanban: Abschließen (02.12.): Button „✓ Abschließen“ in „Prüfen“ schickt Claude den Auftrag für ein
       vollständiges Review mit Commit; ist Claude fertig, führt das Cockpit den Branch zusammen und pusht den
