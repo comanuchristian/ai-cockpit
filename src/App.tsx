@@ -512,11 +512,17 @@ export default function App() {
     const open = tasks.filter((t) => (!project || t.projectId === project.id) && t.state !== "done").length;
     return (
       <div className="segmented small-seg">
-        <button className={v === "list" ? "on" : ""} onClick={() => setView(key, "list")}>
-          <Icon name="list" /> Liste
+        <button className={v === "list" ? "on" : ""} title="Liste" aria-label="Liste" onClick={() => setView(key, "list")}>
+          <Icon name="list" />
         </button>
-        <button className={v === "kanban" ? "on" : ""} onClick={() => setView(key, "kanban")}>
-          <Icon name="kanban" /> Kanban{open ? ` (${open})` : ""}
+        <button
+          className={v === "kanban" ? "on" : ""}
+          title={open ? `Kanban (${open} offene Aufgaben)` : "Kanban"}
+          aria-label="Kanban"
+          onClick={() => setView(key, "kanban")}
+        >
+          <Icon name="kanban" />
+          {open ? ` ${open}` : ""}
         </button>
       </div>
     );
