@@ -271,7 +271,7 @@ export default function App() {
         (isWorkdir
           ? project.folders.length > 1
             ? "\n\nDas ist das Arbeitsverzeichnis – der nächste Ordner wird dann zum Arbeitsverzeichnis."
-            : "\n\nDas ist das einzige Verzeichnis – ohne Ordner lässt sich Claude nicht starten."
+            : "\n\nDas ist das einzige Verzeichnis – ohne Ordner lässt sich keine Sitzung starten."
           : "") +
         "\n\nDer Ordner auf der Festplatte bleibt unangetastet.",
       { title: "Verknüpfung lösen", kind: "warning", okLabel: "Lösen", cancelLabel: "Abbrechen" }
@@ -286,7 +286,7 @@ export default function App() {
       return;
     }
     const count = sessions.filter((s) => s.projectId === project.id).length + 1;
-    const title = `${project.name} ${agent === "claude" ? "Claude" : "Terminal"} ${count}`;
+    const title = `${project.name} ${agent === "claude" ? "Sitzung" : "Terminal"} ${count}`;
     try {
       const s = await api.startSession(project.id, agent, title, 120, 36);
       setSessions((prev) => [...prev, s]);
@@ -762,8 +762,12 @@ export default function App() {
             </div>
             {colorRow(selected)}
             <div className="actions">
-              <button className="primary" onClick={() => startSession(selected, "claude")}>
-                <Icon name="play" /> Claude starten
+              <button
+                className="primary"
+                title="Neue KI-Sitzung im Arbeitsverzeichnis des Projekts (derzeit mit Claude Code)"
+                onClick={() => startSession(selected, "claude")}
+              >
+                <Icon name="play" /> Sitzung starten
               </button>
               <button
                 title="Dauerhaftes Terminal: eigene Sitzung wie ein Chat, bleibt in der Liste und wird nach einem Neustart wieder geöffnet"
