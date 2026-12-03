@@ -53,6 +53,9 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   ins Terminal einfügen. AI-Cockpit legt es als Datei im Temp-Ordner ab und fügt den Pfad ein; Claude Code hängt das
   Bild daraus an („[Image #1]“). Abgelegte Bilder werden nach einem Tag gelöscht. Enthält die Zwischenablage auch Text,
   wird der Text eingefügt.
+- **Umbenennen:** Doppelklick auf den Namen der Sitzung (in der Liste oder in der Kopfzeile über dem Terminal)
+  oder das Stift-Symbol. **Enter** speichert, **Esc** bricht ab. Der Name (höchstens 120 Zeichen) bleibt auch nach einem Neustart
+  erhalten; Claude selbst sieht ihn erst, wenn die Sitzung das nächste Mal fortgesetzt wird.
 - **Beenden:** ✕ an der Sitzung.
 - **App beenden:** Die Sitzungen enden mit der App, werden beim nächsten Start aber **automatisch fortgesetzt**:
   Claude-Gespräche mit ihrem Verlauf (`claude --resume`), Terminals als neue Shell im selben Ordner.

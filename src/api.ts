@@ -146,6 +146,7 @@ export const api = {
   startTempTerminal: (projectId: string | null, sessionId: string | null, cols: number, rows: number) =>
     invoke<SessionInfo>("start_temp_terminal", { projectId, sessionId, cols, rows }),
   keepSession: (id: string, title: string) => invoke<SessionInfo>("keep_session", { id, title }),
+  renameSession: (id: string, title: string) => invoke<SessionInfo>("rename_session", { id, title }),
   sessionBuffer: (id: string) => invoke<string>("session_buffer", { id }),
   closeSession: (id: string) => invoke<void>("close_session", { id }),
   openSessionWindow: (id: string, title: string) =>
