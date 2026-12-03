@@ -111,6 +111,11 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
   Sitzung (z. B. Worktree), sonst des Projekts. `list()` und `save()` lassen temporäre Sitzungen aus, daher erscheinen
   sie weder in Übersicht/Menüleiste noch in `sessions.json`. Die Oberfläche hält die ID selbst (`App.tsx`, `temp`)
   und schließt den Bereich bei `session-status` = `exited`. `keep_session` macht daraus eine normale Sitzung.
+- **Umbenennen** (`rename_session` → `Sessions::rename`): bereinigt den Namen (`clean_title`: Steuerzeichen zu
+  Leerzeichen, höchstens `MAX_TITLE_CHARS` = 120 Zeichen, leer = Fehler), setzt `title`, speichert `sessions.json`, sendet
+  `sessions-changed` und frischt die Menüleiste auf; ein offenes Sitzungsfenster (`session-<id[..8]>`) bekommt den
+  Titel per `set_title`. Claude erfährt den Namen erst beim nächsten Start/Fortsetzen (`--name`). Oberfläche:
+  `src/SessionTitle.tsx` (Eingabefeld statt Titel), eingebunden in `App.tsx` (`titleOf`, Zustand `renaming`).
 - **Vertrauensfrage beim Start:** Claude fragt bei unbekannten Ordnern (Startordner und `--add-dir`), ob man ihnen
   vertraut, und führt erst danach Hooks aus. Solange eine Claude-Sitzung `starting` ist, prüft der Lese-Thread die
   letzten `TRUST_SCAN_BYTES` der Ausgabe (`shows_trust_prompt`: Steuersequenzen werden zu Leerraum, dann Suche nach
@@ -288,7 +293,7 @@ gespiegelt (s. „Verteilung an andere“).
 | Ereignis | Wann |
 |---|---|
 | `pty-output` | Neue Terminalausgabe (Base64) |
-| `sessions-changed` | Sitzung gestartet oder entfernt |
+| `sessions-changed` | Sitzung gestartet, umbenannt oder entfernt |
 | `session-status` | Status/Angaben einer Sitzung geändert |
 | `settings-changed` | Einstellungen gespeichert |
 | `archive-changed` | Archiv geändert (auch „prüft gerade“) |

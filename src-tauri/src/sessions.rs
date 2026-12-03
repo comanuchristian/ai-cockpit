@@ -281,6 +281,20 @@ pub(crate) fn inherited_claude_vars() -> Vec<String> {
         .collect()
 }
 
+/// Höchstlänge eines Sitzungsnamens (Zeichen); gleicher Wert wie `maxLength` in `SessionTitle.tsx`.
+pub const MAX_TITLE_CHARS: usize = 120;
+
+/// Bereinigt einen neuen Sitzungsnamen: Steuerzeichen (Zeilenumbrüche, Tabs …) werden zu
+/// Leerzeichen, Leerraum wird zusammengefasst, die Länge auf `MAX_TITLE_CHARS` begrenzt.
+/// `None`, wenn nichts übrig bleibt.
+fn clean_title(raw: &str) -> Option<String> {
+    let spaced: String = raw.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let joined = spaced.split_whitespace().collect::<Vec<_>>().join(" ");
+    let cut: String = joined.chars().take(MAX_TITLE_CHARS).collect();
+    let cut = cut.trim_end().to_string();
+    (!cut.is_empty()).then_some(cut)
+}
+
 /// Startbefehl einer Sitzung: Claude Code mit `claude_args` oder eine Shell.
 #[cfg(not(windows))]
 fn session_command(claude: bool, claude_args: &[String]) -> CommandBuilder {
@@ -688,6 +702,22 @@ impl Sessions {
         Ok(info)
     }
 
+    /// Sitzung umbenennen. Der Titel wird gespeichert und beim Fortsetzen nach einem
+    /// Neustart auch an Claude weitergegeben (`--name`).
+    pub fn rename(&self, app: &AppHandle, id: &str, title: &str) -> Result<SessionInfo, String> {
+        let title = clean_title(title).ok_or("Der Name darf nicht leer sein")?;
+        let info = {
+            let mut map = self.inner.lock().unwrap();
+            let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
+            s.info.title = title;
+            s.info.clone()
+        };
+        self.save();
+        let _ = app.emit("sessions-changed", ());
+        crate::indicators::refresh(app);
+        Ok(info)
+    }
+
     pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
         let mut map = self.inner.lock().unwrap();
         let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
@@ -739,6 +769,16 @@ impl Sessions {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn sitzungsname_bereinigen() {
+        assert_eq!(clean_title("  Kunde A  "), Some("Kunde A".into()));
+        assert_eq!(clean_title("Zeile 1\nZeile 2\t x"), Some("Zeile 1 Zeile 2 x".into()));
+        assert_eq!(clean_title(" \n\t "), None);
+        assert_eq!(clean_title(""), None);
+        let lang = "ä".repeat(MAX_TITLE_CHARS + 10);
+        assert_eq!(clean_title(&lang).unwrap().chars().count(), MAX_TITLE_CHARS);
+    }
     use super::*;
     use serde_json::json;
 
