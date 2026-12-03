@@ -115,7 +115,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Aufgaben aller Projekte, jede Karte mit Projektpfad (Klick öffnet das Projekt). Neue Aufgaben bekommen dort eine
       Projektauswahl. Kein Backend-Umbau nötig (`KanbanBoard` mit `project = null`).
 - [x] Umschalter Liste/Kanban an fester Stelle (03.12.): steht links vor dem Titel (CSS `order: -1` in `.kanban-top`),
-      damit er beim Wechsel zwischen schmaler Liste und breitem Board nicht nach rechts springt.
+      damit er beim Wechsel zwischen schmaler Liste und breitem Board nicht nach rechts springt. Nur Symbole,
+      Name als Tooltip, neben ▦ die Zahl offener Aufgaben.
       Entscheidung: dasselbe Board wiederverwenden statt eigener Übersichtskomponente, damit alle Aktionen
       (Starten, Abschließen, Nur zusammenführen, Konflikte) an einer Stelle gepflegt werden.
       Aufgaben gelöschter Projekte (bleiben in `tasks.json`) erscheinen dort als „(Projekt gelöscht)“ ohne Link und
