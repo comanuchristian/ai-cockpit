@@ -24,6 +24,7 @@ import { onStatusChange, rememberStatuses } from "./notify";
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivePanel } from "./ArchivePanel";
 import { KanbanBoard } from "./KanbanBoard";
+import { SessionTitle } from "./SessionTitle";
 import { UpdateDialog } from "./UpdateDialog";
 import { useUpdate } from "./update";
 
@@ -76,6 +77,8 @@ export default function App() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<string | null>(windowSessionId);
+  /** Sitzung, deren Titel gerade bearbeitet wird; „row:“/„head:“ unterscheidet Liste und Kopfzeile. */
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [, setTick] = useState(0);
   // undefined = Assistent zu; sonst vorausgewählter Bereich
   const [wizardParent, setWizardParent] = useState<string | null | undefined>(undefined);
@@ -412,6 +415,27 @@ export default function App() {
       </div>
     );
 
+  const renameSession = async (s: SessionInfo, title: string) => {
+    try {
+      const n = await api.renameSession(s.id, title);
+      setSessions((prev) => prev.map((x) => (x.id === n.id ? { ...x, title: n.title } : x)));
+    } catch (e) {
+      alert("Umbenennen fehlgeschlagen: " + e);
+    }
+  };
+
+  /** Titel mit Umbenennen per Doppelklick; `where` trennt Liste und Kopfzeile. */
+  const titleOf = (s: SessionInfo, where: "row" | "head", className?: string) => (
+    <SessionTitle
+      title={s.title}
+      className={className}
+      as={where === "head" ? "strong" : "div"}
+      editing={renaming === `${where}:${s.id}`}
+      onEdit={(on) => setRenaming(on ? `${where}:${s.id}` : null)}
+      onRename={(t) => renameSession(s, t)}
+    />
+  );
+
   const closeSession = async (s: SessionInfo) => {
     if (s.status !== "exited") {
       const ok = await ask(`Sitzung „${s.title}“ beenden?`, { title: "Beenden", kind: "warning" });
@@ -556,12 +580,21 @@ export default function App() {
     >
       <StatusDot s={s} />
       <div className="session-main">
-        <div className="session-title">{s.title}</div>
+        {titleOf(s, "row", "session-title")}
         <div className="session-sub">
           {showProject && <>{nodePath(nodes, s.projectId) || "(Projekt gelöscht)"} · </>}
           {statusLabel(s)} · {ago(s.lastActivity)}
         </div>
       </div>
+      <button
+        title="Umbenennen"
+        onClick={(e) => {
+          e.stopPropagation();
+          setRenaming(`row:${s.id}`);
+        }}
+      >
+        <Icon name="pencil" />
+      </button>
       <button
         title="In eigenem Fenster öffnen"
         onClick={(e) => {
@@ -810,7 +843,10 @@ export default function App() {
         {active ? (
           <div className="workspace-header">
             <StatusDot s={active} />
-            <strong>{active.title}</strong>
+            {titleOf(active, "head")}
+            <button className="rename-button" title="Sitzung umbenennen" onClick={() => setRenaming(`head:${active.id}`)}>
+              <Icon name="pencil" size={13} />
+            </button>
             <span className="muted">
               {effectiveColor(nodes, active.projectId) && (
                 <span className="project-dot" style={colorStyle(active.projectId)} />

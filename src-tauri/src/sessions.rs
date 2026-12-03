@@ -688,6 +688,25 @@ impl Sessions {
         Ok(info)
     }
 
+    /// Sitzung umbenennen. Der Titel wird gespeichert und beim Fortsetzen nach einem
+    /// Neustart auch an Claude weitergegeben (`--name`).
+    pub fn rename(&self, app: &AppHandle, id: &str, title: &str) -> Result<SessionInfo, String> {
+        let title = title.trim();
+        if title.is_empty() {
+            return Err("Der Name darf nicht leer sein".into());
+        }
+        let info = {
+            let mut map = self.inner.lock().unwrap();
+            let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
+            s.info.title = title.to_string();
+            s.info.clone()
+        };
+        self.save();
+        let _ = app.emit("sessions-changed", ());
+        crate::indicators::refresh(app);
+        Ok(info)
+    }
+
     pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
         let mut map = self.inner.lock().unwrap();
         let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
