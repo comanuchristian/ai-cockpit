@@ -166,6 +166,16 @@ fn keep_session(app: AppHandle, state: State<AppState>, id: String, title: Strin
     state.sessions.keep(&app, &id, title)
 }
 
+/// Sitzung umbenennen; ein offenes eigenes Fenster bekommt den neuen Titel mit.
+#[tauri::command]
+fn rename_session(app: AppHandle, state: State<AppState>, id: String, title: String) -> Result<SessionInfo, String> {
+    let info = state.sessions.rename(&app, &id, &title)?;
+    if let Some(w) = id.get(..8).and_then(|p| app.get_webview_window(&format!("session-{p}"))) {
+        let _ = w.set_title(&info.title);
+    }
+    Ok(info)
+}
+
 #[tauri::command]
 fn write_session(state: State<AppState>, id: String, data: String) -> Result<(), String> {
     state.sessions.write(&id, &data)
@@ -283,6 +293,7 @@ pub fn run() {
             start_session,
             start_temp_terminal,
             keep_session,
+            rename_session,
             write_session,
             paste::save_pasted_image,
             paste::save_task_image,

@@ -44,6 +44,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt und in der Gesamtübersicht (Umschalter Liste/Kanban) |
 | `src/TaskImages.tsx` | Screenshots in Aufgaben: ⌘V ins Detailfeld, `[Bild: …]`-Markierung, Vorschau |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
+| `src/SessionTitle.tsx` | Sitzungstitel per Doppelklick/Stift umbenennen (Kern: `rename_session`) |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns |
 | `website/` | Landingpage comanu.de/ai-cockpit + `ai-cockpit/install.sh`; Einbau in die Website: `website/README.md` |
 | `scripts/release.sh` | Release: Universal-App als ZIP, Windows-Installer aus dem GitHub-Release, `latest.txt` (`--upload` lädt auf den Server) |
