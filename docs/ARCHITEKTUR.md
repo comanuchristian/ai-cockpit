@@ -310,7 +310,7 @@ gespiegelt (s. „Verteilung an andere“).
 `theme.ts` setzt aus der aktiven Variante des Farbschemas elf CSS-Variablen (`--bg`, `--panel`, `--accent` …);
 alle weiteren Farben (Hover, Auswahl, Buttons) leitet `App.css` per `color-mix` ab. Bei „System“ folgt die Variante
 `prefers-color-scheme`, die Titelleiste per `window.setTheme(null)`; bei Hell/Dunkel wird sie fest gesetzt.
-App-Symbol: zwei Quellen mit demselben Motiv – `src-tauri/icons/app-icon.svg` (macOS: Kachel im macOS-Raster mit Rand und Schatten → `icon.icns`, `icon.png`) und `app-icon-windows.svg` (Windows/Linux: Kachel füllt die Fläche → `icon.ico`, übrige PNGs). Ohne eigene Windows-Variante wirkte das Symbol in Taskleiste, Startmenü und Mitteilungen klein und anders. Alle Größen erzeugt `scripts/icons.sh`; Motiv immer in beiden SVGs gleich ändern.
+App-Symbol: zwei Quellen mit demselben Motiv – `src-tauri/icons/app-icon.svg` (macOS: Kachel im macOS-Raster mit Rand und Schatten → `icon.icns`, `icon.png`) und `app-icon-windows.svg` (Windows/Linux: Kachel füllt die Fläche → `icon.ico`, übrige PNGs). Ohne eigene Windows-Variante wirkte das Symbol in Taskleiste, Startmenü und Mitteilungen klein und anders. Alle Größen erzeugt `scripts/icons.sh`; Motiv immer in beiden SVGs gleich ändern. `icon.icns` unterscheidet sich danach oft in ein paar Bytes ohne sichtbaren Unterschied; ohne Motivänderung nicht mit committen.
 
 macOS speichert App-Symbole zwischen (LaunchServices, Mitteilungszentrale). Damit Mitteilungen und Dock nach einem Update nicht das alte Symbol zeigen, melden Update (`update.rs`) und `install.sh` das Paket nach dem Tausch mit `touch` und `lsregister -f` neu an.
 
