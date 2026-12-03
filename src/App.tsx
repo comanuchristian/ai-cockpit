@@ -209,7 +209,7 @@ export default function App() {
 
   const selected = nodes.find((n) => n.id === selectedId) ?? null;
 
-  const addNode = (kind: "group" | "project", parentId: string | null) => {
+  const addNode = (kind: "group" | "project", parentId: string | null): string | void => {
     if (kind === "project") {
       setWizardParent(parentId);
       return;
@@ -224,6 +224,7 @@ export default function App() {
     };
     persist([...nodes, n]);
     setSelectedId(n.id);
+    return n.id;
   };
 
   const deleteNode = async (id: string) => {

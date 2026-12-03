@@ -93,6 +93,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
       Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
       macht es dauerhaft.
+- [x] Rechtsklick auf einen Ordner (03.12.): „Neuer Unterordner“ (klappt den Ordner auf, Namensfeld sofort aktiv) und
+      „Neues Projekt hier …“ (Assistent mit diesem Ordner vorausgewählt). Nur bei Ordnern, nicht bei Projekten.
+      Technik: `onAdd` gibt bei Ordnern die neue Id zurück, damit die Seitenleiste direkt ins Umbenennen springt.
+      **Noch offen:** in der Dev-App ausprobieren – bisher nur per `tsc` geprüft.
 - [x] Projektbaum bedienbarer (02.12.): Klick auf den Namen eines ausgewählten Eintrags benennt ihn um (verzögert,
       Doppelklick geht weiter). Verschieben: Ablegen auf einem Projekt = in dessen Ordner, Ablageleiste „oberste Ebene“
       beim Ziehen, zugeklappte Ordner klappen beim Verweilen auf, ungültige Ziele werden nicht hervorgehoben.
