@@ -30,7 +30,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review + Doku → Zusammenführen → Push), Nur zusammenführen (Doku → Zusammenführen), Verwerfen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Sitzung mit Aufgabe als Startnachricht, Verwerfen (kein Zusammenführen mehr) |
+| `src-tauri/src/workflow.rs` | Abschluss-Workflow eines Projekts erkennen (`check_workflow`): Vorgabedateien lesen, Commit/Zusammenführen/Push per Stichwort prüfen |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
@@ -159,32 +160,32 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
   (`git worktree add <pfad> <branch>` statt `-b`), sodass Commits darauf erhalten bleiben.
 - **Nicht auf dem Haupt-Thread:** Alle Kanban-Befehle mit Git-Aufrufen sind `async` und laufen über `off_main`
   (`tauri::async_runtime::spawn_blocking`). Synchrone Tauri-Befehle laufen sonst auf dem Haupt-Thread und frieren
-  das Fenster ein, solange Git arbeitet (Windows: „Keine Rückmeldung“). `TASK_OPS` (Mutex) serialisiert Starten,
-  Abschließen/Zusammenführen, Konflikte lösen und Löschen; `start`/`request` selbst nehmen es nicht (kein Deadlock).
+  das Fenster ein, solange Git arbeitet (Windows: „Keine Rückmeldung“). `TASK_OPS` (Mutex) serialisiert Starten
+  und Löschen; `start` selbst nimmt es nicht (kein Deadlock).
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
-  `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Nur dann zeigt die
-  Karte „Nur zusammenführen“.
-- **Nur zusammenführen** (`merge_task`, früher „Übernehmen“): läuft wie „Abschließen“ (gemeinsam über `request`, siehe unten), nur mit
-  `task.finishMode = merge` und `merge_prompt`: Claude dokumentiert die Sitzung nach den Vorgaben des Projekts
-  (`DOC_INSTRUCTION`, steckt auch in `finish_prompt`) und committet. Danach ruft `complete` das eigentliche `merge`,
-  aber ohne `push`.
-- **`merge`** (intern): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
-  `git merge --no-ff` in den aktuellen Branch des Haupt-Repos (bei Fehler `git merge --abort`), danach Sitzung
-  beenden, `git worktree remove`, `git branch -d`. Konflikte (`git diff --name-only --diff-filter=U` vor dem Abbruch)
-  kommen als Fehler `MERGE_CONFLICT:<Dateien je Zeile>`; andere Fehler mit stdout und stderr (Git meldet Konflikte
-  auf stdout). `complete` speichert die Dateien in `task.conflicts`; die Karte zeigt dann „Konflikte lösen“ →
-  `resolve_conflicts` (leert `conflicts`): `start_task` (fortsetzen), ein Thread wartet bis Status `waiting`
-  (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen, committen) plus Enter ins Terminal.
-- **Abschließen** (`finish_task` → `request`): setzt `task.finish = requested`, `finishMode = complete` und schickt
-  `finish_prompt` (Review gegen `git diff <base>...HEAD`, beheben, dokumentieren, committen; einzeilig) an Claude: bei laufender, wartender Sitzung per
-  `type_into` (bracketed paste, Enter 400 ms später), sonst beim Fortsetzen als Startnachricht (`claude --resume … -- <text>`).
-  `Sessions::set_status` ruft bei jedem Statuswechsel `tasks::on_session_status`: `requested` + „arbeitet“ →
-  `reviewing`; `reviewing` + „wartet“ → in eigenem Thread `complete`: `merge` wie oben, danach (nur `complete`) `push`
-  (`git push` bei Upstream, sonst `git push -u origin <ziel>`, ohne Remote nichts; `GIT_TERMINAL_PROMPT=0`).
-  Ohne Worktree nur `state = done`. Fehler landen in `task.finishError` und als Mac-Mitteilung; Sitzungsende während
-  des Abschlusses bricht ihn ab. `cancel_finish` setzt nur den Stand zurück.
+  `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Ohne Änderungen
+  zeigt die Karte „keine offenen Änderungen“; die Löschen-Rückfrage warnt nur bei Änderungen vor Datenverlust.
+- **Abschluss:** macht das Cockpit nicht (mehr). Das frühere „Abschließen“/„Nur zusammenführen“ (`finish_task`,
+  `merge_task`, `resolve_conflicts`, `on_session_status`, `push`) wurde am 03.12.2026 ausgebaut: Jedes Projekt
+  regelt Commit, Zusammenführen und Push in seinen Vorgaben für Claude. `task_prompt` nennt dafür Branch,
+  Ausgangs-Branch und Pfad des Haupt-Repos und bittet, den Worktree nicht selbst zu entfernen. Das Feld `merged`
+  bleibt nur zur Anzeige älterer Aufgaben; alte Felder (`finish`, `finishMode`, `finishError`, `conflicts`) in
+  `tasks.json` ignoriert serde beim Laden.
+- **Workflow-Prüfung** (`workflow.rs`, Befehl `check_workflow(projectId)`, im Hintergrund per `spawn_blocking`):
+  Ohne Git → `complete`. Sonst sammelt `instruction_files` die Vorgabedateien wie Claude Code: `CLAUDE.md` im
+  globalen Ordner (`CLAUDE_CONFIG_DIR` bzw. `~/.claude`), `CLAUDE.md`/`CLAUDE.local.md`/`.claude/CLAUDE.md`/`AGENTS.md`
+  in jedem Projektordner und Repo-Hauptordner samt allen übergeordneten Ordnern, `.claude/commands/*.md` und
+  `.claude/skills/*/SKILL.md` des Projekts, dazu `@pfad.md`-Einbindungen (bis drei Ebenen). `analyze` prüft je Schritt
+  (`commit`, `merge` inkl. „zusammenführen“/„Pull Request“, `push`; wortweise per `mentions`, damit „Commitment“ nicht
+  zählt) je Absatz bzw. Listenpunkt (`units`: umbrochene Sätze bleiben zusammen, Tabellenzeilen werden übersprungen):
+  Treffer ohne Einschränkung → `found`; nur Treffer mit Einschränkung (Wörter wie „nicht“, „nie“, „never“, „not“; Wendungen wie „nur auf“, „only when“)
+  → `restricted` mit Zeile und Datei; sonst `missing`. Dateien über 512 KB werden übersprungen.
+  Die Oberfläche (`workflowOk` in `KanbanBoard.tsx`) ruft das vor dem **ersten** Start einer Aufgabe (`state = open`)
+  auf und zeigt bei `!complete` einen `ask`-Dialog (`workflowHint`: fehlende/eingeschränkte Schritte, Vorschlag für
+  `<repo>/CLAUDE.md`). „Trotzdem starten“ merkt sich das Projekt bis zum Neustart der App (Modul-`Set`); Fehler der
+  Prüfung blockieren den Start nicht.
 - **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`.
 
 ## Anzeige außerhalb des Fensters
