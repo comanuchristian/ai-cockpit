@@ -122,6 +122,23 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
       setSelected(t.id);
     });
 
+  // Erledigte Aufgabe: Sitzung beenden, auch ohne Zusammenführen. Worktree und Branch bleiben erhalten,
+  // damit „Nur zusammenführen“ oder „Wieder öffnen“ später noch möglich sind.
+  const closeTaskSession = (t: Task, s: SessionInfo) =>
+    run(t.id, async () => {
+      if (s.status !== "exited") {
+        const ok = await ask(
+          `Sitzung der Aufgabe „${t.title}“ beenden?` +
+            (t.worktree && !t.merged
+              ? "\n\nWorktree und Branch bleiben erhalten – nichts wird zusammengeführt oder verworfen."
+              : ""),
+          { title: "Sitzung schließen", kind: "warning", okLabel: "Beenden", cancelLabel: "Abbrechen" }
+        );
+        if (!ok) return;
+      }
+      await api.closeSession(s.id);
+    });
+
   const remove = (t: Task) =>
     run(t.id, async () => {
       const ok = await ask(
@@ -228,6 +245,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             </button>
           )}
           {col === "done" && !t.finish && !t.merged && t.worktree && t.hasChanges && <button className="subtle" title="Ohne Review und ohne Push: Claude dokumentiert und committet, dann wird zusammengeführt" onClick={() => merge(t)}>Nur zusammenführen</button>}
+          {col === "done" && s && (
+            <button title="Sitzung schließen (Worktree und Branch bleiben erhalten)" onClick={() => closeTaskSession(t, s)}>
+              <Icon name="terminal" /> Sitzung schließen
+            </button>
+          )}
           {col === "done" && (
             <button title="Wieder öffnen" onClick={() => run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"))}>
               <Icon name="undo" />
@@ -295,6 +317,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             {session && running && (
               <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(session.id, session.title)}>
                 <Icon name="window" />
+              </button>
+            )}
+            {session && task.state === "done" && (
+              <button title="Sitzung schließen (Worktree und Branch bleiben erhalten)" onClick={() => closeTaskSession(task, session)}>
+                <Icon name="terminal" /> Sitzung schließen
               </button>
             )}
             <button title="Schließen" onClick={() => setSelected(null)}>

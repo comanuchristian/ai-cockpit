@@ -207,6 +207,9 @@ Zahl, dann Enter); danach verschwindet die Liste.
   raus, sobald Claude auf eine Eingabe wartet (nie in eine offene Rückfrage hinein). Danach erneut „Nur zusammenführen“ bzw.
   „Abschließen“.
 - **✓ Erledigt:** nur als erledigt markieren, ohne Review und Zusammenführen (z. B. bei Projekten ohne Git). **↺** holt die Aufgabe zurück.
+- **Sitzung schließen** (bei erledigten Aufgaben, auf der Karte und oben in der Detailansicht): beendet die Sitzung,
+  auch wenn nicht zusammengeführt wurde. Worktree und Branch bleiben erhalten; „Nur zusammenführen“ und **↺** gehen
+  weiterhin (das Gespräch wird dann fortgesetzt). Läuft Claude noch, fragt das Cockpit vorher nach.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**.
 
 ## 6. Einstellungen
