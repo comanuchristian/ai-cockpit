@@ -5,6 +5,7 @@ import { THEMES, ThemeVariant } from "./themes";
 import { UpdateInfo } from "./api";
 import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
+import { RemoteSettings } from "./RemoteSettings";
 
 /** Download-Seite der fertigen Pakete (vom Workflow `.github/workflows/release.yml` erzeugt). */
 const RELEASES_URL = "https://github.com/comanuchristian/ai-cockpit/releases/latest";
@@ -101,6 +102,8 @@ export function SettingsDialog({
             Nicht, wenn du die Sitzung gerade vor dir hast. Den Stand aller Sitzungen zeigt
             zusätzlich das ◆ {trayName} (? Rückfrage · ⟳ arbeitet · ✓ fertig).
           </p>
+
+          <RemoteSettings />
 
           <h3>Version</h3>
           {update?.dev ? (

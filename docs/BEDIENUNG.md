@@ -218,9 +218,38 @@ Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in al
 
 - **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS bzw. Windows), *Hell* oder *Dunkel*.
 - **Mitteilungen:** bei Rückfrage / wenn eine Sitzung fertig ist.
+- **Smartphone:** Fernsteuerung vom Handy (siehe unten).
 - **Farbschema:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One,
   Dracula. Jedes hat eine helle und eine dunkle Variante, auch für die Terminalfarben. Welche gilt, entscheidet das
   Erscheinungsbild.
+
+### Smartphone (Fernsteuerung)
+
+Vom Handy aus arbeiten: Aufgaben fürs Kanban-Board anlegen (und gleich starten), eine neue Sitzung mit einer ersten
+Nachricht starten, Claude in einer laufenden Sitzung antworten und sehen, was die Sitzungen gerade tun – inklusive
+der letzten Antwort von Claude und offener Rückfragen.
+
+Die Aufträge laufen über einen **Relay-Server** (ein Briefkasten im Internet) und sind **Ende-zu-Ende
+verschlüsselt**: Das Handy verschlüsselt, nur dieses Cockpit kann entschlüsseln. Der Server sieht keine Inhalte.
+Das Cockpit holt die Aufträge selbst ab, es muss also nicht aus dem Internet erreichbar sein; es muss aber laufen.
+
+Einrichten:
+1. Relay betreiben (einmalig, siehe [relay/README.md](../relay/README.md)) – oder ein vorhandenes nutzen.
+2. *Einstellungen → Smartphone:* Adresse eintragen (z. B. `https://relay.example.com`), **Smartphone koppeln**.
+3. Den QR-Code mit der Handykamera scannen, auf der Seite **Koppeln** tippen. Der Code gilt 10 Minuten und nur einmal.
+4. Auf dem Handy über *Teilen → Zum Home-Bildschirm* als App ablegen.
+
+Auf dem Handy:
+- **Sitzungen:** Rückfragen oben, dann fertige, dann arbeitende. Lange Antworten zeigen ihr Ende; antippen klappt
+  sie ganz auf. Nachrichten an eine Sitzung, die gerade arbeitet, gehen raus, sobald Claude fertig ist.
+  Rückfragen mit Auswahl (z. B. Erlaubnis) bitte am Rechner beantworten.
+- **Aufgaben:** Kanban-Stand aller Projekte.
+- **Neu:** Kanban-Aufgabe (mit „Gleich starten“: eigener Worktree und Sitzung) oder neue Sitzung.
+- **Mehr:** Ergebnisse der letzten Aufträge, gekoppelte Rechner (auch mehrere), Kopplung löschen.
+
+Jeder Auftrag erscheint am Rechner als Mitteilung. Ein verlorenes Handy unter *Einstellungen → Smartphone*
+**entfernen** – danach nimmt das Cockpit von ihm nichts mehr an. „Aufträge vom Smartphone annehmen“ schaltet die
+Fernsteuerung ganz ab.
 
 ### Claude-Nutzung (Abo)
 

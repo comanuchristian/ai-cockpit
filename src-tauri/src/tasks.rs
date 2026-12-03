@@ -486,6 +486,14 @@ pub async fn start_task(app: AppHandle, id: String) -> Result<SessionInfo, Strin
     .await
 }
 
+/// Aufgabe starten, ohne Oberfläche (z. B. Auftrag vom Smartphone, `remote.rs`).
+/// Blockiert, deshalb nur aus einem Hintergrund-Thread aufrufen.
+pub fn start_blocking(app: &AppHandle, id: &str) -> Result<SessionInfo, String> {
+    let state = app.state::<AppState>();
+    let _ops = TASK_OPS.lock().unwrap_or_else(|e| e.into_inner());
+    start(app, &state, id, None)
+}
+
 /// Startet oder setzt die Sitzung der Aufgabe fort. `prompt`: Nachricht beim Fortsetzen
 /// (neue Gespräche bekommen immer die Aufgabe selbst).
 fn start(app: &AppHandle, state: &AppState, id: &str, prompt: Option<String>) -> Result<SessionInfo, String> {

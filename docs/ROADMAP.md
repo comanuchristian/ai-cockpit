@@ -235,6 +235,26 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - **Verweis auf der Website des Entwicklers** (02.12., online): Abschnitt „AI-Cockpit“ in `produkte.html`
   (Anker `#ai-cockpit`) und Eintrag in `llms.txt` des Website-Repos. Ist das GitHub-Repo öffentlich, dort den
   Hinweis „erscheint in Kürze auf GitHub“ durch einen Link ersetzen.
+- [x] Smartphone-Fernsteuerung, Ende-zu-Ende-verschlüsselt (03.12.): Vom Handy Kanban-Aufgaben anlegen (optional
+      gleich starten), neue Sitzungen mit erster Nachricht starten, Claude in laufenden Sitzungen antworten, Stand aller
+      Sitzungen (Status, Rückfragen, letzte Antwort von Claude) und Aufgaben sehen. Bausteine: Relay-Server `relay/server.mjs`
+      (Node ohne Abhängigkeiten, Docker), Web-App `relay/public/` (PWA, zum Home-Bildschirm), Kern `remote.rs`,
+      Einstellungen → Smartphone (`RemoteSettings.tsx`, QR-Code zum Koppeln).
+      Entscheidungen: **Web-App statt nativer App** (sofort auf iPhone und Android, kein Store); **Relay mit Abholen**
+      statt direkter Verbindung (Rechner muss nicht aus dem Internet erreichbar sein; Long-Polling 25 s);
+      **nur WebCrypto** im Browser (P-256-ECDH + HKDF + AES-256-GCM), damit keine fremde Bibliothek die Schlüssel sieht;
+      Rust-Seite mit RustCrypto (`p256` 0.13, `aes-gcm` 0.10, `hkdf` 0.12 – die neuen 0.14er-Versionen bewusst noch nicht);
+      HTTP per `curl` wie bisher; Kopplungsdaten nur hinter `#` im QR-Link; Rückfragen mit Auswahl nur am Rechner
+      (Tastendrücke ins Terminal wären zu fehleranfällig).
+      Getestet: `cargo test remote` (Verschlüsselung, Kopplung, Wiederholung/Alter, Kompatibilität mit WebCrypto),
+      `relay_ende_zu_ende` gegen lokales Relay, `node relay/test/crypto-compat.mjs`, Web-App im Browser (Handy-Ansicht)
+      gegen `relay/test/fake-cockpit.mjs`: Koppeln, Antwort senden, Aufgabe anlegen – auf dem Server nur Chiffretext.
+      **Noch offen:** Relay produktiv betreiben (z. B. eigener Container hinter dem Reverse-Proxy mit HTTPS) und in der
+      Dev-App mit echtem Handy durchspielen (QR-Code, echte Sitzung, `send` per Bracketed Paste bei mehrzeiligem Text
+      mit Claude Code prüfen). Grenzen: Cockpit muss laufen; die Web-App kommt vom Relay (wer den Server übernimmt,
+      könnte veränderten Code ausliefern – deshalb selbst betreiben, siehe `relay/README.md`); kein Push aufs Handy.
+      Mögliche nächste Schritte: Rückfragen per Auswahl vom Handy beantworten, Web-Push bei Rückfrage/fertig,
+      Aufgaben abschließen/zusammenführen vom Handy, Bilder anhängen.
 
 ## Nächste Schritte
 1. **Praxistest im Alltag** und Feinschliff der Bedienung

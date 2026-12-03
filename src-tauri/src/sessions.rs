@@ -327,15 +327,22 @@ fn session_command(claude: bool, claude_args: &[String]) -> CommandBuilder {
 }
 
 pub(crate) fn claude_transcript_exists(claude_id: &str) -> bool {
+    claude_transcript_path(claude_id).is_some()
+}
+
+/// Pfad der Verlaufsdatei eines Claude-Gesprächs, falls vorhanden.
+pub(crate) fn claude_transcript_path(claude_id: &str) -> Option<PathBuf> {
     let base = std::env::var("CLAUDE_CONFIG_DIR")
         .ok()
         .map(PathBuf::from)
         .or_else(|| crate::platform::home_dir().map(|h| PathBuf::from(h).join(".claude")))
-        .map(|p| p.join("projects"));
-    let Some(base) = base else { return false };
-    let Ok(dirs) = fs::read_dir(base) else { return false };
+        .map(|p| p.join("projects"))?;
     let file = format!("{claude_id}.jsonl");
-    dirs.flatten().any(|d| d.path().join(&file).is_file())
+    fs::read_dir(base)
+        .ok()?
+        .flatten()
+        .map(|d| d.path().join(&file))
+        .find(|p| p.is_file())
 }
 
 impl Sessions {
