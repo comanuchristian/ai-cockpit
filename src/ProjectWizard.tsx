@@ -204,7 +204,7 @@ export function ProjectWizard({ nodes, defaultParentId, onCancel, onFinish }: Pr
                 disabled={folders.length === 0}
                 onChange={(e) => setStartClaude(e.target.checked)}
               />
-              Gleich eine Claude-Sitzung starten
+              Gleich eine Sitzung starten
               {folders.length === 0 && <span className="muted"> (braucht mindestens einen Ordner)</span>}
             </label>
           </div>

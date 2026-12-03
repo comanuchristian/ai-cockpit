@@ -16,6 +16,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Offen: nur per Typprüfung geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Claude-/Terminal-Sitzungen im PTY, Anzeige mit xterm.js
 - [x] Sitzungen nach Neustart der App fortsetzen (`sessions.json`; Claude mit `--resume` und fester `--session-id`, Terminals als neue Shell)
+- [x] Button „Sitzung starten“ statt „Claude starten“ (03.12.), auch im Assistenten „Neues Projekt“ und im
+      Sitzungstitel („<Projekt> Sitzung 1“). Entscheidung: anbieterneutral benennen, weil weitere KI-Anbieter
+      dazukommen sollen; intern heißt der Agent weiter `claude`. Später: Anbieter wählbar (Einstellung oder Auswahl
+      am Button). Offen: nur per Typprüfung geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Status über Claude-Code-Hooks (getestet: SessionStart → UserPromptSubmit → Stop → SessionEnd)
 - [x] Übersicht aller Sitzungen, Zähler „wartet auf dich“ im Baum und im Fenstertitel
 - [x] Sitzung in eigenem Fenster öffnen
