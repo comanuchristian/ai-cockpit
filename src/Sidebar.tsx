@@ -11,7 +11,8 @@ interface Props {
   sessions: SessionInfo[];
   selectedId: string | null;
   onSelect: (id: string | null) => void;
-  onAdd: (kind: "group" | "project", parentId: string | null) => void;
+  /** Neuer Ordner/neues Projekt; bei einem Ordner kommt dessen Id zurück (zum direkten Umbenennen). */
+  onAdd: (kind: "group" | "project", parentId: string | null) => string | void;
   onRename: (id: string, name: string) => void;
   onColor: (id: string, color: string | null) => void;
   onMove: (id: string, parentId: string | null) => void;
@@ -299,16 +300,34 @@ export function Sidebar(p: Props) {
         const targets = folderList().filter((f) => canMoveTo(node.id, f.node.id));
         const parent = p.nodes.find((n) => n.id === node.parentId);
         const pick = (fn: () => void) => () => { setMenu(null); fn(); };
+        const isGroup = node.kind === "group";
+        // Neuer Eintrag im Ordner: Ordner aufklappen, neuen Unterordner gleich umbenennen.
+        const addInside = (kind: "group" | "project") => {
+          setCollapsed((c) => ({ ...c, [node.id]: false }));
+          const id = p.onAdd(kind, node.id);
+          if (id) setEditing(id);
+        };
         return (
           <div
             className="context-menu"
             style={{
               left: menu.x,
               // geschätzte Höhe, damit das Menü nicht unten aus dem Fenster ragt
-              top: Math.max(4, Math.min(menu.y, window.innerHeight - 8 - (130 + Math.min(240, (targets.length + 1) * 27)))),
+              top: Math.max(4, Math.min(menu.y, window.innerHeight - 8 - ((isGroup ? 190 : 130) + Math.min(240, (targets.length + 1) * 27)))),
             }}
             onMouseDown={(e) => e.stopPropagation()}
           >
+            {isGroup && (
+              <>
+                <button onClick={pick(() => addInside("group"))}>
+                  <Icon name="folder" size={13} /> Neuer Unterordner
+                </button>
+                <button onClick={pick(() => addInside("project"))}>
+                  <Icon name="project" size={13} /> Neues Projekt hier …
+                </button>
+                <div className="context-menu-sep" />
+              </>
+            )}
             <button onClick={pick(() => setEditing(node.id))}>
               <Icon name="pencil" size={13} /> Umbenennen
             </button>
@@ -366,7 +385,7 @@ export function Sidebar(p: Props) {
           <Icon name="settings" />
         </button>
       </div>
-      <div className="hint">Klick auf Namen = umbenennen · Rechtsklick = Menü (Farbe, verschieben) · Ziehen = verschieben</div>
+      <div className="hint">Klick auf Namen = umbenennen · Rechtsklick = Menü (Neu, Farbe, verschieben) · Ziehen = verschieben</div>
     </aside>
   );
 }
