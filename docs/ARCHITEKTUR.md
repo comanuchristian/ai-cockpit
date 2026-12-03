@@ -44,6 +44,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
+| `src-tauri/src/logo.rs` / `src/ProjectIcon.tsx` | Projektlogo: Suche in den Ordnern bzw. eigenes Bild, Befehl `project_logo` liefert eine Data-URL (max. 512 KB, im Hintergrund-Thread) / Anzeige mit Zwischenspeicher, sonst Monogramm |
 | `src/colors.ts` / `src/ColorPicker.tsx` | Farbmarkierung: feste Palette (unabhängig vom Farbschema), Vererbung vom Ordner (`effectiveColor`) / Farbfelder und Rechtsklick-Auswahl |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
@@ -64,7 +65,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 
 | Datei | Inhalt |
 |---|---|
-| `projects.json` | Projektbaum (je Knoten optional `color`, Schlüssel aus `src/colors.ts`) |
+| `projects.json` | Projektbaum (je Knoten optional `color`, Schlüssel aus `src/colors.ts`; bei Projekten optional `logo`, Pfad zu einem selbst gewählten Bild) |
 | `settings.json` | Einstellungen der Oberfläche (Farbschema, Erscheinungsbild, Mitteilungen). Der Kern speichert nur und verteilt. |
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
@@ -322,6 +323,6 @@ Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 1
 ## Tests
 
 ```bash
-cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json, Nutzungsantwort/Anmeldedaten
+cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json, Logo-Suche, Nutzungsantwort/Anmeldedaten
 npx tsc --noEmit             # Typprüfung der Oberfläche
 ```

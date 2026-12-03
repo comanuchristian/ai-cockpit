@@ -223,6 +223,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (`spawn_blocking`) im Hintergrund; ein Sperrschloss `TASK_OPS` arbeitet Starten/Abschließen/Löschen
       nacheinander ab, damit z. B. ein Doppelklick keinen zweiten Worktree anlegt. **Noch unter Windows ausprobieren**
       (geprüft: `cargo test`, `tsc`).
+- [x] Projektlogo als Symbol (03.12.): Projekte zeigen im Baum, im Kopf der Projekt-/Kanban-Ansicht und auf den
+      Kanban-Karten ihr Logo statt des Würfelsymbols. Der Kern (`logo.rs`) sucht in den verknüpften Ordnern an üblichen
+      Orten (`logo.*`, `public/logo.*`, `assets/logo.*`, Favicons, `src-tauri/icons/icon.png` …), dann frei bis Tiefe 3
+      nach `logo*`-Bildern (ohne `node_modules`, `target`, versteckte Ordner). Höchstens 512 KB, SVG/PNG/WebP/JPG/ICO,
+      als Data-URL an die Oberfläche. Ohne Logo: Monogramm (Anfangsbuchstaben, „Kunde A“ → „KA“) auf der Projektfarbe,
+      ohne Farbe eine feste Farbe aus dem Namen. Eigenes Logo per Rechtsklick „Logo wählen …“ oder in der Projektansicht
+      (Feld `logo` in `projects.json`), „Automatisch“ setzt zurück. Entscheidung: Monogramm statt eines geratenen
+      Themensymbols, weil es jedes Projekt unterscheidbar macht. Neu gesucht wird beim Zurückkehren ins Fenster
+      (höchstens einmal pro Minute). **Noch in der Dev-Version ausprobieren** (geprüft: `cargo test`, `tsc`).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

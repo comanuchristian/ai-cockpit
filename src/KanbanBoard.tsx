@@ -3,8 +3,8 @@ import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey, shortcut } from "./platform";
+import { ProjectIcon } from "./ProjectIcon";
 import { Icon } from "./Icons";
-import { effectiveColor } from "./colors";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 
 type Column = "open" | "working" | "question" | "review" | "done";
@@ -47,8 +47,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   const projectExists = (id: string) => nodes.some((n) => n.id === id);
   /** Projektsymbol in der Projektfarbe (kein Streifen: den nutzt die Spalte „Rückfrage“) */
   const projectIcon = (id: string) => (
-    <span className="ic-wrap" style={{ color: effectiveColor(nodes, id) ?? undefined }}>
-      <Icon name="project" />
+    <span className="ic-wrap">
+      <ProjectIcon nodes={nodes} id={id} size={14} />
     </span>
   );
   const [selected, setSelected] = useState<string | null>(null);
