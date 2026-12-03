@@ -35,6 +35,7 @@ export function SessionTitle(p: {
       className="session-title-input"
       autoFocus
       defaultValue={p.title}
+      maxLength={120 /* wie MAX_TITLE_CHARS in sessions.rs */}
       onFocus={(e) => e.target.select()}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
