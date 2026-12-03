@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="100 100 824 824">
+  <!-- Windows/Linux-Variante von app-icon.svg: gleiches Motiv, die Kachel füllt die ganze Fläche
+       (ohne den Rand und Schatten des macOS-Rasters, sonst wirkt das Symbol unter Windows klein).
+       Motiv immer in beiden Dateien gleich ändern. Alle Größen neu erzeugen: scripts/icons.sh -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2E3340"/>
+      <stop offset="1" stop-color="#14161C"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#FFFFFF" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity=".08"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".18" r=".75">
+      <stop offset="0" stop-color="#F0B328" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#F0B328" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="dotglow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
+
+  <!-- Kachel füllt die Fläche (viewBox ohne Rand) -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#glow)"/>
+  <rect x="102" y="102" width="820" height="820" rx="184" fill="none" stroke="url(#rim)" stroke-width="4"/>
+
+  <!-- Drei Sitzungen: Rückfrage, arbeitet, fertig -->
+  <g>
+    <circle cx="330" cy="372" r="40" fill="#FF7A3D" filter="url(#dotglow)" opacity=".7"/>
+    <circle cx="330" cy="372" r="34" fill="#FF7A3D"/>
+    <rect x="412" y="348" width="300" height="48" rx="24" fill="#FFFFFF" opacity=".92"/>
+
+    <circle cx="330" cy="512" r="40" fill="#F5BE3C" filter="url(#dotglow)" opacity=".7"/>
+    <circle cx="330" cy="512" r="34" fill="#F5BE3C"/>
+    <rect x="412" y="488" width="240" height="48" rx="24" fill="#FFFFFF" opacity=".6"/>
+
+    <circle cx="330" cy="652" r="40" fill="#4CC26A" filter="url(#dotglow)" opacity=".7"/>
+    <circle cx="330" cy="652" r="34" fill="#4CC26A"/>
+    <rect x="412" y="628" width="280" height="48" rx="24" fill="#FFFFFF" opacity=".38"/>
+  </g>
+</svg>
