@@ -212,6 +212,13 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       leer = Fehler; Test `sitzungsname_bereinigen`), weil sie in Menüleiste, Fenstertitel und `--name` landen.
       Übergabe an Claude ist unkritisch (`"$@"`, kein Shell-Quoting). **Noch in der Dev-Version ausprobieren**
       (geprüft: `tsc`, `cargo test`).
+- [x] Kanban ohne „Keine Rückmeldung“ unter Windows (03.12.): Die Git-lastigen Kanban-Befehle (`list_tasks`,
+      `start_task`, `resolve_conflicts`, `merge_task`, `finish_task`, `delete_task`) liefen synchron auf dem
+      Haupt-Thread, der auch das Fenster zeichnet. Unter Windows dauern Worktree anlegen und `git status` je Aufgabe
+      (bei jedem `tasks-changed`) oft Sekunden – das Fenster fror ein. Jetzt laufen sie über `off_main`
+      (`spawn_blocking`) im Hintergrund; ein Sperrschloss `TASK_OPS` arbeitet Starten/Abschließen/Löschen
+      nacheinander ab, damit z. B. ein Doppelklick keinen zweiten Worktree anlegt. **Noch unter Windows ausprobieren**
+      (geprüft: `cargo test`, `tsc`).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
