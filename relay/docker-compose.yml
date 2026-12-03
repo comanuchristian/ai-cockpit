@@ -1,0 +1,12 @@
+# Beispiel: hinter einem Reverse-Proxy mit HTTPS (z. B. Caddy, Traefik, Nginx Proxy Manager).
+# Die Web-App braucht HTTPS, sonst steht die Verschlüsselung (WebCrypto) im Browser nicht zur Verfügung.
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - relay-data:/data
+volumes:
+  relay-data:

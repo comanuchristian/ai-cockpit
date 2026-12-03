@@ -34,6 +34,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
+| `src-tauri/src/remote.rs` | Fernsteuerung vom Smartphone: Schlüssel, Koppeln (QR-Code als SVG), Abholen beim Relay (Long-Polling per `curl`), Prüfen/Entschlüsseln/Ausführen der Aufträge, verschlüsselter Status je Gerät (siehe „Fernsteuerung“) |
 | `src-tauri/src/usage.rs` | Nutzung des Claude-Abos: Anmeldedaten von Claude Code lesen, `api/oauth/usage` per `curl` abfragen, 60 s Zwischenspeicher |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
@@ -43,6 +44,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
+| `src/RemoteSettings.tsx` | Abschnitt „Smartphone“ in den Einstellungen: Relay-Adresse, Koppeln, Geräte |
+| `relay/` | Relay-Server (`server.mjs`, Node ohne Abhängigkeiten), Web-App fürs Handy (`public/`, Krypto in `public/crypto.js`), Tests, Docker; Betrieb und Sicherheitsmodell in `relay/README.md` |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
 | `src/colors.ts` / `src/ColorPicker.tsx` | Farbmarkierung: feste Palette (unabhängig vom Farbschema), Vererbung vom Ordner (`effectiveColor`) / Farbfelder und Rechtsklick-Auswahl |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
@@ -69,6 +72,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
 | `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
+| `remote.json` | Fernsteuerung: an/aus, Relay-Adresse, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
 | `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
@@ -292,6 +296,32 @@ Installationsbefehl (Windows nutzt den Release-Weg, s. „Aktualisieren“; der 
 im GitHub-Release ist eine Alternative. Der Windows-Installer aus dem Release wird von `scripts/release.sh` zusätzlich auf comanu.de
 gespiegelt (s. „Verteilung an andere“).
 
+## Fernsteuerung (Smartphone)
+
+```
+Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀─ GET ?wait=25 / DELETE ─  remote.rs
+                      ◀ GET /api/status ──                            ◀─ PUT /api/status/<gerät> ─
+```
+
+- **Schlüssel:** Beim ersten Start erzeugt `remote.rs` ein P-256-Schlüsselpaar und ein Zufalls-Token
+  (`remote.json`). Postfach = base64url(SHA-256(Token)); nur mit dem Token darf man es lesen/löschen.
+- **Paket** (`Envelope`): `{v, dev, pub?, salt, iv, ct}`. Schlüssel je Paket: ECDH(Gerät, Cockpit) → HKDF-SHA256
+  (`salt`, `info = "ai-cockpit/v1/to-mac"` bzw. `to-phone`) → AES-256-GCM, AAD `1|<postfach>|<gerät>|<richtung>`.
+  Browser: nur WebCrypto (`relay/public/crypto.js`); Rust: `p256`, `hkdf`, `aes-gcm`. Der Test
+  `kompatibel_mit_webcrypto` öffnet ein im Browser-Code erzeugtes Paket.
+- **Koppeln:** `remote_pair` erzeugt einen Einmal-Code (10 min) und den Link `<relay>/#pair=<base64url-JSON {m, k, t, n}>`
+  (Postfach, öffentlicher Schlüssel, Code, Rechnername); der Teil nach `#` geht nie an den Server. Das Handy schickt
+  `{type:"pair", token, name}` mit seinem öffentlichen Schlüssel (`pub`); passt der Code, wird das Gerät gespeichert.
+- **Aufträge** (`Order`, JSON mit `id`, `ts`, `type`): `task` (`create_task`, optional `tasks::start_blocking`),
+  `session` (`start_project_session` mit Startnachricht), `send` (schreibt in die Sitzung, sobald sie „fertig“ ist;
+  mehrzeilig als Bracketed Paste; nie in eine offene Rückfrage), `ping`. Abgelehnt werden unbekannte Geräte, Pakete
+  älter als 7 Tage oder >10 min in der Zukunft und schon gesehene `id`s.
+- **Status:** Alle 4 s wird ein Stand gebaut (Projekte mit Pfad, Sitzungen mit Status/Rückfragen und letzter Antwort
+  aus der Claude-Verlaufsdatei – nur das Dateiende, zwischengespeichert nach Dateigröße –, Aufgaben, Ergebnisse
+  der letzten Aufträge dieses Geräts) und je Gerät hochgeladen, wenn er sich geändert hat (sonst spätestens jede Minute).
+- **HTTP** per `curl` wie in `usage.rs`: Token über stdin, Rumpf über eine Temp-Datei (0600). Bei Fehlern 20 s Pause.
+- Läuft nur bei eingeschalteter Fernsteuerung mit Relay-Adresse und (gekoppeltem Gerät oder offener Kopplung).
+
 ## Ereignisse (Kern → Fenster)
 
 | Ereignis | Wann |
@@ -302,6 +332,7 @@ gespiegelt (s. „Verteilung an andere“).
 | `settings-changed` | Einstellungen gespeichert |
 | `archive-changed` | Archiv geändert (auch „prüft gerade“) |
 | `tasks-changed` | Aufgaben geändert |
+| `remote-changed` | Fernsteuerung: Gerät gekoppelt/entfernt, Verbindungsfehler, Einstellungen |
 | `focus-session` / `show-overview` | Klick im Menüleisten-Menü |
 | `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |
 
@@ -324,4 +355,5 @@ Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 1
 ```bash
 cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json, Nutzungsantwort/Anmeldedaten
 npx tsc --noEmit             # Typprüfung der Oberfläche
+node relay/test/crypto-compat.mjs   # Verschlüsselung der Web-App; weitere Relay-Tests in relay/README.md
 ```
