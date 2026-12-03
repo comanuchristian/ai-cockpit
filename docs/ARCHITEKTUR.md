@@ -157,6 +157,10 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
   Reste eines früheren Versuchs stören nicht: Vor dem Anlegen `git worktree prune`, ein vorhandener Ordner
   `.worktrees/<name>` wird entfernt, und ein schon vorhandener Branch `ai-cockpit/<name>` wird weiterverwendet
   (`git worktree add <pfad> <branch>` statt `-b`), sodass Commits darauf erhalten bleiben.
+- **Nicht auf dem Haupt-Thread:** Alle Kanban-Befehle mit Git-Aufrufen sind `async` und laufen über `off_main`
+  (`tauri::async_runtime::spawn_blocking`). Synchrone Tauri-Befehle laufen sonst auf dem Haupt-Thread und frieren
+  das Fenster ein, solange Git arbeitet (Windows: „Keine Rückmeldung“). `TASK_OPS` (Mutex) serialisiert Starten,
+  Abschließen/Zusammenführen, Konflikte lösen und Löschen; `start`/`request` selbst nehmen es nicht (kein Deadlock).
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
