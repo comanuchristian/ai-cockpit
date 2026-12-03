@@ -86,7 +86,10 @@ noch nicht gearbeitet wurde, auch für zusätzliche Projektordner, und die Antwo
 - **Windows:** statt Menüleiste das ◆-Symbol im Infobereich der Taskleiste (unten rechts, ggf. unter „^“). Die Zähler
   stehen im Tooltip, ein Klick zeigt das Sitzungsmenü. Eine Zahl am Taskleisten-Symbol gibt es nicht.
 - **Mitteilungen:** bei einer Rückfrage und wenn eine Sitzung fertig ist (nicht, wenn man die Sitzung gerade vor sich
-  hat). Abschaltbar in den Einstellungen.
+  hat). Abschaltbar in den Einstellungen. Zeigen sie noch ein altes App-Symbol (macOS speichert Symbole zwischen),
+  hilft im Terminal: `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/AI-Cockpit.app && killall usernoted`.
+  Update und Installationsskript erledigen das ab jetzt selbst. In der Entwicklungsversion zeigen Mitteilungen
+  absichtlich das Terminal-Symbol (Vorgabe von Tauri).
 
 **Grenzen:** Bricht man Claude mit Esc ab, zeigt die Sitzung „arbeitet“, bis die nächste Eingabe kommt (Claude Code
 meldet den Abbruch nicht). Stellt Claude eine Frage nur im normalen Text, erscheint das als „fertig“.
