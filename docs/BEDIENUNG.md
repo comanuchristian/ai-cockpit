@@ -33,6 +33,11 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Symbol im Baum, als Streifen links an jeder Sitzung und jedem Archiveintrag (Übersicht, Ordner, Projekt) und als Punkt
   im Kopf der geöffneten Sitzung. In der Kanban-Gesamtübersicht ist das Projektsymbol auf jeder Karte eingefärbt.
   Das Feld ✕ entfernt die eigene Farbe.
+- **Logo:** Liegt in einem verknüpften Ordner ein Logo (z. B. `logo.svg`, `public/logo.png`, ein Favicon oder das
+  App-Symbol), zeigt das Projekt es als Symbol im Baum, im Kopf der Projektansicht und auf den Kanban-Karten.
+  Sonst erscheinen die Anfangsbuchstaben auf der Projektfarbe („Kunde A“ → „KA“). Ein anderes Bild wählt man per
+  Rechtsklick → „Logo wählen …“ oder in der Projektansicht unter „Logo“; „Automatisch“ sucht wieder in den Ordnern.
+  Ein neu abgelegtes Logo erscheint, sobald man ins Fenster zurückkehrt (spätestens nach einer Minute).
 - **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
   ✕ löst die Verknüpfung nach einer Rückfrage (auf der Festplatte wird nichts gelöscht).
 - **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.

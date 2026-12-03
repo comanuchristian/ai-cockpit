@@ -5,6 +5,7 @@ import { shortcut } from "./platform";
 import { Icon } from "./Icons";
 import { effectiveColor } from "./colors";
 import { ColorPopover } from "./ColorPicker";
+import { ProjectIcon } from "./ProjectIcon";
 
 interface Props {
   nodes: TreeNode[];
@@ -15,6 +16,8 @@ interface Props {
   onAdd: (kind: "group" | "project", parentId: string | null) => string | void;
   onRename: (id: string, name: string) => void;
   onColor: (id: string, color: string | null) => void;
+  /** Logo eines Projekts selbst wählen (Dateiauswahl) bzw. mit null wieder automatisch suchen */
+  onLogo: (id: string, choose: boolean) => void;
   onMove: (id: string, parentId: string | null) => void;
   onDelete: (id: string) => void;
   onSettings: () => void;
@@ -207,7 +210,7 @@ export function Sidebar(p: Props) {
             {isGroup && <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />}
           </span>
           <span className="icon" style={color ? { color } : undefined}>
-            <Icon name={isGroup ? "folder" : "project"} />
+            {isGroup ? <Icon name="folder" /> : <ProjectIcon nodes={p.nodes} id={n.id} />}
           </span>
           {editing === n.id ? (
             <input
@@ -313,7 +316,7 @@ export function Sidebar(p: Props) {
             style={{
               left: menu.x,
               // geschätzte Höhe, damit das Menü nicht unten aus dem Fenster ragt
-              top: Math.max(4, Math.min(menu.y, window.innerHeight - 8 - ((isGroup ? 190 : 130) + Math.min(240, (targets.length + 1) * 27)))),
+              top: Math.max(4, Math.min(menu.y, window.innerHeight - 8 - ((isGroup ? 190 : node.logo ? 190 : 160) + Math.min(240, (targets.length + 1) * 27)))),
             }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -335,6 +338,16 @@ export function Sidebar(p: Props) {
               <span className="context-menu-color" style={{ background: effectiveColor(p.nodes, node.id) ?? "transparent" }} />
               Farbe …
             </button>
+            {!isGroup && (
+              <button onClick={pick(() => p.onLogo(node.id, true))}>
+                <Icon name="image" size={13} /> Logo wählen …
+              </button>
+            )}
+            {!isGroup && node.logo && (
+              <button onClick={pick(() => p.onLogo(node.id, false))}>
+                <Icon name="undo" size={13} /> Logo automatisch erkennen
+              </button>
+            )}
             {node.parentId && (
               <button onClick={pick(() => move(node.id, parent?.parentId ?? null))}>
                 <Icon name="chevronUp" size={13} /> Eine Ebene höher
