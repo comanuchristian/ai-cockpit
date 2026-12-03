@@ -125,7 +125,7 @@ schlägt die Übersicht vor, sie zu archivieren. „Später“ fragt morgen wied
 
 ## 5. Kanban-Ansicht
 
-Jedes Projekt hat oben rechts den Umschalter **☰ Liste / ▦ Kanban**. Die Wahl merkt sich die App je Projekt.
+Jedes Projekt hat oben links (vor dem Titel) den Umschalter **☰ Liste / ▦ Kanban**. Er steht in beiden Ansichten an derselben Stelle, man kann also ohne Mausweg hin- und herschalten. Die Wahl merkt sich die App je Projekt.
 
 **Gesamtübersicht als Kanban:** Auch die Übersicht „Alle Sitzungen“ hat diesen Umschalter. Im Kanban stehen dann
 die Aufgaben **aller** Projekte in einem Board, jede Karte zeigt ihr Projekt (z. B. „Kunde A / Webshop“). Ein Klick
