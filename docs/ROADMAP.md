@@ -200,7 +200,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `sessions-changed`, aktualisiert Menüleiste und Titel eines eigenen Fensters). Claude bekommt den neuen Namen
       beim nächsten Fortsetzen über `--name`, die laufende Claude-Sitzung behält ihren internen Namen.
       Entscheidung: Archiveinträge behalten den Titel vom Zeitpunkt des Archivierens; Kanban-Karten zeigen weiter
-      den Aufgabentitel. **Noch in der Dev-Version ausprobieren** (nur Typprüfung und `cargo check`).
+      den Aufgabentitel. Review: Namen werden im Kern bereinigt (Steuerzeichen → Leerzeichen, höchstens 120 Zeichen,
+      leer = Fehler; Test `sitzungsname_bereinigen`), weil sie in Menüleiste, Fenstertitel und `--name` landen.
+      Übergabe an Claude ist unkritisch (`"$@"`, kein Shell-Quoting). **Noch in der Dev-Version ausprobieren**
+      (geprüft: `tsc`, `cargo test`).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
