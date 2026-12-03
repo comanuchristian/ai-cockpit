@@ -358,6 +358,26 @@ fn notify(app: &AppHandle, title: &str, body: &str) {
 
 // ---------- Befehle ----------
 
+/// Führt Git-lastige Arbeit außerhalb des Haupt-Threads aus. Synchrone Tauri-Befehle laufen
+/// auf dem Haupt-Thread, der auch das Fenster zeichnet: Unter Windows dauern Git-Aufrufe
+/// (Worktree anlegen, `git status` je Aufgabe) oft Sekunden, das Fenster meldete dann
+/// „Keine Rückmeldung“. So bleibt die Oberfläche bedienbar, während Git arbeitet.
+async fn off_main<T: Send + 'static>(
+    app: AppHandle,
+    f: impl FnOnce(&AppHandle, &AppState) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        f(&app, &state)
+    })
+    .await
+    .map_err(|e| format!("Interner Fehler: {e}"))?
+}
+
+/// Verhindert, dass dieselbe Aufgabe doppelt gestartet wird (z. B. Doppelklick), seit die
+/// Befehle parallel im Hintergrund laufen: Starten/Löschen nacheinander abarbeiten.
+static TASK_OPS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn changed(app: &AppHandle) {
     let _ = app.emit("tasks-changed", ());
 }
@@ -374,12 +394,15 @@ fn cleanup_images(state: &AppState) {
 }
 
 #[tauri::command]
-pub fn list_tasks(state: State<AppState>) -> Vec<Task> {
-    let mut list = state.tasks.lock().unwrap().tasks.clone();
-    for t in list.iter_mut() {
-        t.has_changes = has_changes(t);
-    }
-    list
+pub async fn list_tasks(app: AppHandle) -> Result<Vec<Task>, String> {
+    off_main(app, |_, state| {
+        let mut list = state.tasks.lock().unwrap().tasks.clone();
+        for t in list.iter_mut() {
+            t.has_changes = has_changes(t);
+        }
+        Ok(list)
+    })
+    .await
 }
 
 /// Neue Commits auf dem Aufgaben-Branch (gegenüber dem aktuellen Stand des Haupt-Repos)
@@ -455,8 +478,12 @@ pub fn set_task_state(app: AppHandle, state: State<AppState>, id: String, task_s
 /// Startet die Aufgabe: Worktree anlegen (bei Git), Claude-Sitzung mit der Aufgabe starten.
 /// Hat die Aufgabe schon ein Gespräch, wird es fortgesetzt.
 #[tauri::command]
-pub fn start_task(app: AppHandle, state: State<AppState>, id: String) -> Result<SessionInfo, String> {
-    start(&app, &state, &id, None)
+pub async fn start_task(app: AppHandle, id: String) -> Result<SessionInfo, String> {
+    off_main(app, move |app, state| {
+        let _ops = TASK_OPS.lock().unwrap_or_else(|e| e.into_inner());
+        start(app, state, &id, None)
+    })
+    .await
 }
 
 /// Startet oder setzt die Sitzung der Aufgabe fort. `prompt`: Nachricht beim Fortsetzen
@@ -553,13 +580,20 @@ fn conflict_prompt(target: &str, files: &[String]) -> String {
 /// Claude in der Sitzung der Aufgabe die Konflikte lösen lassen. Läuft die Sitzung nicht,
 /// wird sie gestartet bzw. fortgesetzt; der Auftrag geht raus, sobald Claude bereit ist.
 #[tauri::command]
-pub fn resolve_conflicts(app: AppHandle, state: State<AppState>, id: String, files: Vec<String>) -> Result<(), String> {
-    let t = state.tasks.lock().unwrap().get(&id)?;
+pub async fn resolve_conflicts(app: AppHandle, id: String, files: Vec<String>) -> Result<(), String> {
+    off_main(app, move |app, state| resolve(app, state, &id, &files)).await
+}
+
+fn resolve(app: &AppHandle, state: &AppState, id: &str, files: &[String]) -> Result<(), String> {
+    let t = state.tasks.lock().unwrap().get(id)?;
     let repo = t.repo.clone().ok_or("Diese Aufgabe hat keinen Worktree.")?;
     let target = git(&repo, &["rev-parse", "--abbrev-ref", "HEAD"]).unwrap_or_else(|_| "main".into());
-    let prompt = conflict_prompt(&target, &files);
-    let info = start_task(app.clone(), state.clone(), id.clone())?;
-    set_conflicts(&app, &state, &id, vec![]);
+    let prompt = conflict_prompt(&target, files);
+    let info = {
+        let _ops = TASK_OPS.lock().unwrap_or_else(|e| e.into_inner());
+        start(app, state, id, None)?
+    };
+    set_conflicts(app, state, id, vec![]);
     let sessions = state.sessions.clone();
     std::thread::spawn(move || {
         use crate::sessions::Status;
@@ -589,12 +623,16 @@ pub fn resolve_conflicts(app: AppHandle, state: State<AppState>, id: String, fil
 /// „Nur zusammenführen“: Claude dokumentiert die Sitzung und committet; ist Claude fertig, führt
 /// `on_session_status` → `complete` den Branch zusammen (ohne Push).
 #[tauri::command]
-pub fn merge_task(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
-    let t = state.tasks.lock().unwrap().get(&id)?;
-    if t.worktree.is_none() {
-        return Err("Diese Aufgabe hat keinen Worktree.".into());
-    }
-    request(&app, &state, &id, FinishMode::Merge, merge_prompt(&t))
+pub async fn merge_task(app: AppHandle, id: String) -> Result<(), String> {
+    off_main(app, move |app, state| {
+        let t = state.tasks.lock().unwrap().get(&id)?;
+        if t.worktree.is_none() {
+            return Err("Diese Aufgabe hat keinen Worktree.".into());
+        }
+        let _ops = TASK_OPS.lock().unwrap_or_else(|e| e.into_inner());
+        request(app, state, &id, FinishMode::Merge, merge_prompt(&t))
+    })
+    .await
 }
 
 fn set_conflicts(app: &AppHandle, state: &AppState, id: &str, files: Vec<String>) {
@@ -665,9 +703,13 @@ fn merge(app: &AppHandle, state: &AppState, id: &str) -> Result<(String, String)
 /// „Abschließen“: Claude bekommt den Auftrag für Review und Commit. Ist Claude damit fertig,
 /// führt `on_session_status` zusammen und pusht (ohne Worktree: nur als erledigt markieren).
 #[tauri::command]
-pub fn finish_task(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
-    let t = state.tasks.lock().unwrap().get(&id)?;
-    request(&app, &state, &id, FinishMode::Complete, finish_prompt(&t))
+pub async fn finish_task(app: AppHandle, id: String) -> Result<(), String> {
+    off_main(app, move |app, state| {
+        let t = state.tasks.lock().unwrap().get(&id)?;
+        let _ops = TASK_OPS.lock().unwrap_or_else(|e| e.into_inner());
+        request(app, state, &id, FinishMode::Complete, finish_prompt(&t))
+    })
+    .await
 }
 
 /// Schickt Claude den Auftrag für Abschließen bzw. „Nur zusammenführen“ und merkt sich den Stand.
@@ -834,10 +876,18 @@ fn complete(app: &AppHandle, id: &str) {
 
 /// Aufgabe löschen. Mit Worktree: Sitzung beenden, Worktree und Branch verwerfen.
 #[tauri::command]
-pub fn delete_task(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
-    let t = state.tasks.lock().unwrap().get(&id)?;
+pub async fn delete_task(app: AppHandle, id: String) -> Result<(), String> {
+    off_main(app, move |app, state| {
+        let _ops = TASK_OPS.lock().unwrap_or_else(|e| e.into_inner());
+        delete(app, state, &id)
+    })
+    .await
+}
+
+fn delete(app: &AppHandle, state: &AppState, id: &str) -> Result<(), String> {
+    let t = state.tasks.lock().unwrap().get(id)?;
     if let Some(sid) = &t.session_id {
-        let _ = state.sessions.close(&app, sid);
+        let _ = state.sessions.close(app, sid);
     }
     if let (Some(repo), Some(wt)) = (&t.repo, &t.worktree) {
         let _ = git(repo, &["worktree", "remove", "--force", wt]);
@@ -849,8 +899,8 @@ pub fn delete_task(app: AppHandle, state: State<AppState>, id: String) -> Result
     store.tasks.retain(|x| x.id != id);
     store.save()?;
     drop(store);
-    cleanup_images(&state);
-    changed(&app);
+    cleanup_images(state);
+    changed(app);
     Ok(())
 }
 
