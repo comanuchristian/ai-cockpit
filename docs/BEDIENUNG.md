@@ -39,8 +39,9 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 
 ## 3. Sitzungen
 
-- **Starten:** In der Projektansicht „Claude starten“ oder „Terminal“. „Terminal“ ist ein **dauerhaftes
-  Terminal**: eine eigene Sitzung wie ein Chat, nur ohne Claude. Es steht in der Sitzungsliste (mit einem Quadrat statt
+- **Starten:** In der Projektansicht „Sitzung starten“ oder „Terminal“. „Sitzung starten“ öffnet eine KI-Sitzung im
+  Arbeitsverzeichnis – derzeit mit Claude Code; weitere KI-Anbieter sollen folgen, der Button bleibt derselbe.
+  „Terminal“ ist ein **dauerhaftes Terminal**: eine eigene Sitzung wie ein Chat, nur ohne Claude. Es steht in der Sitzungsliste (mit einem Quadrat statt
   Statuspunkt, Status „Terminal“) und wird nach einem Neustart wieder geöffnet.
 - **Temporäres Terminal:** Der Button „Terminal“ oben rechts über der Sitzung (oder **⌘J**, unter Windows **Strg+J**)
   klappt unten ein Terminal auf – im Ordner der gerade angezeigten Sitzung (bei Kanban-Aufgaben also in deren
