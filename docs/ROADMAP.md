@@ -168,6 +168,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Kanban: „Übernehmen“ heißt jetzt „Nur zusammenführen“ (02.12.): Der alte Name klang wie „Abschließen“, der
       Unterschied (kein Review, kein Push) war nicht erkennbar. „Abschließen“ bleibt der hervorgehobene Hauptbutton,
       „Nur zusammenführen“ ist eine kleine, unterstrichene Nebenoption (CSS-Klasse `subtle`). Ablauf unverändert.
+- [x] Kanban: Sitzung erledigter Aufgaben schließen (03.12.): Button „Sitzung schließen“ in der Spalte „Erledigt“
+      (Karte und Detailkopf), auch ohne Zusammenführen. Ruft nur `close_session` auf; Worktree, Branch und Gespräch
+      bleiben, damit „Nur zusammenführen“ bzw. Wieder öffnen später noch geht. Rückfrage nur, wenn die Sitzung noch läuft.
+      Offen: nur per Typprüfung geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Projekte farblich markieren (02.12.): Farbe je Ordner/Projekt (`color` in `projects.json`, 11 feste Farben),
       Auswahl per Rechtsklick → „Farbe …“ im Baum oder in der Projekt-/Ordneransicht, Projekte erben die Farbe ihres Ordners.
       Sichtbar am Baumsymbol, als Streifen an Sitzungs- und Archivzeilen, im Kopf der Sitzung und in der
