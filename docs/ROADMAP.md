@@ -68,6 +68,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       ersetzt (`src/Icons.tsx`, Formen nach Lucide), die sich der Farbe des Schemas anpassen. Eigenes App-Symbol
       (dunkle Kachel mit drei Sitzungen in den Statusfarben) statt des Tauri-Standardlogos, Quelle `src-tauri/icons/app-icon.svg`.
       Menüleiste (◆ ?n ⟳n ✓n) bleibt Text.
+- [x] Einheitliches App-Symbol (03.12.): Windows bekommt eine eigene Variante desselben Motivs ohne macOS-Rand
+      und Schatten (`app-icon-windows.svg` → `icon.ico`), vorher wirkte es in Taskleiste/Mitteilungen klein und anders.
+      Alle Größen erzeugt `scripts/icons.sh`. Update und `install.sh` melden das Paket bei macOS neu an
+      (`lsregister -f`), damit Mitteilungen nicht das alte, zwischengespeicherte Symbol zeigen.
 - [x] Windows-Unterstützung (02.12.): `platform.rs` bündelt die Unterschiede. Claude direkt statt über Login-Shell,
       Terminals in PowerShell, Hooks über `ai-cockpit.exe --hook` (unabhängig von Git Bash/cmd), Taskleisten-Symbol mit
       Tooltip statt Menüleisten-Text, Strg statt ⌘, Strg+C/V im Terminal, keine aufblitzenden Konsolenfenster.
