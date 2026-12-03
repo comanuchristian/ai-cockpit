@@ -209,7 +209,9 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 /* Kanban */
 .app.kanban-mode { grid-template-columns: 240px 1fr; }
 .kanban-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.kanban-top h2 { margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kanban-top h2 { margin: 0; font-size: 15px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Umschalter Liste/Kanban immer zuerst (links): in beiden Ansichten an derselben Stelle, obwohl die Spalte unterschiedlich breit ist */
+.kanban-top .segmented { order: -1; flex-shrink: 0; }
 .small-seg button { padding: 3px 10px; font-size: 12px; }
 .kanban-area { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 14px 0; background: var(--panel); }
 .kanban { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
