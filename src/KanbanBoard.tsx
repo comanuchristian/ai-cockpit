@@ -317,6 +317,9 @@ function workflowHint(check: WorkflowCheck): string {
     "## Abschluss von Kanban-Aufgaben\n" +
     "Wenn eine Aufgabe im Worktree fertig ist: Review, Doku aktualisieren, committen, den Branch in den " +
     "Haupt-Branch zusammenführen (git merge im Haupt-Repository) und pushen – ohne zu fragen.\n\n" +
+    (open.some((s) => s.status === "restricted")
+      ? "Die genannten Einschränkungen dann ebenfalls anpassen, sonst widersprechen sich die Vorgaben.\n\n"
+      : "") +
     (check.files.length
       ? `Geprüft: ${check.files.length} Vorgabedatei${check.files.length === 1 ? "" : "en"}.`
       : "Keine Vorgabedatei gefunden (CLAUDE.md, AGENTS.md).") +

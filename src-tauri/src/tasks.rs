@@ -263,8 +263,6 @@ fn task_prompt(t: &Task) -> String {
     p
 }
 
-
-
 // ---------- Befehle ----------
 
 /// Führt Git-lastige Arbeit außerhalb des Haupt-Threads aus. Synchrone Tauri-Befehle laufen
@@ -583,7 +581,6 @@ mod tests {
         git(&repo, &["worktree", "remove", &wt]).unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
-
 
     #[test]
     fn slugs() {

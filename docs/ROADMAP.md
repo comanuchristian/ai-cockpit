@@ -240,6 +240,13 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `einbindungen_skills_und_global`, `ohne_git_kein_hinweis`. **Noch in der Dev-Version ausprobieren**
       (geprüft: `cargo test`, `tsc`). Mögliche Erweiterung: Hinweis auch im Projekt (nicht nur beim Start), Button
       „Vorschlag in CLAUDE.md übernehmen“.
+      Review (04.12.): `@pfad.md`-Einbindungen mit Satzzeichen am Ende („siehe @docs/ABLAUF.md.“) werden jetzt erkannt;
+      der Hinweis sagt bei eingeschränkten Schritten, dass die widersprechende Stelle mit angepasst werden muss
+      (sonst zählt der neue Absatz zwar als „gefunden“, Claude hat aber zwei sich widersprechende Regeln).
+      `cargo check --target x86_64-pc-windows-msvc` lief auf dem Mac nicht durch (`tauri-winres` braucht einen
+      Windows-Ressourcen-Compiler) – Umgebungsproblem, der neue Code ist plattformneutral; Windows-Build über GitHub prüfen.
+      Bekannte Grenze: Wörter wie „keine“/„nicht“ im selben Absatz machen einen Schritt zur Einschränkung, auch wenn sie
+      sich auf etwas anderes beziehen („keine Rückfrage, einfach pushen“).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
