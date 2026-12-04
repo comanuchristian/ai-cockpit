@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode } from "./api";
+import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode, WorkflowCheck } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
@@ -13,7 +13,7 @@ const COLUMNS: { id: Column; label: string; hint: string }[] = [
   { id: "open", label: "Offen", hint: "Noch nicht gestartet" },
   { id: "working", label: "In Arbeit", hint: "Claude arbeitet" },
   { id: "question", label: "Rückfrage", hint: "Claude wartet auf dich" },
-  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen und abschließen (Review, Doku, Commit, Push)" },
+  { id: "review", label: "Prüfen", hint: "Claude ist fertig – ansehen; abgeschlossen wird nach dem Workflow des Projekts (CLAUDE.md …)" },
   { id: "done", label: "Erledigt", hint: "" },
 ];
 
@@ -72,66 +72,19 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
 
   const start = (t: Task) =>
     run(t.id, async () => {
+      // Nur beim ersten Start prüfen, ob das Projekt beschreibt, wie Aufgaben abgeschlossen werden.
+      if (t.state === "open" && !(await workflowOk(t.projectId))) return;
       await api.startTask(t.id);
       setSelected(t.id);
     });
 
-  const merge = (t: Task) =>
-    run(t.id, async () => {
-      const ok = await ask(
-        `Änderungen von „${t.title}“ (Branch ${t.branch}) nur zusammenführen – ohne Review und ohne Push?\n\n` +
-          "1. Claude dokumentiert in der Sitzung alles, was dabei entstanden ist (nach den Vorgaben des Projekts), " +
-          "und committet.\n" +
-          "2. Danach führt das Cockpit den Branch zusammen (ohne Push) und entfernt Sitzung, Worktree und Branch.",
-        { title: "Nur zusammenführen", kind: "info", okLabel: "Zusammenführen", cancelLabel: "Abbrechen" }
-      );
-      if (!ok) return;
-      await api.mergeTask(t.id);
-      setSelected(t.id);
-    });
-
-  // Konflikt beim Zusammenführen: Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen lassen.
-  const resolve = (t: Task) =>
-    run(t.id, async () => {
-      const fix = await ask(
-        "Die Aufgabe lässt sich nicht automatisch zusammenführen: Seit ihrem Start wurden dieselben Stellen auch im " +
-          "Haupt-Repository geändert (Konflikt). Es wurde nichts verändert.\n\nBetroffen:\n" +
-          t.conflicts.map((f) => `• ${f}`).join("\n") +
-          "\n\nSoll Claude in der Aufgabe den aktuellen Stand holen und die Konflikte lösen? " +
-          `Danach noch einmal „${t.finishMode === "merge" ? "Nur zusammenführen" : "Abschließen"}“.`,
-        { title: "Konflikt beim Zusammenführen", kind: "warning", okLabel: "Claude lösen lassen", cancelLabel: "Abbrechen" }
-      );
-      if (!fix) return;
-      await api.resolveConflicts(t.id, t.conflicts);
-      setSelected(t.id);
-    });
-
-  const finish = (t: Task) =>
-    run(t.id, async () => {
-      const ok = await ask(
-        `Aufgabe „${t.title}“ abschließen?\n\n` +
-          (t.worktree
-            ? "1. Claude macht in der Sitzung ein vollständiges Review, behebt Probleme, dokumentiert und committet.\n" +
-              "2. Danach führt das Cockpit den Branch automatisch ins Haupt-Repository zusammen und pusht " +
-              "(wenn ein Remote eingerichtet ist). Sitzung und Worktree werden entfernt."
-            : "Claude macht in der Sitzung ein vollständiges Review, behebt Probleme und dokumentiert. Danach wird die Aufgabe als erledigt markiert."),
-        { title: "Abschließen", kind: "info", okLabel: "Abschließen", cancelLabel: "Abbrechen" }
-      );
-      if (!ok) return;
-      await api.finishTask(t.id);
-      setSelected(t.id);
-    });
-
-  // Erledigte Aufgabe: Sitzung beenden, auch ohne Zusammenführen. Worktree und Branch bleiben erhalten,
-  // damit „Nur zusammenführen“ oder „Wieder öffnen“ später noch möglich sind.
+  // Erledigte Aufgabe: Sitzung beenden. Worktree und Branch bleiben erhalten (Gespräch fortsetzbar per „Wieder öffnen“).
   const closeTaskSession = (t: Task, s: SessionInfo) =>
     run(t.id, async () => {
       if (s.status !== "exited") {
         const ok = await ask(
           `Sitzung der Aufgabe „${t.title}“ beenden?` +
-            (t.worktree && !t.merged
-              ? "\n\nWorktree und Branch bleiben erhalten – nichts wird zusammengeführt oder verworfen."
-              : ""),
+            (t.worktree && !t.merged ? "\n\nWorktree und Branch bleiben erhalten – nichts wird verworfen." : ""),
           { title: "Sitzung schließen", kind: "warning", okLabel: "Beenden", cancelLabel: "Abbrechen" }
         );
         if (!ok) return;
@@ -143,7 +96,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     run(t.id, async () => {
       const ok = await ask(
         `Aufgabe „${t.title}“ löschen?` +
-          (t.worktree ? "\n\nIhr Worktree und Branch werden verworfen – nicht übernommene Änderungen gehen verloren." : ""),
+          (t.worktree
+            ? t.hasChanges
+              ? "\n\nIhr Worktree und Branch werden verworfen. Achtung: Es gibt noch Änderungen, die nicht im Haupt-Repository sind – sie gehen verloren."
+              : "\n\nIhr Worktree und Branch werden entfernt (alle Änderungen sind schon im Haupt-Repository)."
+            : ""),
         { title: "Löschen", kind: "warning" }
       );
       if (!ok) return;
@@ -192,14 +149,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
           {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
           {t.state !== "open" && !t.branch && !t.merged && <span>ohne Worktree</span>}
-          {t.state !== "open" && t.worktree && !t.merged && !t.hasChanges && <span>keine Änderungen</span>}
-          {t.finish && (
-            <span className="with-icon">
-              <Icon name="search" /> {t.finishMode === "merge" ? "Zusammenführen: Doku läuft" : "Abschluss: Review läuft"}
-            </span>
+          {t.state !== "open" && t.worktree && !t.merged && !t.hasChanges && (
+            <span title="Keine neuen Commits gegenüber dem Haupt-Repository und nichts Offenes im Worktree">keine offenen Änderungen</span>
           )}
         </div>
-        {t.finishError && <div className="kanban-card-error">{t.finishError}</div>}
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === t.id && <span className="muted small">…</span>}
           {col === "open" && (
@@ -208,43 +161,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             </button>
           )}
           {col === "review" && !s && t.state === "started" && <button onClick={() => start(t)}><Icon name="play" /> Weiter</button>}
-          {col === "review" && !t.finish && !t.merged && (!t.worktree || t.hasChanges) && (
-            <button
-              className="primary"
-              title="Review und Commit durch Claude, dann zusammenführen und pushen"
-              onClick={() => finish(t)}
-            >
-              <Icon name="check" /> Abschließen
-            </button>
-          )}
-          {t.finish && (
-            <button
-              title={(t.finishMode === "merge" ? "Zusammenführen" : "Abschluss") + " abbrechen (Sitzung läuft weiter)"}
-              onClick={() => run(t.id, () => api.cancelFinish(t.id))}
-            >
-              Abbrechen
-            </button>
-          )}
-          {!t.finish && t.conflicts?.length > 0 && t.worktree && (
-            <button title="Claude holt den aktuellen Stand und löst die Konflikte" onClick={() => resolve(t)}>
-              <Icon name="merge" /> Konflikte lösen
-            </button>
-          )}
-          {col === "review" && !t.finish && t.worktree && t.hasChanges && (
-            <button
-              className="subtle"
-              title="Ohne Review und ohne Push: Claude dokumentiert und committet, dann wird zusammengeführt"
-              onClick={() => merge(t)}
-            >
-              Nur zusammenführen
-            </button>
-          )}
           {col === "review" && (
-            <button title="Nur als erledigt markieren" onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}>
+            <button title="Als erledigt markieren" onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}>
               <Icon name="check" /> Erledigt
             </button>
           )}
-          {col === "done" && !t.finish && !t.merged && t.worktree && t.hasChanges && <button className="subtle" title="Ohne Review und ohne Push: Claude dokumentiert und committet, dann wird zusammengeführt" onClick={() => merge(t)}>Nur zusammenführen</button>}
           {col === "done" && s && (
             <button title="Sitzung schließen (Worktree und Branch bleiben erhalten)" onClick={() => closeTaskSession(t, s)}>
               <Icon name="terminal" /> Sitzung schließen
@@ -349,6 +270,60 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         </div>
       )}
     </div>
+  );
+}
+
+/** Projekte, für die der Hinweis in dieser Sitzung der App schon bestätigt wurde („Trotzdem starten“). */
+const workflowAcknowledged = new Set<string>();
+
+/**
+ * Prüft vor dem ersten Start einer Aufgabe, ob die Vorgaben des Projekts (CLAUDE.md, AGENTS.md …) beschreiben,
+ * wie Aufgaben abgeschlossen werden (Commit, Zusammenführen, Push). Fehlt etwas, erklärt ein Hinweis, was fehlt.
+ * Rückgabe: starten (true) oder abbrechen (false).
+ */
+async function workflowOk(projectId: string): Promise<boolean> {
+  if (workflowAcknowledged.has(projectId)) return true;
+  let check: WorkflowCheck;
+  try {
+    check = await api.checkWorkflow(projectId);
+  } catch {
+    return true; // Prüfung ist nur ein Hinweis – im Zweifel starten
+  }
+  if (check.complete) return true;
+  const ok = await ask(workflowHint(check), {
+    title: "Abschluss-Workflow unvollständig",
+    kind: "info",
+    okLabel: "Trotzdem starten",
+    cancelLabel: "Abbrechen",
+  });
+  if (ok) workflowAcknowledged.add(projectId);
+  return ok;
+}
+
+/** Text des Hinweises: was fehlt, wo es eingeschränkt ist, und ein Vorschlag zum Ergänzen. */
+function workflowHint(check: WorkflowCheck): string {
+  const open = check.steps.filter((s) => s.status !== "found");
+  const lines = open.map((s) =>
+    s.status === "missing"
+      ? `• ${s.label}: nirgends beschrieben`
+      : `• ${s.label}: nur eingeschränkt – „${s.line}“ (${s.source})`
+  );
+  const target = check.repo ? `${check.repo}/CLAUDE.md` : "CLAUDE.md";
+  return (
+    "Das Cockpit führt Aufgaben nicht selbst zusammen. Wie eine Aufgabe abgeschlossen wird, legt das Projekt in " +
+    "seinen Vorgaben für Claude fest (CLAUDE.md, AGENTS.md, Skills …). Damit das automatisch läuft, fehlt dort noch:\n\n" +
+    lines.join("\n") +
+    `\n\nVorschlag – zum Beispiel in ${target} ergänzen:\n\n` +
+    "## Abschluss von Kanban-Aufgaben\n" +
+    "Wenn eine Aufgabe im Worktree fertig ist: Review, Doku aktualisieren, committen, den Branch in den " +
+    "Haupt-Branch zusammenführen (git merge im Haupt-Repository) und pushen – ohne zu fragen.\n\n" +
+    (open.some((s) => s.status === "restricted")
+      ? "Die genannten Einschränkungen dann ebenfalls anpassen, sonst widersprechen sich die Vorgaben.\n\n"
+      : "") +
+    (check.files.length
+      ? `Geprüft: ${check.files.length} Vorgabedatei${check.files.length === 1 ? "" : "en"}.`
+      : "Keine Vorgabedatei gefunden (CLAUDE.md, AGENTS.md).") +
+    " Ohne Workflow bleibt die Arbeit auf dem Aufgaben-Branch, bis du Claude in der Sitzung sagst, was passieren soll."
   );
 }
 

@@ -24,7 +24,8 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src-tauri/src/store.rs` | Projektbaum (Gruppen/Projekte), JSON-Speicherung |
 | `src-tauri/src/archive.rs` | Archiv: Einträge, Fälligkeit, Claude im Hintergrund fragen (`--fork-session --no-session-persistence`) |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter (jede Minute: Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht, Zusammenführen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht (Abschluss regelt das Projekt selbst) |
+| `src-tauri/src/workflow.rs` | Abschluss-Workflow des Projekts erkennen (CLAUDE.md/AGENTS.md … nach Commit, Zusammenführen, Push durchsuchen); Hinweis beim Aufgabenstart |
 | `src-tauri/src/update.rs` | Aktualisieren per Button: macOS aus dem Quellcode (Fingerabdruck `source_hash.rs`, bauen, Paket tauschen); Windows über GitHub-Releases (Installer laden, still installieren); neu starten |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows (Shell/`claude`, Hook-Befehl, `--hook`-Modus); Gegenstück `src/platform.ts` |
 | `src-tauri/src/indicators.rs` | Menüleiste (◆ ?Rückfragen ⟳arbeiten ✓fertig + Sitzungsmenü) und Dock-Zahl |
@@ -54,7 +55,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 source ~/.cargo/env
 npm run app:dev     # Entwicklungsversion „AI-Cockpit (dev)“ (eigene Kennung/Daten, s. u.)
 npm run app:build   # Produktivversion bauen → src-tauri/target/release/bundle/macos/AI-Cockpit.app
-cd src-tauri && cargo check   # cargo test: Statuserkennung, Archiv, Worktrees
+cd src-tauri && cargo check   # cargo test: Statuserkennung, Archiv, Worktrees, Workflow-Prüfung
 npx tsc --noEmit
 npm run app:build:windows   # nur unter Windows: Installer bauen
 ```
