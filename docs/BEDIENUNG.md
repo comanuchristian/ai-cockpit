@@ -49,7 +49,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   die Shell läuft weiter, ein Klick auf die Leiste öffnet sie wieder. ✕ (oder `exit`) beendet es. Es erscheint nicht
   in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
   (Stecknadel) wird daraus ein dauerhaftes Terminal.
-- **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
+- **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt
+  gewählte Sitzung (sonst die erste); hat das Projekt keine Sitzung, bleibt die bisherige stehen. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
 - **Bilder einfügen:** Ein Bild in der Zwischenablage (z. B. Bildschirmfoto mit ⌘⇧⌃4) mit **⌘V** (Windows: **Strg+V**)
   ins Terminal einfügen. AI-Cockpit legt es als Datei im Temp-Ordner ab und fügt den Pfad ein; Claude Code hängt das
   Bild daraus an („[Image #1]“). Abgelegte Bilder werden nach einem Tag gelöscht. Enthält die Zwischenablage auch Text,

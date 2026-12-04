@@ -229,6 +229,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (`spawn_blocking`) im Hintergrund; ein Sperrschloss `TASK_OPS` arbeitet Starten/Abschließen/Löschen
       nacheinander ab, damit z. B. ein Doppelklick keinen zweiten Worktree anlegt. **Noch unter Windows ausprobieren**
       (geprüft: `cargo test`, `tsc`).
+- [x] Projekt anklicken zeigt sofort eine Sitzung (04.12.): die zuletzt in diesem Projekt gewählte, sonst die erste
+      der Liste (`selectNode` in `App.tsx`, gemerkt im `localStorage` unter `ai-cockpit.lastSession`). Gilt für den
+      Projektbaum und „Projekt öffnen“ im Kanban. Ohne Sitzungen bleibt die bisherige Ansicht. **Noch in der
+      Dev-Version ausprobieren** (geprüft: `tsc`).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
