@@ -161,7 +161,7 @@ enthält (mit einem Tag Schonfrist für noch nicht gespeicherte Eingaben).
   Cockpit, ob die Vorgaben für Claude beschreiben, wie eine Aufgabe abgeschlossen wird: **Committen**,
   **Zusammenführen** (merge oder Pull Request) und **Pushen**. Fehlt ein Schritt oder ist er nur eingeschränkt
   erlaubt (z. B. „Pushes nur auf Anweisung“), nennt ein Hinweis, was fehlt, wo die Einschränkung steht, und schlägt
-  einen Absatz für die `CLAUDE.md` vor. „Trotzdem starten“ startet die Aufgabe; danach fragt das Cockpit für dieses
+  einen Absatz für die `CLAUDE.md` vor (bei Einschränkungen mit dem Hinweis, die widersprechende Stelle ebenfalls anzupassen). „Trotzdem starten“ startet die Aufgabe; danach fragt das Cockpit für dieses
   Projekt bis zum nächsten App-Start nicht mehr. Gelesen werden die Dateien, die auch Claude Code lädt: die globale
   `~/.claude/CLAUDE.md`, `CLAUDE.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md` und `AGENTS.md` im Projektordner und in
   allen übergeordneten Ordnern, per `@pfad` eingebundene Dateien sowie Skills und Befehle des Projekts

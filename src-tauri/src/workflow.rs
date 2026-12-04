@@ -196,6 +196,8 @@ fn imports(file: &Path) -> Vec<PathBuf> {
     let home = dirs_home();
     text.split(|c: char| c.is_whitespace() || c == '`' || c == '(' || c == ')')
         .filter_map(|tok| tok.strip_prefix('@'))
+        // Satzzeichen am Ende („siehe @docs/ABLAUF.md.“) gehören nicht zum Pfad
+        .map(|p| p.trim_end_matches(['.', ',', ';', ':', '!', '?', '"', '\'']))
         .filter(|p| p.ends_with(".md"))
         .map(|p| match (p.strip_prefix("~/"), &home) {
             (Some(rest), Some(h)) => h.join(rest),
@@ -364,7 +366,7 @@ mod tests {
 
     #[test]
     fn einbindungen_skills_und_global() {
-        let dir = repo_with(Some("Siehe @docs/ABLAUF.md\n"));
+        let dir = repo_with(Some("Siehe @docs/ABLAUF.md.\n"));
         fs::create_dir_all(dir.join("docs")).unwrap();
         fs::write(dir.join("docs/ABLAUF.md"), "Am Ende committen.\n").unwrap();
         fs::create_dir_all(dir.join(".claude/skills/abschluss")).unwrap();
