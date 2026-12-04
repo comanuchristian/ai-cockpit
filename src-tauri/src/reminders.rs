@@ -130,6 +130,7 @@ pub fn restore_archive(app: AppHandle, state: State<AppState>, id: String) -> Re
         .ok_or("Eintrag nicht gefunden")?;
     let project_folders = folders_of(&state, &entry.project_id).ok_or("Das Projekt gibt es nicht mehr.")?;
     let folders = if entry.folders.is_empty() { project_folders } else { entry.folders.clone() };
+    let folders = crate::drives::usable_folders(&folders)?;
     let settings_file = state.data_dir.join("claude-hooks.json");
     std::fs::create_dir_all(&state.data_dir).map_err(|e| e.to_string())?;
     std::fs::write(&settings_file, hook_settings_json()).map_err(|e| e.to_string())?;
@@ -195,6 +196,11 @@ fn run_check(app: &AppHandle, id: &str) {
             return;
         }
         let (Some(cid), Some(q)) = (e.claude_id.clone(), e.check_prompt.clone()) else { return };
+        // Laufwerk getrennt: still überspringen, der Wächter versucht es in einer Minute wieder.
+        let folders = if e.folders.is_empty() { folders_of(&state, &e.project_id).unwrap_or_default() } else { e.folders.clone() };
+        if !crate::drives::workdir_online(&folders) {
+            return;
+        }
         e.checking = true;
         (cid, q, e.project_id.clone(), e.title.clone(), e.folders.clone())
     };

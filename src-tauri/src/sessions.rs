@@ -120,6 +120,9 @@ pub struct Sessions {
     /// Gesetzt, während die App beendet wird: Dann bleiben die Sitzungen
     /// gespeichert, obwohl ihre Prozesse enden.
     shutting_down: Arc<AtomicBool>,
+    /// Sitzungen, deren Laufwerk beim Fortsetzen getrennt war (siehe drives.rs). Sie bleiben in
+    /// sessions.json und werden gestartet, sobald das Laufwerk wieder verbunden ist.
+    parked: Arc<Mutex<Vec<SavedSession>>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -344,7 +347,35 @@ impl Sessions {
             inner: Arc::default(),
             saved_file,
             shutting_down: Arc::default(),
+            parked: Arc::default(),
         }
+    }
+
+    /// Sitzung zurückstellen, bis ihr Laufwerk wieder da ist.
+    pub fn park(&self, s: SavedSession) {
+        let mut p = self.parked.lock().unwrap();
+        p.retain(|x| x.id != s.id);
+        p.push(s);
+    }
+
+    /// Alle wartenden Sitzungen herausnehmen (zum erneuten Fortsetzen; noch nicht
+    /// erreichbare werden dabei wieder zurückgestellt).
+    pub fn take_parked(&self) -> Vec<SavedSession> {
+        std::mem::take(&mut *self.parked.lock().unwrap())
+    }
+
+    /// Anzahl wartender Sitzungen je Projekt.
+    pub fn parked_projects(&self) -> HashMap<String, usize> {
+        let mut m = HashMap::new();
+        for s in self.parked.lock().unwrap().iter() {
+            *m.entry(s.project_id.clone()).or_insert(0) += 1;
+        }
+        m
+    }
+
+    /// Eigene Ordner wartender Sitzungen (z. B. Worktrees), damit der Wächter ihre Laufwerke kennt.
+    pub fn parked_folders(&self) -> Vec<String> {
+        self.parked.lock().unwrap().iter().flat_map(|s| s.folders.clone()).collect()
     }
 
     /// Liest die beim letzten Beenden offenen Sitzungen.
@@ -377,6 +408,8 @@ impl Sessions {
                     snoozed_until: s.info.snoozed_until,
                 })
                 .collect();
+            // Wartende Sitzungen (Laufwerk getrennt) nicht vergessen
+            v.extend(self.parked.lock().unwrap().iter().filter(|p| !map.contains_key(&p.id)).cloned());
             v.sort_by_key(|s| s.started_at);
             v
         };

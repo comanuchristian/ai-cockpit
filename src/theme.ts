@@ -25,6 +25,8 @@ export interface Settings {
   notifyQuestion: boolean;
   /** Mac-Mitteilung, wenn eine Sitzung mit der Arbeit fertig ist */
   notifyDone: boolean;
+  /** Projekte auf getrennten externen Laufwerken im Projektbaum ausblenden */
+  hideOffline: boolean;
 }
 
 const CACHE_KEY = "ai-cockpit.settings";
@@ -37,6 +39,7 @@ function normalize(raw: unknown): Settings {
     appearance: r.appearance === "light" || r.appearance === "dark" ? r.appearance : "system",
     notifyQuestion: r.notifyQuestion !== false,
     notifyDone: r.notifyDone !== false,
+    hideOffline: r.hideOffline !== false,
   };
 }
 

@@ -229,6 +229,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (`spawn_blocking`) im Hintergrund; ein Sperrschloss `TASK_OPS` arbeitet Starten/Abschließen/Löschen
       nacheinander ab, damit z. B. ein Doppelklick keinen zweiten Worktree anlegt. **Noch unter Windows ausprobieren**
       (geprüft: `cargo test`, `tsc`).
+- [x] Projekte auf externen Laufwerken (04.12.): Erkennung am Pfad (Mac `/Volumes/…`, Windows andere Laufwerke und
+      `\\server\freigabe`), Laufwerkssymbol im Baum. Getrennt → Projekt ausgeblendet (Hinweiszeile unter dem Baum
+      zum Einblenden, Einstellung „Externe Laufwerke“), Starten mit verständlicher Meldung gesperrt, Prüfaufträge
+      warten. Sitzungen, deren Laufwerk beim App-Start fehlt, warten in `sessions.json` und laufen beim Anschließen
+      weiter (Wächter alle 3 s, Ereignis `drives-changed`).
+      Entscheidungen: Ausblenden statt Fehler, aber mit sichtbarem Zähler, damit nichts „verschwindet“ ohne Hinweis;
+      automatisch erkannt statt Häkchen „extern“, weil der Pfad es eindeutig verrät. Laufende Sitzungen werden beim
+      Abziehen nicht beendet (Claude könnte gerade schreiben).
+      **Noch offen:** mit echtem USB-Stick in `npm run app:dev` ausprobieren (geprüft: `cargo test`, `tsc`);
+      Windows-Test; Netzlaufwerke, die beim Abfragen hängen, sind nicht abgefangen.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

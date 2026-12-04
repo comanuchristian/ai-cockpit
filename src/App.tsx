@@ -15,6 +15,7 @@ import {
   Task,
   statusLabel,
   TreeNode,
+  ProjectDrive,
 } from "./api";
 import { Sidebar } from "./Sidebar";
 import { TerminalView } from "./TerminalView";
@@ -88,6 +89,8 @@ export default function App() {
   const update = useUpdate(!windowSessionId);
   const [archive, setArchive] = useState<ArchiveEntry[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  /** Projekte mit Ordnern auf externen Laufwerken (siehe drives.rs) */
+  const [drives, setDrives] = useState<Record<string, ProjectDrive>>({});
   const [views, setViews] = useState<Record<string, ViewMode>>(loadViews);
   const setView = (projectId: string, v: ViewMode) => {
     const next = { ...views, [projectId]: v };
@@ -166,6 +169,9 @@ export default function App() {
     const refreshTasks = () => api.listTasks().then(setTasks).catch(() => {});
     refreshTasks();
     const u6 = listen("tasks-changed", refreshTasks);
+    const refreshDrives = () => api.driveStatus().then(setDrives).catch(() => {});
+    refreshDrives();
+    const u7 = listen("drives-changed", refreshDrives);
     // Klick auf eine Wiedervorlage im Menüleisten-Menü
     const u5 = listen("show-overview", () => setSelectedId(null));
     const u1 = listen("sessions-changed", refreshSessions);
@@ -184,6 +190,7 @@ export default function App() {
       u4.then((u) => u());
       u5.then((u) => u());
       u6.then((u) => u());
+      u7.then((u) => u());
       clearInterval(t);
     };
   }, [refreshSessions]);
@@ -695,6 +702,7 @@ export default function App() {
         onUpdate={() => setUpdateOpen(true)}
         nodes={nodes}
         sessions={sessions}
+        drives={drives}
         selectedId={selectedId}
         onSelect={setSelectedId}
         onAdd={addNode}
@@ -794,16 +802,30 @@ export default function App() {
               {viewToggle(selected)}
             </div>
             {colorRow(selected)}
+            {drives[selected.id]?.offline && (
+              <div className="drive-banner">
+                <Icon name="drive" />
+                <span>
+                  Laufwerk „{drives[selected.id].missing.join("“, „")}“ ist nicht verbunden. Schließ es an, dann
+                  geht es hier weiter
+                  {drives[selected.id].waitingSessions > 0 &&
+                    ` – ${drives[selected.id].waitingSessions} Sitzung(en) werden dann fortgesetzt`}
+                  .
+                </span>
+              </div>
+            )}
             <div className="actions">
               <button
                 className="primary"
                 title="Neue KI-Sitzung im Arbeitsverzeichnis des Projekts (derzeit mit Claude Code)"
+                disabled={drives[selected.id]?.offline}
                 onClick={() => startSession(selected, "claude")}
               >
                 <Icon name="play" /> Sitzung starten
               </button>
               <button
                 title="Dauerhaftes Terminal: eigene Sitzung wie ein Chat, bleibt in der Liste und wird nach einem Neustart wieder geöffnet"
+                disabled={drives[selected.id]?.offline}
                 onClick={() => startSession(selected, "shell")}
               >
                 <Icon name="terminal" /> Terminal
