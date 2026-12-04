@@ -100,6 +100,19 @@ export interface Task {
   hasChanges: boolean;
 }
 
+/** Laufwerksstand eines Projekts mit Ordnern auf externen Laufwerken (siehe src-tauri/src/drives.rs) */
+export interface ProjectDrive {
+  external: boolean;
+  /** Laufwerk des Arbeitsverzeichnisses getrennt: Projekt nicht nutzbar */
+  offline: boolean;
+  /** Namen der externen Laufwerke des Projekts */
+  volumes: string[];
+  /** Davon gerade getrennt */
+  missing: string[];
+  /** Sitzungen, die nach dem Anschließen fortgesetzt werden */
+  waitingSessions: number;
+}
+
 /** Stand der Aktualisierung (siehe src-tauri/src/update.rs) */
 export interface UpdateInfo {
   dev: boolean;
@@ -129,6 +142,8 @@ export interface ArchiveSuggestion {
 
 export const api = {
   getNodes: () => invoke<TreeNode[]>("get_nodes"),
+  /** Nur Projekte mit externen Ordnern; Änderungen meldet das Ereignis „drives-changed“ */
+  driveStatus: () => invoke<Record<string, ProjectDrive>>("drive_status"),
   saveNodes: (nodes: TreeNode[]) => invoke<void>("save_nodes", { nodes }),
   listSessions: () => invoke<SessionInfo[]>("list_sessions"),
   startSession: (projectId: string, agent: Agent, title: string, cols: number, rows: number) =>

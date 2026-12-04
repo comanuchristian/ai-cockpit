@@ -507,6 +507,7 @@ fn start(app: &AppHandle, state: &AppState, id: &str, prompt: Option<String>) ->
         .map(|p| p.folders.clone())
         .ok_or("Projekt nicht gefunden")?;
     let workdir = project_folders.first().cloned().ok_or("Bitte zuerst einen Ordner mit dem Projekt verknüpfen.")?;
+    crate::drives::usable_folders(&project_folders)?;
 
     if t.folders.is_empty() {
         t.folders = match create_worktree(&t, &workdir)? {
@@ -539,7 +540,7 @@ fn start(app: &AppHandle, state: &AppState, id: &str, prompt: Option<String>) ->
             project_id: t.project_id.clone(),
             title: format!("☰ {}", t.title),
             agent: "claude".into(),
-            folders: t.folders.clone(),
+            folders: crate::drives::usable_folders(&t.folders)?,
             cols: 120,
             rows: 36,
             events_dir: state.data_dir.join("events"),
