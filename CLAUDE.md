@@ -24,10 +24,12 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src-tauri/src/store.rs` | Projektbaum (Gruppen/Projekte), JSON-Speicherung |
 | `src-tauri/src/archive.rs` | Archiv: Einträge, Fälligkeit, Claude im Hintergrund fragen (`--fork-session --no-session-persistence`) |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter (jede Minute: Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht, Zusammenführen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht (Abschluss regelt das Projekt selbst) |
+| `src-tauri/src/workflow.rs` | Abschluss-Workflow des Projekts erkennen (CLAUDE.md/AGENTS.md … nach Commit, Zusammenführen, Push durchsuchen); Hinweis beim Aufgabenstart |
 | `src-tauri/src/update.rs` | Aktualisieren per Button: macOS aus dem Quellcode (Fingerabdruck `source_hash.rs`, bauen, Paket tauschen); Windows über GitHub-Releases (Installer laden, still installieren); neu starten |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows (Shell/`claude`, Hook-Befehl, `--hook`-Modus); Gegenstück `src/platform.ts` |
 | `src-tauri/src/indicators.rs` | Menüleiste (◆ ?Rückfragen ⟳arbeiten ✓fertig + Sitzungsmenü) und Dock-Zahl |
+| `src-tauri/src/drives.rs` | Externe Laufwerke: am Pfad erkennen, getrennte Projekte ausblenden, wartende Sitzungen beim Anschließen fortsetzen (Wächter alle 3 s) |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage (⌘V im Terminal) als Temp-Datei ablegen, Pfad wird eingefügt (`TerminalView.tsx`) |
 | `src-tauri/src/usage.rs`, `src/UsagePanel.tsx` | Nutzung des Claude-Abos (% der 5-h-/Wochengrenze) unten in der Seitenleiste |
@@ -36,6 +38,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ (Bereich → Name → Ordner → Zusammenfassung) |
 | `src/themes.ts` | Farbschemata (je hell + dunkel, inkl. 16 Terminalfarben) – neues Schema hier ergänzen |
 | `src/theme.ts` | Einstellungen Farbschema + Erscheinungsbild (System/Hell/Dunkel), CSS-Variablen, xterm-Farben |
+| `src-tauri/src/logo.rs`, `src/ProjectIcon.tsx` | Projektlogo aus den Ordnern (oder selbst gewählt) als Symbol, sonst Monogramm |
 | `src/colors.ts`, `src/ColorPicker.tsx` | Projektfarben (feste Palette, Vererbung vom Ordner) und Farbauswahl |
 | `src/Icons.tsx` | SVG-Symbole der Oberfläche (statt Emojis) – neues Symbol hier ergänzen; App-Symbol: `src-tauri/icons/app-icon.svg` (macOS) + `app-icon-windows.svg`, Größen erzeugt `scripts/icons.sh` |
 | `src/SettingsDialog.tsx` | Einstellungsdialog (⚙ unten links oder ⌘,) |
@@ -54,7 +57,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 source ~/.cargo/env
 npm run app:dev     # Entwicklungsversion „AI-Cockpit (dev)“ (eigene Kennung/Daten, s. u.)
 npm run app:build   # Produktivversion bauen → src-tauri/target/release/bundle/macos/AI-Cockpit.app
-cd src-tauri && cargo check   # cargo test: Statuserkennung, Archiv, Worktrees
+cd src-tauri && cargo check   # cargo test: Statuserkennung, Archiv, Worktrees, Workflow-Prüfung
 npx tsc --noEmit
 npm run app:build:windows   # nur unter Windows: Installer bauen
 ```

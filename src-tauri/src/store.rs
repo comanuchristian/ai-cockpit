@@ -28,6 +28,9 @@ pub struct Node {
     /// Farbe erben die ihres nächsten farbigen Ordners.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Selbst gewähltes Logo (Bilddatei). Fehlt es, sucht `logo.rs` in den Ordnern.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]

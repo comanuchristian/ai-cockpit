@@ -229,6 +229,47 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (`spawn_blocking`) im Hintergrund; ein Sperrschloss `TASK_OPS` arbeitet Starten/Abschließen/Löschen
       nacheinander ab, damit z. B. ein Doppelklick keinen zweiten Worktree anlegt. **Noch unter Windows ausprobieren**
       (geprüft: `cargo test`, `tsc`).
+- [x] Kanban: „Abschließen“ und „Nur zusammenführen“ ausgebaut (03.12.): Wie eine Aufgabe abgeschlossen wird
+      (Review, Doku, Commit, Zusammenführen, Push), entscheidet jeder selbst mit dem Workflow seines Projekts in der
+      Sitzung bzw. in den Vorgaben für Claude. Entfernt: Buttons „Abschließen“, „Nur zusammenführen“, „Konflikte lösen“,
+      „Abbrechen“ und im Kern `finish_task`, `merge_task`, `resolve_conflicts`, `cancel_finish`, `on_session_status`,
+      `push` (samt Tests `pushen`, `abschluss_auftrag_einzeilig`, `uebernehmen_auftrag_dokumentiert`). Die
+      Startnachricht nennt jetzt Branch, Ausgangs-Branch und Haupt-Repo und verweist für den Abschluss auf die Vorgaben
+      des Projekts. Neu: `workflow.rs` prüft vor dem ersten Start einer Aufgabe (nur Git-Projekte), ob CLAUDE.md,
+      AGENTS.md, Skills usw. Committen, Zusammenführen und Pushen beschreiben; sonst Hinweis mit fehlenden bzw.
+      eingeschränkten Schritten (z. B. „Pushes nur auf Anweisung“) und Vorschlag für die `CLAUDE.md`, Buttons
+      „Trotzdem starten“/„Abbrechen“ (einmal je Projekt bis zum App-Neustart). Löschen warnt nur noch bei Änderungen,
+      die nicht im Haupt-Repo sind. Entscheidung: Stichwortprüfung statt Claude im Hintergrund zu fragen – schnell,
+      kostenlos, vorhersagbar; dafür kann sie sich irren (z. B. „nicht vergessen zu pushen“ gilt als Einschränkung).
+      Bewertet wird je Absatz/Listenpunkt, Tabellenzeilen zählen nicht. Am echten Repo geprüft: meldet
+      Commit/Push „nur auf Anweisung“ und fehlendes Zusammenführen. Tests: `einschraenkungen`, `stichwoerter_und_absaetze`, `vollstaendiger_workflow`, `fehlende_und_eingeschraenkte_schritte`,
+      `einbindungen_skills_und_global`, `ohne_git_kein_hinweis`. **Noch in der Dev-Version ausprobieren**
+      (geprüft: `cargo test`, `tsc`). Mögliche Erweiterung: Hinweis auch im Projekt (nicht nur beim Start), Button
+      „Vorschlag in CLAUDE.md übernehmen“.
+      Review (04.12.): `@pfad.md`-Einbindungen mit Satzzeichen am Ende („siehe @docs/ABLAUF.md.“) werden jetzt erkannt;
+      der Hinweis sagt bei eingeschränkten Schritten, dass die widersprechende Stelle mit angepasst werden muss
+      (sonst zählt der neue Absatz zwar als „gefunden“, Claude hat aber zwei sich widersprechende Regeln).
+      `cargo check --target x86_64-pc-windows-msvc` lief auf dem Mac nicht durch (`tauri-winres` braucht einen
+      Windows-Ressourcen-Compiler) – Umgebungsproblem, der neue Code ist plattformneutral; Windows-Build über GitHub prüfen.
+      Bekannte Grenze: Wörter wie „keine“/„nicht“ im selben Absatz machen einen Schritt zur Einschränkung, auch wenn sie
+      sich auf etwas anderes beziehen („keine Rückfrage, einfach pushen“).
+- [x] Projektlogo als Symbol (03.12.): Projekte zeigen im Baum, im Kopf der Projekt-/Kanban-Ansicht und auf den
+      Kanban-Karten ihr Logo statt des Würfelsymbols. Der Kern (`logo.rs`) sucht in den verknüpften Ordnern an üblichen
+      Orten (`logo.*`, `public/logo.*`, `assets/logo.*`, Favicons, `src-tauri/icons/icon.png` …), dann frei bis Tiefe 3
+      nach `logo*`-Bildern (ohne `node_modules`, `target`, versteckte Ordner). Höchstens 512 KB, SVG/PNG/WebP/JPG/ICO,
+      als Data-URL an die Oberfläche. Ohne Logo: Monogramm (Anfangsbuchstaben, „Kunde A“ → „KA“) auf der Projektfarbe,
+      ohne Farbe eine feste Farbe aus dem Namen. Eigenes Logo per Rechtsklick „Logo wählen …“ oder in der Projektansicht
+      (Feld `logo` in `projects.json`), „Automatisch“ setzt zurück. Entscheidung: Monogramm statt eines geratenen
+      Themensymbols, weil es jedes Projekt unterscheidbar macht. Neu gesucht wird beim Zurückkehren ins Fenster
+      (höchstens einmal pro Minute).
+      Review (05.12.): freie Suche auf 3000 Einträge begrenzt (Projekt auf riesigem Ordner, z. B. Benutzerordner,
+      hätte sonst jede Minute viel Platte gelesen), Symlink-Ordner werden nicht betreten (keine Schleifen). Fehlt das
+      selbst gewählte Bild später, wird wieder in den Ordnern gesucht. Lässt sich ein Bild nicht anzeigen (defektes
+      SVG), erscheint das Monogramm statt einer leeren Fläche. Sicherheit: `project_logo` liest auch bei frei
+      übergebenem Pfad nur Bilddateien (Endung) bis 512 KB; SVGs laufen über `<img>`, dort wird kein Skript ausgeführt.
+      Grenzen: Gefundene Logos bleiben bis zum nächsten Neusuchen im Speicher (je Projekt höchstens ~700 KB als
+      Data-URL); bei Logos in Weiß auf Transparent kann das Symbol im hellen Schema schlecht sichtbar sein.
+      **Noch in der Dev-Version ausprobieren** (geprüft: `cargo test` inkl. 5 Logo-Tests, `tsc`, `vite build`).
 - [x] Projekte auf externen Laufwerken (04.12.): Erkennung am Pfad (Mac `/Volumes/…`, Windows andere Laufwerke und
       `\\server\freigabe`), Laufwerkssymbol im Baum. Getrennt → Projekt ausgeblendet (Hinweiszeile unter dem Baum
       zum Einblenden, Einstellung „Externe Laufwerke“), Starten mit verständlicher Meldung gesperrt, Prüfaufträge
@@ -270,12 +311,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 ## Bekannte Grenzen v0.1
 - Prüfaufträge laufen nur, solange die App läuft (Wächter im Prozess). Was Claude prüfen kann, hängt von seinen
   Werkzeugen und Freigaben ab; im Hintergrund kann niemand Erlaubnis-Abfragen bestätigen.
-- Kanban: Zusammenführen geht in den gerade ausgecheckten Branch des Haupt-Repos; bei Konflikten wird abgebrochen
-  und nichts geändert (dann in der Sitzung lösen lassen). Kein Drag & Drop zwischen Spalten, Steuerung über Buttons.
-- Kanban-Abschluss und -Übernehmen: Beendet man die App (oder aktualisiert sie), während Claude Review bzw. Doku macht, wird der Ablauf
-  abgebrochen und muss neu angestoßen werden. Erkennt der Kern „arbeitet“ nicht (sehr schnelle Antwort innerhalb
-  von 0,4 s), bleibt die Karte auf „Review läuft“; dann „Abbrechen“ und erneut abschließen. Endet Claude mit einer Frage im
-  normalen Text, aber sauber committet, wird trotzdem zusammengeführt.
+- Kanban: Kein Drag & Drop zwischen Spalten, Steuerung über Buttons. Zusammenführen macht Claude nach dem Workflow
+  des Projekts; die Workflow-Prüfung beim Start sucht nur Stichwörter und kann sich irren.
 - Nach `/clear` in einer Aufgabe merkt sich die Aufgabe noch die alte Gesprächs-ID für „Weiter“.
 - Bricht man Claude mit Esc ab, meldet Claude Code kein `Stop`. Die Sitzung zeigt dann „arbeitet“, bis die nächste Eingabe kommt.
 - Endet Claude mit einer Frage im normalen Text (ohne Auswahldialog), erscheint das als „fertig“, nicht als Rückfrage.
