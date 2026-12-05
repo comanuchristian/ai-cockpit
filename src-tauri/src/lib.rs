@@ -10,6 +10,7 @@ mod store;
 mod tasks;
 mod update;
 mod usage;
+mod workflow;
 
 use sessions::{hook_settings_json, SessionInfo, Sessions, StartOptions};
 use std::path::PathBuf;
@@ -330,10 +331,7 @@ pub fn run() {
             tasks::update_task,
             tasks::set_task_state,
             tasks::start_task,
-            tasks::resolve_conflicts,
-            tasks::merge_task,
-            tasks::finish_task,
-            tasks::cancel_finish,
+            workflow::check_workflow,
             tasks::delete_task,
             update::check_update,
             update::start_update,
