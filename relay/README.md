@@ -27,6 +27,8 @@ cd relay && docker compose up -d --build   # lauscht auf 127.0.0.1:8787
 ```
 
 Wichtig für den Proxy: Anfragen bis 30 s offen lassen (Long-Polling), Rumpf bis 1 MB.
+Hinter einem Proxy `TRUST_PROXY=1` setzen, damit die Anfragebremse je IP die echte Absender-IP nimmt
+(letzter `X-Forwarded-For`-Eintrag, den der Proxy selbst anhängt).
 Im AI-Cockpit dann unter *Einstellungen → Smartphone* die Adresse eintragen, z. B. `https://relay.example.com`.
 
 Ein Relay kann beliebig viele Cockpits bedienen; jedes hat sein eigenes Postfach.

@@ -11,7 +11,8 @@
 //   DELETE /api/status/:box/:dev      Cockpit entfernt ein Gerät, braucht das Token
 //
 // Postfach = base64url(SHA-256(Token)). Der Server speichert kein Token, er prüft nur den Hash.
-// Ohne Abhängigkeiten, Node ≥ 20. Einstellungen per Umgebung: PORT, DATA_DIR.
+// Ohne Abhängigkeiten, Node ≥ 20. Einstellungen per Umgebung: PORT, DATA_DIR,
+// TRUST_PROXY=1 (hinter einem Reverse-Proxy: Client-IP aus dem letzten X-Forwarded-For-Eintrag).
 
 import http from "node:http";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -23,6 +24,7 @@ const PORT = Number(process.env.PORT || 8787);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.resolve(process.env.DATA_DIR || path.join(HERE, "data"));
 const PUBLIC = path.join(HERE, "public");
+const TRUST_PROXY = process.env.TRUST_PROXY === "1";
 
 const MAX_MESSAGE = 64 * 1024; // ein Auftrag
 const MAX_STATUS = 1024 * 1024; // ein Stand
@@ -129,7 +131,9 @@ function wake(box) {
 // Einfache Begrenzung je IP gegen Missbrauch
 const hits = new Map();
 function limited(req) {
-  const ip = (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || req.socket.remoteAddress;
+  // Den letzten Eintrag hängt der eigene Proxy an; frühere kann der Absender fälschen.
+  const fwd = TRUST_PROXY ? (req.headers["x-forwarded-for"] || "").split(",").pop().trim() : "";
+  const ip = fwd || req.socket.remoteAddress;
   const minute = Math.floor(Date.now() / 60000);
   const h = hits.get(ip);
   if (!h || h.minute !== minute) {

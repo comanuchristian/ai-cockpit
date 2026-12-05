@@ -4,6 +4,8 @@ services:
   relay:
     build: .
     restart: unless-stopped
+    environment:
+      TRUST_PROXY: "1" # Absender-IP vom Proxy übernehmen
     ports:
       - "127.0.0.1:8787:8787"
     volumes:
