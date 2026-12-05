@@ -11,6 +11,8 @@ export interface TreeNode {
   order: number;
   /** Farbmarkierung (Schlüssel aus colors.ts), fehlt = keine eigene Farbe */
   color?: string | null;
+  /** Selbst gewähltes Logo (Bildpfad), fehlt = automatisch in den Ordnern suchen */
+  logo?: string | null;
 }
 
 export type Status = "starting" | "working" | "waiting" | "needs_input" | "exited";
@@ -142,6 +144,9 @@ export interface ArchiveSuggestion {
 export const api = {
   getNodes: () => invoke<TreeNode[]>("get_nodes"),
   saveNodes: (nodes: TreeNode[]) => invoke<void>("save_nodes", { nodes }),
+  /** Projektlogo als Data-URL (eigenes Bild oder in den Ordnern gefunden), null = keins */
+  projectLogo: (folders: string[], custom: string | null) =>
+    invoke<string | null>("project_logo", { folders, custom }),
   listSessions: () => invoke<SessionInfo[]>("list_sessions"),
   startSession: (projectId: string, agent: Agent, title: string, cols: number, rows: number) =>
     invoke<SessionInfo>("start_session", { projectId, agent, title, cols, rows }),
