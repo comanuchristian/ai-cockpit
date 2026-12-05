@@ -21,6 +21,10 @@ const CANDIDATES: &[&str] = &[
 ];
 const EXTENSIONS: &[&str] = &["svg", "png", "webp", "jpg", "jpeg", "ico"];
 
+/// Höchstens so viele Einträge sieht die freie Suche an. Schutz, falls ein Projekt auf einen
+/// riesigen Ordner zeigt (z. B. den Benutzerordner): die Suche läuft jede Minute erneut.
+const SCAN_BUDGET: usize = 3000;
+
 /// Ordner, die bei der freien Suche übersprungen werden (groß oder fremder Code).
 const SKIP_DIRS: &[&str] = &[
     "node_modules", "target", "dist", "build", "out", "bin", "obj", "vendor", "Pods", "coverage",
@@ -44,8 +48,13 @@ fn usable(path: &Path) -> bool {
 }
 
 /// Freie Suche bis Tiefe 3 nach Dateien, deren Name mit „logo“ beginnt (z. B. logo-dark.svg).
-fn scan(dir: &Path, depth: u32) -> Option<PathBuf> {
-    let mut entries: Vec<_> = fs::read_dir(dir).ok()?.flatten().collect();
+/// Verknüpfte Ordner (Symlinks) werden nicht betreten, damit keine Schleifen entstehen.
+fn scan(dir: &Path, depth: u32, budget: &mut usize) -> Option<PathBuf> {
+    if *budget == 0 {
+        return None;
+    }
+    let mut entries: Vec<_> = fs::read_dir(dir).ok()?.flatten().take(*budget).collect();
+    *budget -= entries.len();
     entries.sort_by_key(|e| e.file_name()); // feste Reihenfolge, damit das Logo nicht springt
     let mut subdirs = Vec::new();
     for e in entries {
@@ -63,7 +72,7 @@ fn scan(dir: &Path, depth: u32) -> Option<PathBuf> {
     if depth == 0 {
         return None;
     }
-    subdirs.iter().find_map(|d| scan(d, depth - 1))
+    subdirs.iter().find_map(|d| scan(d, depth - 1, budget))
 }
 
 /// Logo eines Ordners: erst bekannte Orte, dann freie Suche.
@@ -76,7 +85,7 @@ pub fn find_in(folder: &Path) -> Option<PathBuf> {
             }
         }
     }
-    scan(folder, 3)
+    scan(folder, 3, &mut SCAN_BUDGET.clone())
 }
 
 pub fn data_url(path: &Path) -> Option<String> {
@@ -89,9 +98,11 @@ pub fn data_url(path: &Path) -> Option<String> {
 }
 
 /// Logo eines Projekts als Data-URL: selbst gewähltes Bild, sonst das erste gefundene in den Ordnern.
+/// Ist das gewählte Bild verschwunden oder unbrauchbar, wird ebenfalls in den Ordnern gesucht.
+/// Gelesen werden nur Bilddateien (Endung) bis `MAX_BYTES`, auch bei einem frei übergebenen Pfad.
 pub fn project_logo(folders: &[String], custom: Option<&str>) -> Option<String> {
-    if let Some(c) = custom.filter(|c| !c.is_empty()) {
-        return data_url(Path::new(c));
+    if let Some(url) = custom.filter(|c| !c.is_empty()).and_then(|c| data_url(Path::new(c))) {
+        return Some(url);
     }
     folders.iter().find_map(|f| find_in(Path::new(f))).and_then(|p| data_url(&p))
 }
@@ -128,6 +139,35 @@ mod tests {
         fs::create_dir_all(d.join("brand/web")).unwrap();
         fs::write(d.join("brand/web/Logo-Dark.png"), b"png").unwrap();
         assert_eq!(find_in(&d), Some(d.join("brand/web/Logo-Dark.png")));
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn eigenes_logo_vor_suche_und_rueckfall_wenn_es_fehlt() {
+        let d = tmp("custom");
+        fs::write(d.join("logo.svg"), b"<svg/>").unwrap();
+        fs::write(d.join("eigen.png"), b"png").unwrap();
+        let folders = [d.to_string_lossy().to_string()];
+        let eigen = d.join("eigen.png").to_string_lossy().to_string();
+        assert!(project_logo(&folders, Some(&eigen)).unwrap().starts_with("data:image/png;"));
+        let weg = d.join("weg.png").to_string_lossy().to_string();
+        assert!(project_logo(&folders, Some(&weg)).unwrap().starts_with("data:image/svg+xml;"));
+        // Kein Bild (falsche Endung) wird auch als eigener Pfad nicht gelesen
+        fs::write(d.join("geheim.txt"), b"x").unwrap();
+        let txt = d.join("geheim.txt").to_string_lossy().to_string();
+        assert!(project_logo(&[], Some(&txt)).is_none());
+        fs::remove_dir_all(d).ok();
+    }
+
+    #[test]
+    fn freie_suche_endet_am_budget() {
+        let d = tmp("budget");
+        for i in 0..20 {
+            fs::create_dir_all(d.join(format!("a{i:02}"))).unwrap();
+        }
+        fs::write(d.join("a19/logo.png"), b"png").unwrap();
+        assert_eq!(scan(&d, 3, &mut 1000), Some(d.join("a19/logo.png")));
+        assert_eq!(scan(&d, 3, &mut 10), None);
         fs::remove_dir_all(d).ok();
     }
 

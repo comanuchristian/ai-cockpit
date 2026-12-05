@@ -38,6 +38,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Sonst erscheinen die Anfangsbuchstaben auf der Projektfarbe („Kunde A“ → „KA“). Ein anderes Bild wählt man per
   Rechtsklick → „Logo wählen …“ oder in der Projektansicht unter „Logo“; „Automatisch“ sucht wieder in den Ordnern.
   Ein neu abgelegtes Logo erscheint, sobald man ins Fenster zurückkehrt (spätestens nach einer Minute).
+  Verwendet werden SVG, PNG, WebP, JPG und ICO bis 512 KB. Ist ein gewähltes Bild später verschwunden, sucht die App
+  wieder in den Ordnern.
 - **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
   ✕ löst die Verknüpfung nach einer Rückfrage (auf der Festplatte wird nichts gelöscht).
 - **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.

@@ -16,7 +16,7 @@ interface Props {
   onAdd: (kind: "group" | "project", parentId: string | null) => string | void;
   onRename: (id: string, name: string) => void;
   onColor: (id: string, color: string | null) => void;
-  /** Logo eines Projekts selbst wählen (Dateiauswahl) bzw. mit null wieder automatisch suchen */
+  /** Logo eines Projekts selbst wählen (`choose` = Dateiauswahl) bzw. wieder automatisch suchen (`false`) */
   onLogo: (id: string, choose: boolean) => void;
   onMove: (id: string, parentId: string | null) => void;
   onDelete: (id: string) => void;

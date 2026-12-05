@@ -45,7 +45,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
   // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
   const projectExists = (id: string) => nodes.some((n) => n.id === id);
-  /** Projektsymbol in der Projektfarbe (kein Streifen: den nutzt die Spalte „Rückfrage“) */
+  /** Projektlogo bzw. Monogramm in der Projektfarbe (kein Streifen: den nutzt die Spalte „Rückfrage“) */
   const projectIcon = (id: string) => (
     <span className="ic-wrap">
       <ProjectIcon nodes={nodes} id={id} size={14} />
