@@ -136,7 +136,10 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
 
 - **Fortsetzen nach Neustart:** `resume_saved_sessions` stellt Sitzungen mit getrenntem Laufwerk zurück
   (`Sessions::park`). Sie bleiben in `sessions.json` (`save` schreibt sie mit) und gehen nicht verloren. Kommt ein
-  Laufwerk wieder, ruft der Wächter `resume_parked_sessions` auf; noch nicht erreichbare werden erneut zurückgestellt.
+  Laufwerk wieder, ruft der Wächter `resume_parked_sessions` auf – bei jeder Änderung des Laufwerksstands, auch in
+  seiner ersten Runde (falls das Laufwerk zwischen App-Start und Wächter angeschlossen wurde); noch nicht erreichbare
+  werden erneut zurückgestellt.
+- **Windows-Pfade** mit `\\?\`-Präfix (z. B. aus `canonicalize`) werden vor der Erkennung normalisiert.
 - **Starten:** `start_session`, `start_temp_terminal`, `start_task`, `restore_archive` melden „Das Laufwerk … ist
   nicht verbunden“. Prüfaufträge (`run_check`) werden still übersprungen und eine Minute später erneut versucht.
 - **Oberfläche:** `drive_status` liefert nur Projekte mit externen Ordnern (`external`, `offline`, `volumes`,
