@@ -60,7 +60,15 @@ fn volume_of_unix(path: &str) -> Option<Volume> {
 
 #[cfg_attr(not(windows), allow(dead_code))]
 fn volume_of_windows(path: &str, system_drive: &str) -> Option<Volume> {
-    let p = path.replace('/', "\\");
+    let raw = path.replace('/', "\\");
+    // Erweiterte Pfade (`\\?\C:\…`, `\\?\UNC\server\freigabe\…`) wie normale behandeln
+    let p = if let Some(rest) = raw.strip_prefix("\\\\?\\UNC\\") {
+        format!("\\\\{rest}")
+    } else if let Some(rest) = raw.strip_prefix("\\\\?\\") {
+        rest.to_string()
+    } else {
+        raw.clone()
+    };
     // Netzlaufwerk ohne Buchstaben: \\server\freigabe\…
     if let Some(rest) = p.strip_prefix("\\\\") {
         let mut it = rest.split('\\').filter(|s| !s.is_empty());
@@ -192,9 +200,12 @@ pub fn start_watcher(app: AppHandle) {
             let state = app.state::<AppState>();
             let now = snapshot(&state);
             if now != last {
-                let came_back = now.iter().any(|(k, on)| *on && last.get(k) == Some(&false));
+                // Bei jeder Änderung (auch in der ersten Runde, falls das Laufwerk zwischen App-Start
+                // und Wächter angeschlossen wurde) wartende Sitzungen versuchen; noch nicht
+                // erreichbare stellt resume_saved_sessions wieder zurück.
+                let any_online = now.values().any(|on| *on);
                 last = now;
-                if came_back {
+                if any_online {
                     crate::resume_parked_sessions(&app);
                 }
                 let _ = app.emit("drives-changed", ());
@@ -227,6 +238,10 @@ mod tests {
         let n = volume_of_windows(r"\\nas\daten\Webshop", "C:").unwrap();
         assert_eq!(n.name, r"\\nas\daten");
         assert_eq!(volume_of_windows("relativ", "C:"), None);
+        // Erweiterte Pfade (z. B. aus canonicalize)
+        assert_eq!(volume_of_windows(r"\\?\C:\Users\anna", "C:"), None);
+        assert_eq!(volume_of_windows(r"\\?\D:\Webshop", "C:").unwrap().name, "D:");
+        assert_eq!(volume_of_windows(r"\\?\UNC\nas\daten\x", "C:").unwrap().name, r"\\nas\daten");
     }
 
     #[test]

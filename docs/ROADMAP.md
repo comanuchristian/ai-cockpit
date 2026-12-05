@@ -237,6 +237,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Entscheidungen: Ausblenden statt Fehler, aber mit sichtbarem Zähler, damit nichts „verschwindet“ ohne Hinweis;
       automatisch erkannt statt Häkchen „extern“, weil der Pfad es eindeutig verrät. Laufende Sitzungen werden beim
       Abziehen nicht beendet (Claude könnte gerade schreiben).
+      Review (05.12.): Wächter setzt wartende Sitzungen bei jeder Änderung fort, nicht nur bei „getrennt → da“
+      (sonst blieben sie liegen, wenn das Laufwerk zwischen App-Start und erster Prüfung kam); `\\?\C:\…`-Pfade
+      unter Windows nicht mehr fälschlich als Netzlaufwerk erkannt (Test ergänzt). Grenze: Wartende Sitzungen
+      sind in der Oberfläche nur als Zahl im Projekt-Hinweis sichtbar und lassen sich nicht einzeln beenden.
       **Noch offen:** mit echtem USB-Stick in `npm run app:dev` ausprobieren (geprüft: `cargo test`, `tsc`);
       Windows-Test; Netzlaufwerke, die beim Abfragen hängen, sind nicht abgefangen.
 
