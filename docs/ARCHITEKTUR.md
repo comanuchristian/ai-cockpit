@@ -44,7 +44,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
-| `src-tauri/src/logo.rs` / `src/ProjectIcon.tsx` | Projektlogo: Suche in den Ordnern bzw. eigenes Bild, Befehl `project_logo` liefert eine Data-URL (max. 512 KB, im Hintergrund-Thread) / Anzeige mit Zwischenspeicher, sonst Monogramm |
+| `src-tauri/src/logo.rs` / `src/ProjectIcon.tsx` | Projektlogo: Suche in den Ordnern bzw. eigenes Bild, Befehl `project_logo` liefert eine Data-URL (max. 512 KB, nur Bildendungen, im Hintergrund-Thread; freie Suche bis Tiefe 3 und höchstens 3000 Einträge, ohne Symlink-Ordner) / Anzeige mit Zwischenspeicher, sonst Monogramm |
 | `src/colors.ts` / `src/ColorPicker.tsx` | Farbmarkierung: feste Palette (unabhängig vom Farbschema), Vererbung vom Ordner (`effectiveColor`) / Farbfelder und Rechtsklick-Auswahl |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |

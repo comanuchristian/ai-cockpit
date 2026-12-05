@@ -231,7 +231,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       ohne Farbe eine feste Farbe aus dem Namen. Eigenes Logo per Rechtsklick „Logo wählen …“ oder in der Projektansicht
       (Feld `logo` in `projects.json`), „Automatisch“ setzt zurück. Entscheidung: Monogramm statt eines geratenen
       Themensymbols, weil es jedes Projekt unterscheidbar macht. Neu gesucht wird beim Zurückkehren ins Fenster
-      (höchstens einmal pro Minute). **Noch in der Dev-Version ausprobieren** (geprüft: `cargo test`, `tsc`).
+      (höchstens einmal pro Minute).
+      Review (05.12.): freie Suche auf 3000 Einträge begrenzt (Projekt auf riesigem Ordner, z. B. Benutzerordner,
+      hätte sonst jede Minute viel Platte gelesen), Symlink-Ordner werden nicht betreten (keine Schleifen). Fehlt das
+      selbst gewählte Bild später, wird wieder in den Ordnern gesucht. Lässt sich ein Bild nicht anzeigen (defektes
+      SVG), erscheint das Monogramm statt einer leeren Fläche. Sicherheit: `project_logo` liest auch bei frei
+      übergebenem Pfad nur Bilddateien (Endung) bis 512 KB; SVGs laufen über `<img>`, dort wird kein Skript ausgeführt.
+      Grenzen: Gefundene Logos bleiben bis zum nächsten Neusuchen im Speicher (je Projekt höchstens ~700 KB als
+      Data-URL); bei Logos in Weiß auf Transparent kann das Symbol im hellen Schema schlecht sichtbar sein.
+      **Noch in der Dev-Version ausprobieren** (geprüft: `cargo test` inkl. 5 Logo-Tests, `tsc`, `vite build`).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

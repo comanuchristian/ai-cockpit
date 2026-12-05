@@ -87,8 +87,10 @@ interface Props {
 export function ProjectIcon({ nodes, id, size = 16 }: Props) {
   const node = nodes.find((n) => n.id === id);
   const logo = useProjectLogo(node);
+  // Bild lässt sich nicht anzeigen (z. B. defektes SVG): Monogramm statt leerer Fläche
+  const [broken, setBroken] = useState<string | null>(null);
   const name = node?.name ?? "?";
-  if (logo) {
+  if (logo && broken !== logo) {
     return (
       <img
         className="project-logo"
@@ -96,7 +98,7 @@ export function ProjectIcon({ nodes, id, size = 16 }: Props) {
         alt=""
         draggable={false}
         style={{ width: size, height: size }}
-        onError={(e) => ((e.target as HTMLImageElement).style.visibility = "hidden")}
+        onError={() => setBroken(logo)}
       />
     );
   }
