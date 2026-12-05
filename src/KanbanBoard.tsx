@@ -3,8 +3,8 @@ import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode, WorkflowCheck } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey, shortcut } from "./platform";
+import { ProjectIcon } from "./ProjectIcon";
 import { Icon } from "./Icons";
-import { effectiveColor } from "./colors";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 
 type Column = "open" | "working" | "question" | "review" | "done";
@@ -45,10 +45,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
   // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
   const projectExists = (id: string) => nodes.some((n) => n.id === id);
-  /** Projektsymbol in der Projektfarbe (kein Streifen: den nutzt die Spalte „Rückfrage“) */
+  /** Projektlogo bzw. Monogramm in der Projektfarbe (kein Streifen: den nutzt die Spalte „Rückfrage“) */
   const projectIcon = (id: string) => (
-    <span className="ic-wrap" style={{ color: effectiveColor(nodes, id) ?? undefined }}>
-      <Icon name="project" />
+    <span className="ic-wrap">
+      <ProjectIcon nodes={nodes} id={id} size={14} />
     </span>
   );
   const [selected, setSelected] = useState<string | null>(null);

@@ -66,6 +66,9 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .tree-row .twisty { width: 12px; display: flex; color: var(--muted); }
 .tree-row .icon { width: 16px; display: flex; justify-content: center; color: var(--muted); }
 .tree-row.selected .icon { color: var(--text); }
+/* Projektsymbol: Logo des Projekts oder Monogramm (src/ProjectIcon.tsx) */
+.project-logo { object-fit: contain; flex: none; display: block; }
+.project-monogram { flex: none; display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; line-height: 1; letter-spacing: -.02em; user-select: none; }
 .tree-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 3px; font: inherit; padding: 1px 4px; }
 .tree-row.dragging { opacity: .45; }
@@ -283,6 +286,7 @@ span.with-icon { display: inline-flex; }
 .project-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pc); margin-right: 5px; vertical-align: 1px; }
 h2 .h-text { color: var(--text); }
 .color-row { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; }
+.color-row .logo-hint { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .swatches { display: flex; flex-wrap: wrap; gap: 5px; }
 .swatch { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text) 15%, transparent); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .swatch.none { background: transparent; color: var(--muted); }

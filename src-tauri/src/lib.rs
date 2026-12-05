@@ -1,5 +1,6 @@
 mod archive;
 mod indicators;
+mod logo;
 mod paste;
 pub mod platform;
 mod reminders;
@@ -67,6 +68,16 @@ fn save_nodes(state: State<AppState>, nodes: Vec<Node>) -> Result<(), String> {
     let mut store = state.store.lock().unwrap();
     store.nodes = nodes;
     store.save(&state.store_path())
+}
+
+/// Projektlogo als Data-URL (None = keins gefunden, Oberfläche zeigt ein Monogramm).
+/// Async, damit das Durchsuchen der Ordner nicht den Haupt-Thread blockiert.
+#[tauri::command]
+async fn project_logo(folders: Vec<String>, custom: Option<String>) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || logo::project_logo(&folders, custom.as_deref()))
+        .await
+        .ok()
+        .flatten()
 }
 
 #[tauri::command]
@@ -290,6 +301,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_nodes,
             save_nodes,
+            project_logo,
             list_sessions,
             start_session,
             start_temp_terminal,
