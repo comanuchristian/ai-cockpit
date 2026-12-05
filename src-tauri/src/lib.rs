@@ -1,6 +1,7 @@
 mod archive;
 mod drives;
 mod indicators;
+mod logo;
 mod paste;
 pub mod platform;
 mod reminders;
@@ -10,6 +11,7 @@ mod store;
 mod tasks;
 mod update;
 mod usage;
+mod workflow;
 
 use sessions::{hook_settings_json, SessionInfo, Sessions, StartOptions};
 use std::path::PathBuf;
@@ -72,6 +74,16 @@ fn save_nodes(app: AppHandle, state: State<AppState>, nodes: Vec<Node>) -> Resul
     // Verknüpfte Ordner können sich geändert haben (extern ja/nein)
     let _ = app.emit("drives-changed", ());
     Ok(())
+}
+
+/// Projektlogo als Data-URL (None = keins gefunden, Oberfläche zeigt ein Monogramm).
+/// Async, damit das Durchsuchen der Ordner nicht den Haupt-Thread blockiert.
+#[tauri::command]
+async fn project_logo(folders: Vec<String>, custom: Option<String>) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || logo::project_logo(&folders, custom.as_deref()))
+        .await
+        .ok()
+        .flatten()
 }
 
 #[tauri::command]
@@ -313,6 +325,7 @@ pub fn run() {
             get_nodes,
             drives::drive_status,
             save_nodes,
+            project_logo,
             list_sessions,
             start_session,
             start_temp_terminal,
@@ -342,10 +355,7 @@ pub fn run() {
             tasks::update_task,
             tasks::set_task_state,
             tasks::start_task,
-            tasks::resolve_conflicts,
-            tasks::merge_task,
-            tasks::finish_task,
-            tasks::cancel_finish,
+            workflow::check_workflow,
             tasks::delete_task,
             update::check_update,
             update::start_update,

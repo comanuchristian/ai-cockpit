@@ -45,6 +45,7 @@ function loadViews(): Record<string, ViewMode> {
 import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
+import { ProjectIcon } from "./ProjectIcon";
 import { effectiveColor } from "./colors";
 import { ColorSwatches } from "./ColorPicker";
 
@@ -568,6 +569,26 @@ export default function App() {
   const setColor = (id: string, color: string | null) =>
     persist(nodes.map((n) => (n.id === id ? { ...n, color } : n)));
 
+  /** Logo selbst wählen (Dateiauswahl) oder zurück zur automatischen Suche in den Ordnern. */
+  const setLogo = async (id: string, choose: boolean) => {
+    let logo: string | null = null;
+    if (choose) {
+      const node = nodes.find((n) => n.id === id);
+      const picked = await open({
+        title: "Logo für das Projekt wählen",
+        defaultPath: node?.folders[0],
+        filters: [{ name: "Bild", extensions: ["svg", "png", "webp", "jpg", "jpeg", "ico"] }],
+      });
+      if (typeof picked !== "string") return;
+      if (!(await api.projectLogo([], picked))) {
+        alert("Das Bild lässt sich nicht als Logo verwenden (zu groß, über 512 KB, oder kein unterstütztes Format).");
+        return;
+      }
+      logo = picked;
+    }
+    persist(nodes.map((n) => (n.id === id ? { ...n, logo } : n)));
+  };
+
   /** Farbauswahl in der Projekt-/Ordneransicht */
   const colorRow = (n: TreeNode) => (
     <div className="color-row">
@@ -708,6 +729,7 @@ export default function App() {
         onAdd={addNode}
         onRename={(id, name) => persist(nodes.map((n) => (n.id === id ? { ...n, name } : n)))}
         onColor={setColor}
+        onLogo={setLogo}
         onMove={(id, parentId) => persist(nodes.map((n) => (n.id === id ? { ...n, parentId } : n)))}
         onDelete={deleteNode}
       />
@@ -731,7 +753,8 @@ export default function App() {
         <section className="kanban-area">
           <div className="kanban-top">
             <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
-              <Icon name="project" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+              <ProjectIcon nodes={nodes} id={selected.id} size={20} />{" "}
+              <span className="h-text">{nodePath(nodes, selected.id)}</span>
             </h2>
             {viewToggle(selected)}
           </div>
@@ -797,11 +820,24 @@ export default function App() {
           <>
             <div className="kanban-top">
               <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
-                <Icon name="project" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+                <ProjectIcon nodes={nodes} id={selected.id} size={20} />{" "}
+                <span className="h-text">{nodePath(nodes, selected.id)}</span>
               </h2>
               {viewToggle(selected)}
             </div>
             {colorRow(selected)}
+            <div className="color-row">
+              <span className="muted">Logo</span>
+              <span className="muted logo-hint">
+                {selected.logo ? shortPath(selected.logo) : "automatisch aus den Ordnern, sonst Anfangsbuchstaben"}
+              </span>
+              <button onClick={() => setLogo(selected.id, true)}><Icon name="image" /> Wählen …</button>
+              {selected.logo && (
+                <button title="Logo wieder automatisch in den Ordnern suchen" onClick={() => setLogo(selected.id, false)}>
+                  <Icon name="undo" /> Automatisch
+                </button>
+              )}
+            </div>
             {drives[selected.id]?.offline && (
               <div className="drive-banner">
                 <Icon name="drive" />
