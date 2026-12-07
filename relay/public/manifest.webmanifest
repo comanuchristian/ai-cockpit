@@ -1,0 +1,15 @@
+{
+  "name": "AI-Cockpit",
+  "short_name": "AI-Cockpit",
+  "description": "Aufträge an dein AI-Cockpit schicken, Ende-zu-Ende-verschlüsselt",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14161C",
+  "theme_color": "#14161C",
+  "lang": "de",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
