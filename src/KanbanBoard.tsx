@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { api, nodePath, Question, SessionInfo, STATUS_LABEL, Task, TreeNode, WorkflowCheck } from "./api";
+import { api, nodePath, Question, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
 import { TerminalView } from "./TerminalView";
 import { modKey, shortcut } from "./platform";
 import { ProjectIcon } from "./ProjectIcon";
@@ -29,6 +29,26 @@ function columnOf(t: Task, sessions: SessionInfo[]): Column {
   return "review";
 }
 
+/**
+ * Spalte einer Sitzung ohne Aufgabe (aus der Liste): Sie zeigt nur, wo die Sitzung gerade steht.
+ * Fertig/wartend → „Prüfen“, beendet → „Erledigt“. In „Offen“ landet sie nie, sie läuft ja schon.
+ */
+function sessionColumn(s: SessionInfo): Column {
+  if (s.status === "needs_input") return "question";
+  if (s.status === "working" || s.status === "starting") return "working";
+  if (s.status === "exited") return "done";
+  return "review";
+}
+
+/** Zeit seit der letzten Aktivität, kurz („vor 5 min“). */
+function ago(sec: number): string {
+  const d = Math.max(0, Math.floor(Date.now() / 1000 - sec));
+  if (d < 60) return "gerade eben";
+  if (d < 3600) return `vor ${Math.floor(d / 60)} min`;
+  if (d < 86400) return `vor ${Math.floor(d / 3600)} h`;
+  return `vor ${Math.floor(d / 86400)} T`;
+}
+
 interface Props {
   /** Projekt der Ansicht; null = Gesamtübersicht über alle Projekte. */
   project: TreeNode | null;
@@ -52,9 +72,27 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
       <ProjectIcon nodes={nodes} id={id} size={14} />
     </span>
   );
-  const [selected, setSelected] = useState<string | null>(null);
+  // Ausgewählt ist entweder eine Aufgabe (selected) oder eine Sitzung ohne Aufgabe (selectedSession).
+  const [selected, setSelectedTask] = useState<string | null>(null);
+  const [selectedSession, setSelectedSessionId] = useState<string | null>(null);
+  const setSelected = (id: string | null) => {
+    setSelectedTask(id);
+    if (id) setSelectedSessionId(null);
+  };
+  const selectSession = (id: string | null) => {
+    setSelectedSessionId(id);
+    if (id) setSelectedTask(null);
+  };
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+
+  // Sitzungen aus der Liste, die zu keiner Aufgabe gehören (ohne temporäre Terminals), damit man im Board sieht,
+  // wo alle Sitzungen stehen. Im Projekt-Board nur die des Projekts.
+  const taskSessions = new Set(tasks.map((t) => t.sessionId).filter(Boolean));
+  const looseSessions = sessions.filter(
+    (s) => !s.temporary && !taskSessions.has(s.id) && (overview || s.projectId === project!.id)
+  );
+  const looseSession = looseSessions.find((s) => s.id === selectedSession) ?? null;
 
   const task = tasks.find((t) => t.id === selected) ?? null;
   const session = task ? sessions.find((s) => s.id === task.sessionId) ?? null : null;
@@ -116,6 +154,72 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
       if (selected === t.id) setSelected(null);
     });
 
+  const endSession = (s: SessionInfo) =>
+    run(s.id, async () => {
+      if (s.status !== "exited") {
+        const ok = await ask(`Sitzung „${s.title}“ beenden?`, { title: "Beenden", kind: "warning" });
+        if (!ok) return;
+      }
+      await api.closeSession(s.id);
+      if (selectedSession === s.id) selectSession(null);
+    });
+
+  /** Projektzuordnung auf einer Karte (nur Gesamtübersicht), Klick öffnet das Projekt. */
+  const projectLine = (projectId: string) =>
+    overview && (
+      <div className="kanban-card-project">
+        {projectExists(projectId) ? (
+          <button
+            className="link-button"
+            title={`Projekt: ${projectName(projectId)} – klicken zum Öffnen`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenProject?.(projectId);
+            }}
+          >
+            {projectIcon(projectId)} <span className="ellipsis">{projectName(projectId)}</span>
+          </button>
+        ) : (
+          <span className="muted">
+            {projectIcon(projectId)} {projectName(projectId)}
+          </span>
+        )}
+      </div>
+    );
+
+  /** Karte einer Sitzung ohne Aufgabe: nur Anzeige des Stands, Klick öffnet sie rechts. */
+  const sessionCard = (s: SessionInfo, col: Column) => (
+    <div
+      key={s.id}
+      className={"kanban-card session-card" + (selectedSession === s.id ? " active" : "")}
+      onClick={() => selectSession(s.id)}
+      title="Sitzung ohne Aufgabe (aus der Liste)"
+    >
+      <div className="kanban-card-title">
+        <span className={`dot ${s.status}`} title={STATUS_LABEL[s.status]} />
+        {s.title}
+      </div>
+      {col === "question" && s.questions?.length > 0 && <QuestionList questions={s.questions} compact />}
+      {projectLine(s.projectId)}
+      <div className="kanban-card-meta">
+        <span className="with-icon">
+          <Icon name="terminal" /> Sitzung · {statusLabel(s)} · {ago(s.lastActivity)}
+        </span>
+      </div>
+      <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
+        {busy === s.id && <span className="muted small">…</span>}
+        {s.status !== "exited" && (
+          <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(s.id, s.title)}>
+            <Icon name="window" />
+          </button>
+        )}
+        <button className="danger" title={s.status === "exited" ? "Entfernen" : "Beenden"} onClick={() => endSession(s)}>
+          <Icon name="x" />
+        </button>
+      </div>
+    </div>
+  );
+
   const card = (t: Task, col: Column) => {
     const s = sessions.find((x) => x.id === t.sessionId);
     return (
@@ -133,26 +237,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         ) : (
           t.description && <div className="kanban-card-desc">{shortDescription(t.description)}</div>
         )}
-        {overview && (
-          <div className="kanban-card-project">
-            {projectExists(t.projectId) ? (
-              <button
-                className="link-button"
-                title={`Projekt: ${projectName(t.projectId)} – klicken zum Öffnen`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenProject?.(t.projectId);
-                }}
-              >
-                {projectIcon(t.projectId)} <span className="ellipsis">{projectName(t.projectId)}</span>
-              </button>
-            ) : (
-              <span className="muted">
-                {projectIcon(t.projectId)} {projectName(t.projectId)}
-              </span>
-            )}
-          </div>
-        )}
+        {projectLine(t.projectId)}
         <div className="kanban-card-meta">
           {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
@@ -196,16 +281,20 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   };
 
   return (
-    <div className={"kanban" + (task ? " with-detail" : "")}>
+    <div className={"kanban" + (task || looseSession ? " with-detail" : "")}>
       <div className="kanban-columns">
         {COLUMNS.map((c) => {
           const list = tasks
             .filter((t) => columnOf(t, sessions) === c.id)
             .sort((a, b) => a.createdAt - b.createdAt);
+          // Sitzungen ohne Aufgabe nach den Aufgaben, die zuletzt aktive zuerst
+          const loose = looseSessions
+            .filter((s) => sessionColumn(s) === c.id)
+            .sort((a, b) => b.lastActivity - a.lastActivity);
           return (
             <div key={c.id} className={`kanban-col col-${c.id}`}>
               <div className="kanban-col-head" title={c.hint}>
-                {c.label} <span className="muted">{list.length || ""}</span>
+                {c.label} <span className="muted">{list.length + loose.length || ""}</span>
               </div>
               {c.id === "open" &&
                 (adding ? (
@@ -228,10 +317,42 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
                   </button>
                 ))}
               {list.map((t) => card(t, c.id))}
+              {loose.map((s) => sessionCard(s, c.id))}
             </div>
           );
         })}
       </div>
+
+      {looseSession && (
+        <div className="kanban-detail">
+          <div className="workspace-header">
+            <span className={`dot ${looseSession.status}`} />
+            <strong className="kanban-detail-title">{looseSession.title}</strong>
+            <span className="muted small">
+              {statusLabel(looseSession)} · Sitzung ohne Aufgabe
+              {overview && <> · {projectIcon(looseSession.projectId)} {projectName(looseSession.projectId)}</>}
+            </span>
+            <span style={{ flex: 1 }} />
+            {looseSession.status !== "exited" && (
+              <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(looseSession.id, looseSession.title)}>
+                <Icon name="window" />
+              </button>
+            )}
+            <button title="Schließen" onClick={() => selectSession(null)}>
+              <Icon name="x" />
+            </button>
+          </div>
+          {looseSession.status !== "exited" && looseSession.questions?.length > 0 && (
+            <div className="kanban-questions">
+              <QuestionList questions={looseSession.questions} />
+              <div className="muted small">Antworten im Terminal darunter: Pfeiltasten oder Zahl, dann Enter.</div>
+            </div>
+          )}
+          <div className="terminals">
+            <TerminalView key={looseSession.id} sessionId={looseSession.id} visible />
+          </div>
+        </div>
+      )}
 
       {task && (
         <div className="kanban-detail">
