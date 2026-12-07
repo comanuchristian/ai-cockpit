@@ -210,6 +210,16 @@ alle Fragen samt Optionen, auch wenn es mehrere sind (○ = eine Antwort, ☐ = 
 Liste zusätzlich mit den Erklärungen der Optionen über dem Terminal. Geantwortet wird im Terminal (Pfeiltasten oder
 Zahl, dann Enter); danach verschwindet die Liste.
 
+**Was nebenher läuft (Dev-Server, Browser):** Startet Claude in einer Aufgabe einen Dev-Server (z. B. `npm run dev`,
+`dotnet run`, Python) oder öffnet ein MCP-Server einen Browser (z. B. Chrome über chrome-devtools), zeigt die Karte
+das als kleine Marke, etwa „node vite :5173“ oder „Google Chrome“. Geöffnet steht oben in der Aufgabe die Zeile
+**„Läuft nebenher“**: Klick auf einen Port öffnet `http://localhost:<port>` im Browser, **✕** beendet den Prozess
+(nach Rückfrage; ein Server samt dem Befehl, der ihn gestartet hat). Die Anzeige aktualisiert sich alle 5 Sekunden.
+Gezeigt werden nur Prozesse mit offenem Port und Browser – Hilfsprogramme wie MCP-Server ohne Port bleiben
+verborgen. Auch nach „Sitzung schließen“ bleibt sichtbar, was noch weiterläuft; **✕ Löschen** der Aufgabe nennt
+solche Prozesse und beendet sie mit. Erkannt wird alles, was aus der Sitzung heraus gestartet wurde, auch wenn es
+sich von Claude gelöst hat. Vorerst nur unter macOS.
+
 **Abschließen:** Das Cockpit führt nichts selbst zusammen und pusht nicht. Wie eine Aufgabe abgeschlossen wird
 (Review, Doku, Commit, Zusammenführen, Push), entscheidet jedes Projekt mit seinem eigenen Workflow – beschrieben in
 den Vorgaben für Claude (z. B. `CLAUDE.md`) oder einfach in der Sitzung gesagt („fertig, bitte zusammenführen und

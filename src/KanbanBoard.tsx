@@ -5,6 +5,7 @@ import { TerminalView } from "./TerminalView";
 import { modKey, shortcut } from "./platform";
 import { ProjectIcon } from "./ProjectIcon";
 import { Icon } from "./Icons";
+import { ProcessBar, ProcessChips, processLabel, useSessionProcesses } from "./SessionProcesses";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 
 type Column = "open" | "working" | "question" | "review" | "done";
@@ -58,6 +59,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   const task = tasks.find((t) => t.id === selected) ?? null;
   const session = task ? sessions.find((s) => s.id === task.sessionId) ?? null : null;
   const running = !!session && session.status !== "exited";
+  // Dev-Server und Browser, die die Sitzungen der Aufgaben gestartet haben (auch nach dem Schließen der Sitzung)
+  const { procs, reload: reloadProcs } = useSessionProcesses(
+    tasks.filter((t) => t.sessionId && t.state !== "open").map((t) => t.sessionId!)
+  );
 
   const run = async (id: string, fn: () => Promise<unknown>) => {
     setBusy(id);
@@ -94,8 +99,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
 
   const remove = (t: Task) =>
     run(t.id, async () => {
+      const left = t.sessionId ? procs[t.sessionId] ?? [] : [];
       const ok = await ask(
         `Aufgabe „${t.title}“ löschen?` +
+          (left.length ? `\n\nLäuft noch und wird beendet: ${left.map(processLabel).join(", ")}.` : "") +
           (t.worktree
             ? t.hasChanges
               ? "\n\nIhr Worktree und Branch werden verworfen. Achtung: Es gibt noch Änderungen, die nicht im Haupt-Repository sind – sie gehen verloren."
@@ -104,6 +111,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         { title: "Löschen", kind: "warning" }
       );
       if (!ok) return;
+      for (const p of left) await api.stopSessionProcess(t.sessionId!, p.pid).catch(() => {});
       await api.deleteTask(t.id);
       if (selected === t.id) setSelected(null);
     });
@@ -153,6 +161,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             <span title="Keine neuen Commits gegenüber dem Haupt-Repository und nichts Offenes im Worktree">keine offenen Änderungen</span>
           )}
         </div>
+        <ProcessChips list={t.sessionId ? procs[t.sessionId] : undefined} />
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === t.id && <span className="muted small">…</span>}
           {col === "open" && (
@@ -249,6 +258,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               <Icon name="x" />
             </button>
           </div>
+          {task.sessionId && <ProcessBar sessionId={task.sessionId} list={procs[task.sessionId]} onChanged={reloadProcs} />}
           {running && session!.questions?.length > 0 && (
             <div className="kanban-questions">
               <QuestionList questions={session!.questions} />

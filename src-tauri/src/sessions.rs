@@ -689,6 +689,11 @@ impl Sessions {
         map.get(id).map(|s| (s.info.clone(), s.claude_id.clone()))
     }
 
+    /// Prozess-ID der Sitzung (Claude bzw. Shell im PTY), falls sie läuft.
+    pub fn pid(&self, id: &str) -> Option<u32> {
+        self.inner.lock().unwrap().get(id).and_then(|s| s.child.process_id())
+    }
+
     /// Eigene Ordner einer Sitzung (Arbeitsverzeichnis zuerst).
     pub fn folders(&self, id: &str) -> Option<Vec<String>> {
         self.inner.lock().unwrap().get(id).map(|s| s.folders.clone())
