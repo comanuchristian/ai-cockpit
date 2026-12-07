@@ -138,6 +138,8 @@ class CockpitMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val (c, m) = Push.decrypt(this, message.data) ?: return
+        // Älter als einen Tag: vermutlich erneut eingespielt, nicht anzeigen
+        if (m.ts > 0 && System.currentTimeMillis() / 1000 - m.ts > 24 * 3600) return
         Push.show(this, c, m)
     }
 }

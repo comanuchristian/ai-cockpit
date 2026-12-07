@@ -124,25 +124,32 @@ final class CryptoTests: XCTestCase {
 
     /// Push-Nutzlast wie von APNs (env als Objekt und als Text) entschlüsseln.
     func testPushDecoder() throws {
+        let vectorTime = Date(timeIntervalSince1970: 1765000100)
+        // Zu alt: verworfen
+        XCTAssertNil(PushDecoder.decode(userInfo: ["box": box, "env": try dict("toPhone", "env")], key: try privKey("phone"),
+                                        now: Date(timeIntervalSince1970: 1765000000 + 2 * 86400)) { _ in
+            Computer(relay: "https://relay.example.org", box: self.box, macPub: (try? self.str(try self.dict("mac"), "pub")) ?? "",
+                     name: "Büro", deviceName: "iPhone")
+        })
         let phone = try privKey("phone")
         let pc = Computer(relay: "https://relay.example.org", box: box,
                           macPub: try str(try dict("mac"), "pub"), name: "Büro", deviceName: "iPhone")
         let envObj = try dict("toPhone", "env")
         let info: [AnyHashable: Any] = ["aps": ["alert": ["title": "AI-Cockpit", "body": "Neue Mitteilung"]],
                                         "box": box, "env": envObj]
-        let (msg, b) = try XCTUnwrap(PushDecoder.decode(userInfo: info, key: phone) { $0 == pc.box ? pc : nil })
+        let (msg, b) = try XCTUnwrap(PushDecoder.decode(userInfo: info, key: phone, now: vectorTime) { $0 == pc.box ? pc : nil })
         XCTAssertEqual(b, box)
         XCTAssertEqual(msg, PushMessage(kind: "needs_input", title: "Kunde A / Webshop",
                                         body: "Sitzung 1: Claude hat eine Rückfrage", sessionId: "s1"))
 
         let text = String(data: try JSONSerialization.data(withJSONObject: envObj), encoding: .utf8)!
         let info2: [AnyHashable: Any] = ["box": box, "env": text]
-        XCTAssertNotNil(PushDecoder.decode(userInfo: info2, key: phone) { _ in pc })
+        XCTAssertNotNil(PushDecoder.decode(userInfo: info2, key: phone, now: vectorTime) { _ in pc })
 
         // Unbekanntes Postfach oder kein Schlüssel → nil (neutraler Text bleibt)
-        XCTAssertNil(PushDecoder.decode(userInfo: info, key: phone) { _ in nil })
-        XCTAssertNil(PushDecoder.decode(userInfo: info, key: nil) { _ in pc })
-        XCTAssertNil(PushDecoder.decode(userInfo: ["box": box], key: phone) { _ in pc })
+        XCTAssertNil(PushDecoder.decode(userInfo: info, key: phone, now: vectorTime) { _ in nil })
+        XCTAssertNil(PushDecoder.decode(userInfo: info, key: nil, now: vectorTime) { _ in pc })
+        XCTAssertNil(PushDecoder.decode(userInfo: ["box": box], key: phone, now: vectorTime) { _ in pc })
     }
 
     func testBase64URL() {

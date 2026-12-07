@@ -185,6 +185,9 @@ struct Config {
     /// Schon ausgeführte Aufträge (Kennung, Zeit), gegen Wiederholung
     #[serde(default)]
     seen: Vec<(String, u64)>,
+    /// Entfernte Geräte, deren Stand beim Relay noch gelöscht werden muss (z. B. weil offline)
+    #[serde(default)]
+    pending_removals: Vec<String>,
 }
 
 /// Ergebnis eines Auftrags, geht im Status an das Gerät zurück.
@@ -483,14 +486,15 @@ pub fn remote_remove_device(app: AppHandle, state: State<RemoteState>, id: Strin
     let mut r = state.0.lock().unwrap();
     r.cfg.devices.retain(|d| d.id != id);
     r.uploaded.remove(&id);
+    if !r.cfg.pending_removals.contains(&id) {
+        r.cfg.pending_removals.push(id);
+    }
     r.save()?;
-    let (base, token, mailbox) = (r.base_url(), r.cfg.token.clone(), r.mailbox());
     let i = info(&r);
     drop(r);
-    // Letzten Stand auf dem Server löschen (Fehler egal, z. B. offline)
-    thread::spawn(move || {
-        let _ = http(&base, "DELETE", &format!("/api/status/{mailbox}/{id}"), Some(&token), None, 15);
-    });
+    // Stand beim Relay löschen (gibt dort auch den Platz in der Gerätegrenze frei); offline später nachholen
+    let a = app.clone();
+    thread::spawn(move || flush_removals(&a));
     changed(&app);
     Ok(i)
 }
@@ -619,6 +623,9 @@ fn accept(r: &mut Remote, env: &Envelope) -> Result<(String, Message), String> {
             if !ok {
                 return Err("Kopplungs-Code ungültig oder abgelaufen".into());
             }
+            if !r.device_slots_left() {
+                return Err("Gerätegrenze des Tarifs erreicht".into());
+            }
             let name: String = name.trim().chars().take(60).collect();
             r.cfg.devices.push(Device {
                 id: env.dev.clone(),
@@ -730,6 +737,25 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
     }
 }
 
+/// Entfernte Geräte beim Relay löschen; was nicht klappt, bleibt für den nächsten Versuch stehen.
+fn flush_removals(app: &AppHandle) {
+    let remote = app.state::<RemoteState>();
+    let (ids, base, token, mailbox) = {
+        let r = remote.0.lock().unwrap();
+        if r.cfg.pending_removals.is_empty() {
+            return;
+        }
+        (r.cfg.pending_removals.clone(), r.base_url(), r.cfg.token.clone(), r.mailbox())
+    };
+    for id in ids {
+        if let Ok((200..=299 | 404, _)) = http(&base, "DELETE", &format!("/api/status/{mailbox}/{id}"), Some(&token), None, 15) {
+            let mut r = remote.0.lock().unwrap();
+            r.cfg.pending_removals.retain(|x| *x != id);
+            let _ = r.save();
+        }
+    }
+}
+
 /// Push-Token eines Geräts beim Relay hinterlegen (oder entfernen, wenn `token` leer ist).
 fn register_push(app: &AppHandle, dev: &str, platform: &str, token: &str, sandbox: bool) -> Result<String, String> {
     if platform != "ios" && platform != "android" {
@@ -764,12 +790,13 @@ fn register_push(app: &AppHandle, dev: &str, platform: &str, token: &str, sandbo
 }
 
 /// Verschlüsselte Mitteilung an alle Geräte mit Push schicken (`mobile/PROTOKOLL.md`).
-fn send_push(app: &AppHandle, kind: &str, title: &str, body: &str, session_id: &str) {
+/// Gibt `false` zurück, wenn das Relay bremst (429) – dann eine Weile nichts schicken.
+fn send_push(app: &AppHandle, kind: &str, title: &str, body: &str, session_id: &str) -> bool {
     let remote = app.state::<RemoteState>();
     let (devices, secret, mailbox, token, base) = {
         let r = remote.0.lock().unwrap();
         if !r.active() || r.plan.as_ref().is_some_and(|p| !p.push) {
-            return;
+            return true;
         }
         let devs: Vec<Device> = r.cfg.devices.iter().filter(|d| d.push).cloned().collect();
         (devs, r.secret(), r.mailbox(), r.cfg.token.clone(), r.base_url())
@@ -787,8 +814,9 @@ fn send_push(app: &AppHandle, kind: &str, title: &str, body: &str, session_id: &
                 if let Some(p) = remote.0.lock().unwrap().plan.as_mut() {
                     p.push = false;
                 }
-                return;
+                return true;
             }
+            Ok((429, _)) => return false,
             Ok((404 | 410, _)) => {
                 // Gerät hat kein gültiges Token mehr (App gelöscht o. Ä.)
                 let mut r = remote.0.lock().unwrap();
@@ -802,6 +830,15 @@ fn send_push(app: &AppHandle, kind: &str, title: &str, body: &str, session_id: &
             _ => {}
         }
     }
+    true
+}
+
+/// Eine fällige Mitteilung (wird im eigenen Thread verschickt, damit das Hochladen des Stands nicht wartet).
+struct PushEvent {
+    kind: &'static str,
+    title: String,
+    body: String,
+    session_id: String,
 }
 
 /// Statuswechsel der Sitzungen beobachten und als Mitteilung melden:
@@ -809,9 +846,21 @@ fn send_push(app: &AppHandle, kind: &str, title: &str, body: &str, session_id: &
 struct PushWatch {
     last: HashMap<String, Status>,
     started: bool,
+    /// Zuletzt gemeldet je Sitzung (gegen Flut, z. B. viele Berechtigungsfragen hintereinander)
+    sent: HashMap<String, u64>,
+    tx: std::sync::mpsc::Sender<PushEvent>,
 }
 
+/// Höchstens eine Mitteilung je Sitzung in dieser Zeit (Sekunden).
+const PUSH_GAP: u64 = 60;
+
 impl PushWatch {
+    /// Fernsteuerung aus: alles vergessen, sonst gäbe es nach dem Einschalten falsche „fertig“-Meldungen.
+    fn reset(&mut self) {
+        self.last.clear();
+        self.started = false;
+    }
+
     fn tick(&mut self, app: &AppHandle) {
         let state = app.state::<AppState>();
         let sessions = state.sessions.list();
@@ -827,9 +876,20 @@ impl PushWatch {
                 }
             }
         }
+        let t = now();
         for (kind, s, what) in events {
-            send_push(app, kind, &project_path(&nodes, &s.project_id), &format!("{}: {what}", s.title), &s.id);
+            if self.sent.get(&s.id).is_some_and(|at| at + PUSH_GAP > t) {
+                continue;
+            }
+            self.sent.insert(s.id.clone(), t);
+            let _ = self.tx.send(PushEvent {
+                kind,
+                title: project_path(&nodes, &s.project_id),
+                body: format!("{}: {what}", s.title),
+                session_id: s.id.clone(),
+            });
         }
+        self.sent.retain(|_, at| *at + PUSH_GAP > t);
         self.last = sessions.iter().map(|s| (s.id.clone(), s.status)).collect();
         self.started = true;
     }
@@ -849,7 +909,12 @@ fn refresh_plan(app: &AppHandle, force: bool) {
         Ok((200, body)) => serde_json::from_str::<Plan>(&body).ok(),
         // Relay ohne Tarife (älter oder selbst betrieben): alles erlaubt
         Ok((404, _)) => None,
-        _ => return,
+        _ => {
+            // Relay gestört: in einer Minute erneut, nicht bei jedem Durchlauf
+            let mut r = remote.0.lock().unwrap();
+            r.plan_at = now().saturating_sub(PLAN_EVERY) + 60;
+            return;
+        }
     };
     let mut r = remote.0.lock().unwrap();
     let differs = format!("{:?}", r.plan) != format!("{plan:?}");
@@ -861,15 +926,24 @@ fn refresh_plan(app: &AppHandle, force: bool) {
     }
 }
 
+// Netzwerk-Befehle async, damit ein langsames Relay die Oberfläche nicht einfriert
 #[tauri::command]
-pub fn remote_refresh_plan(app: AppHandle) -> RemoteInfo {
-    refresh_plan(&app, true);
-    info(&app.state::<RemoteState>().0.lock().unwrap())
+pub async fn remote_refresh_plan(app: AppHandle) -> Result<RemoteInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        refresh_plan(&app, true);
+        info(&app.state::<RemoteState>().0.lock().unwrap())
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 /// Link ins Kundenportal (Abo kündigen, Zahlungsart, Rechnungen).
 #[tauri::command]
-pub fn remote_portal_url(app: AppHandle) -> Result<String, String> {
+pub async fn remote_portal_url(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || portal_url(&app)).await.map_err(|e| e.to_string())?
+}
+
+fn portal_url(app: &AppHandle) -> Result<String, String> {
     let (base, token, mailbox) = {
         let r = app.state::<RemoteState>();
         let r = r.0.lock().unwrap();
@@ -1144,7 +1218,8 @@ fn upload_status(app: &AppHandle) -> bool {
                 remote.0.lock().unwrap().uploaded.insert(d.id.clone(), (fingerprint, t));
             }
             Ok((402, _)) => {
-                // Mehr Geräte als im Tarif: nicht als Verbindungsfehler behandeln
+                // Mehr Geräte als im Tarif: nicht als Verbindungsfehler behandeln, erst in einer Minute wieder
+                remote.0.lock().unwrap().uploaded.insert(d.id.clone(), (fingerprint.clone(), t));
                 set_error(app, Some(format!("„{}“ ist über der Gerätegrenze deines Tarifs.", d.name)));
             }
             Ok((code, body)) => {
@@ -1220,13 +1295,29 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let a = app.clone();
+    let (tx, rx) = std::sync::mpsc::channel::<PushEvent>();
+    let p = app.clone();
     thread::spawn(move || {
-        let mut watch = PushWatch { last: HashMap::new(), started: false };
+        let mut pause_until = 0;
+        for e in rx {
+            if now() < pause_until {
+                continue; // Relay bremst: verwerfen statt stauen
+            }
+            if !send_push(&p, e.kind, &e.title, &e.body, &e.session_id) {
+                pause_until = now() + 10 * 60;
+            }
+        }
+    });
+    thread::spawn(move || {
+        let mut watch = PushWatch { last: HashMap::new(), started: false, sent: HashMap::new(), tx };
         loop {
             thread::sleep(Duration::from_secs(4));
             if a.state::<RemoteState>().0.lock().unwrap().active() {
                 refresh_plan(&a, false);
                 watch.tick(&a);
+                flush_removals(&a);
+            } else {
+                watch.reset();
             }
             if !upload_status(&a) {
                 thread::sleep(Duration::from_secs(20));

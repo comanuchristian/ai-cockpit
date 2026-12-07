@@ -52,7 +52,7 @@ enum DeviceKey {
             var q = baseQuery(group: group)
             SecItemDelete(q as CFDictionary)
             q[kSecValueData as String] = data
-            q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             let status = SecItemAdd(q as CFDictionary, nil)
             if status == errSecSuccess { return true }
             NSLog("AI-Cockpit: Schlüsselbund (Gruppe: %@) meldet %d", group ? "ja" : "nein", Int(status))
