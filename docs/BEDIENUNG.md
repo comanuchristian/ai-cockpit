@@ -94,6 +94,10 @@ Der Status kommt direkt aus Claude Code (über sogenannte Hooks), nicht aus gera
 Einzige Ausnahme: Die **Vertrauensfrage beim Start** („Is this a directory you created or one you trust?“) kommt,
 bevor Claude Hooks ausführt. Sie erkennt das Cockpit am Bildschirmtext. Claude stellt sie für jeden Ordner, in dem
 noch nicht gearbeitet wurde, auch für zusätzliche Projektordner, und die Antwort gilt oft nur für diese eine Sitzung.
+Für **zusätzliche Projektordner** („Adding a new directory … Yes, add it“) antwortet das Cockpit selbst mit
+„Yes, add it“, denn du hast sie ja bewusst mit dem Projekt verknüpft. Das dauert etwa eine Sekunde, weil Claude
+Tastendrücke direkt beim Erscheinen der Frage verwirft. Nur die Frage zum Startordner („Do you trust the files in
+this folder?“) bleibt deine Entscheidung; sie kommt pro Ordner nur einmal, danach merkt Claude sich die Antwort.
 
 **Wo man ihn sieht:**
 - **Übersicht** (oben links „Übersicht“): alle Sitzungen, die dringendsten zuerst.
