@@ -43,6 +43,18 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 - **Verzeichnisse:** In der Projektansicht „+ Ordner verknüpfen“. Das Haus-Symbol macht ein Verzeichnis zum Arbeitsverzeichnis,
   ✕ löst die Verknüpfung nach einer Rückfrage (auf der Festplatte wird nichts gelöscht).
 - **Löschen:** Papierkorb unten links. Laufende Sitzungen des Eintrags werden beendet, Dateien bleiben unangetastet.
+- **Projekte auf externen Laufwerken** (USB-Festplatte, SD-Karte, Netzlaufwerk): ganz normal anlegen und den Ordner
+  auf dem Laufwerk verknüpfen. Das Cockpit erkennt das Laufwerk selbst (Mac: alles unter `/Volumes/…`; Windows: jedes
+  Laufwerk außer `C:` und `\\server\freigabe`) und zeigt hinter dem Namen ein Laufwerkssymbol.
+  - **Laufwerk abgezogen:** Das Projekt verschwindet aus dem Baum (Ordner, in denen dann nichts mehr liegt, ebenso).
+    Unter dem Baum steht „n Projekte ausgeblendet (Laufwerk getrennt)“ – ein Klick zeigt sie blass an. Dort steht
+    in der Projektansicht ein Hinweis, Starten ist gesperrt. Es gibt keine Fehlermeldungen; Prüfaufträge im Archiv
+    warten einfach.
+  - **Wieder angeschlossen:** Nach wenigen Sekunden ist das Projekt wieder da. Sitzungen, die beim Start der App nicht
+    fortgesetzt werden konnten, weil das Laufwerk fehlte, laufen dann von selbst weiter.
+  - Wer getrennte Projekte lieber blass sehen will statt ausgeblendet: Einstellungen → „Externe Laufwerke“.
+  - Laufende Sitzungen bleiben beim Abziehen offen; Claude kommt dann aber nicht mehr an die Dateien.
+    Am besten erst die Sitzung beenden oder archivieren, dann das Laufwerk auswerfen.
 
 ## 3. Sitzungen
 

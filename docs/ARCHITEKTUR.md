@@ -29,6 +29,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
+| `src-tauri/src/drives.rs` | Externe Laufwerke: Erkennung am Pfad (`volume_of`), `usable_folders` (Fehler bei getrenntem Arbeitsverzeichnis, weitere Ordner werden weggelassen), Befehl `drive_status`, Wächter alle 3 s (nur Einhängepunkte) → `drives-changed`, setzt wartende Sitzungen fort |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Sitzung mit Aufgabe als Startnachricht, Verwerfen (kein Zusammenführen mehr) |
 | `src-tauri/src/workflow.rs` | Abschluss-Workflow eines Projekts erkennen (`check_workflow`): Vorgabedateien lesen, Commit/Zusammenführen/Push per Stichwort prüfen |
@@ -127,6 +128,28 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
   Archivier-Vorschlag nach einem Tag; `snoozedUntil` stellt ihn zurück. Beides übersteht Neustarts.
 - **Neustart:** Beim Beenden speichert `kill_all` die offenen Sitzungen in `sessions.json`, beim Start setzt
   `resume_saved_sessions` sie fort (Claude mit `--resume`, sofern das Gespräch gespeichert ist).
+
+## Externe Laufwerke
+
+Nichts wird gespeichert: Ob ein Projekt extern ist, folgt aus seinen Ordnern (`drives.rs`). Mac: `/Volumes/<Name>`,
+außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%SystemDrive%` oder UNC-Pfad; Linux:
+`/media`, `/run/media`, `/mnt`. „Getrennt“ heißt: der Einhängepunkt fehlt. Maßgeblich ist das Arbeitsverzeichnis
+(erster Ordner); fehlen nur weitere Ordner, startet die Sitzung ohne sie (`usable_folders`).
+
+- **Fortsetzen nach Neustart:** `resume_saved_sessions` stellt Sitzungen mit getrenntem Laufwerk zurück
+  (`Sessions::park`). Sie bleiben in `sessions.json` (`save` schreibt sie mit) und gehen nicht verloren. Kommt ein
+  Laufwerk wieder, ruft der Wächter `resume_parked_sessions` auf – bei jeder Änderung des Laufwerksstands, auch in
+  seiner ersten Runde (falls das Laufwerk zwischen App-Start und Wächter angeschlossen wurde); noch nicht erreichbare
+  werden erneut zurückgestellt.
+- **Windows-Pfade** mit `\\?\`-Präfix (z. B. aus `canonicalize`) werden vor der Erkennung normalisiert.
+- **Starten:** `start_session`, `start_temp_terminal`, `start_task`, `restore_archive` melden „Das Laufwerk … ist
+  nicht verbunden“. Prüfaufträge (`run_check`) werden still übersprungen und eine Minute später erneut versucht.
+- **Oberfläche:** `drive_status` liefert nur Projekte mit externen Ordnern (`external`, `offline`, `volumes`,
+  `missing`, `waitingSessions`). `Sidebar` blendet getrennte Projekte aus (Einstellung `hideOffline`, Standard an;
+  das ausgewählte bleibt sichtbar), ebenso Ordner, die nur noch ausgeblendete Einträge enthalten.
+- **Logos:** Ändert sich die Menge fehlender Laufwerke, ruft `App.tsx` `refreshProjectLogos()` auf, damit Logos
+  von wieder angeschlossenen Laufwerken erscheinen (bei getrenntem Laufwerk zeigt `ProjectIcon` das Monogramm).
+- Laufende Sitzungen werden beim Abziehen nicht beendet.
 
 ## Archiv und Wiedervorlage
 
@@ -304,6 +327,7 @@ gespiegelt (s. „Verteilung an andere“).
 | `settings-changed` | Einstellungen gespeichert |
 | `archive-changed` | Archiv geändert (auch „prüft gerade“) |
 | `tasks-changed` | Aufgaben geändert |
+| `drives-changed` | Externes Laufwerk kam/ging, oder Projekte gespeichert (Ordner können extern geworden sein) |
 | `focus-session` / `show-overview` | Klick im Menüleisten-Menü |
 | `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |
 
