@@ -154,13 +154,17 @@ export default function App() {
   useEffect(() => {
     const s = sessions.find((x) => x.id === activeSession);
     if (!s || lastSessionRef.current[s.projectId] === s.id) return;
-    lastSessionRef.current = { ...lastSessionRef.current, [s.projectId]: s.id };
+    // Einträge gelöschter Projekte fallen beim Schreiben weg, damit die Liste nicht wächst.
+    const next: Record<string, string> = { [s.projectId]: s.id };
+    for (const [pid, sid] of Object.entries(lastSessionRef.current))
+      if (pid !== s.projectId && nodes.some((n) => n.id === pid)) next[pid] = sid;
+    lastSessionRef.current = next;
     try {
       localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(lastSessionRef.current));
     } catch {
       /* egal */
     }
-  }, [activeSession, sessions]);
+  }, [activeSession, sessions, nodes]);
 
   // Für Ereignis-Handler, die nur einmal angemeldet werden
   const activeRef = useRef(activeSession);
@@ -235,9 +239,11 @@ export default function App() {
   const selected = nodes.find((n) => n.id === selectedId) ?? null;
 
   /** Projekt/Ordner wählen. Bei einem Projekt gleich dessen zuletzt gewählte Sitzung zeigen,
-   *  sonst die erste. Ohne Sitzungen bleibt die bisherige Ansicht stehen. */
-  const selectNode = (id: string | null) => {
+   *  sonst die erste. Ohne Sitzungen bleibt die bisherige Ansicht stehen.
+   *  `showSession = false` (Rechtsklick-Menü): nur auswählen, Sitzung nicht wechseln. */
+  const selectNode = (id: string | null, showSession = true) => {
     setSelectedId(id);
+    if (!showSession) return;
     const node = nodes.find((n) => n.id === id);
     if (node?.kind !== "project") return;
     const own = sessions.filter((s) => s.projectId === node.id);

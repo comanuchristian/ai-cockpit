@@ -231,8 +231,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (geprüft: `cargo test`, `tsc`).
 - [x] Projekt anklicken zeigt sofort eine Sitzung (04.12.): die zuletzt in diesem Projekt gewählte, sonst die erste
       der Liste (`selectNode` in `App.tsx`, gemerkt im `localStorage` unter `ai-cockpit.lastSession`). Gilt für den
-      Projektbaum und „Projekt öffnen“ im Kanban. Ohne Sitzungen bleibt die bisherige Ansicht. **Noch in der
-      Dev-Version ausprobieren** (geprüft: `tsc`).
+      Projektbaum und „Projekt öffnen“ im Kanban. Ohne Sitzungen bleibt die bisherige Ansicht. Entscheidungen:
+      Rechtsklick (Kontextmenü) wählt das Projekt nur aus und wechselt die Sitzung nicht, damit z. B. Umbenennen
+      nicht die laufende Ansicht wegreißt; Einträge gelöschter Projekte werden beim nächsten Speichern entfernt
+      (Speicher bleibt begrenzt). Sitzungs-IDs überstehen den Neustart, die Auswahl also auch. **Noch in der
+      Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
