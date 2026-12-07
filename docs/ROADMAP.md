@@ -297,6 +297,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       nicht die laufende Ansicht wegreißt; Einträge gelöschter Projekte werden beim nächsten Speichern entfernt
       (Speicher bleibt begrenzt). Sitzungs-IDs überstehen den Neustart, die Auswahl also auch. **Noch in der
       Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).
+- [x] Archivier-Vorschlag ansehen (07.12.): Klick auf den Namen einer zum Archivieren vorgeschlagenen Sitzung
+      („Seit über einem Tag nicht angefasst“) öffnet sie rechts im Terminalbereich, wie ein Klick in der
+      Sitzungsliste; die angesehene Zeile ist hervorgehoben. Ansehen zählt nicht als Eingabe, der Vorschlag bleibt
+      also stehen, bis man archiviert, „Später“ oder „Nie“ wählt. Offen: nur per Typprüfung geprüft.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
