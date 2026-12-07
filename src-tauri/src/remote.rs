@@ -46,6 +46,10 @@ const MAX_AGE: u64 = 7 * 24 * 3600;
 const WAIT_SECS: u64 = 25;
 /// Längste Nachricht, die angenommen wird (Zeichen).
 const MAX_TEXT: usize = 20_000;
+/// AI-Cockpit Relay (Standard, wenn keine eigene Adresse eingetragen ist). Betrieb: comanu GmbH.
+pub const DEFAULT_RELAY: &str = "https://relay.comanu.de";
+/// Tarif beim Relay so oft neu abfragen (Sekunden).
+const PLAN_EVERY: u64 = 10 * 60;
 
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
@@ -150,6 +154,9 @@ pub struct Device {
     pub added_at: u64,
     #[serde(default)]
     pub last_seen: u64,
+    /// Gerät hat Push-Mitteilungen eingeschaltet (Token liegt beim Relay)
+    #[serde(default)]
+    pub push: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -178,6 +185,9 @@ struct Config {
     /// Schon ausgeführte Aufträge (Kennung, Zeit), gegen Wiederholung
     #[serde(default)]
     seen: Vec<(String, u64)>,
+    /// Entfernte Geräte, deren Stand beim Relay noch gelöscht werden muss (z. B. weil offline)
+    #[serde(default)]
+    pending_removals: Vec<String>,
 }
 
 /// Ergebnis eines Auftrags, geht im Status an das Gerät zurück.
@@ -200,6 +210,32 @@ pub struct Remote {
     results: VecDeque<CmdResult>,
     /// Zuletzt hochgeladener Stand je Gerät (Fingerabdruck, Zeit)
     uploaded: HashMap<String, (Vec<u8>, u64)>,
+    /// Tarif beim Relay (None = noch nicht abgefragt oder Relay ohne Tarife) und Zeitpunkt der Abfrage
+    plan: Option<Plan>,
+    plan_at: u64,
+}
+
+/// Antwort von `GET /api/plan/:box` (relay/plans.mjs).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    #[serde(default)]
+    plans: bool,
+    #[serde(default)]
+    pro: bool,
+    /// Höchstzahl Geräte (None = unbegrenzt)
+    #[serde(default)]
+    devices: Option<usize>,
+    #[serde(default)]
+    push: bool,
+    #[serde(default)]
+    until: Option<String>,
+    #[serde(default)]
+    cancel_at: Option<String>,
+    #[serde(default)]
+    checkout: Option<String>,
+    #[serde(default)]
+    portal: bool,
 }
 
 pub struct RemoteState(pub Mutex<Remote>);
@@ -223,6 +259,8 @@ impl Remote {
             last_error: None,
             results: VecDeque::new(),
             uploaded: HashMap::new(),
+            plan: None,
+            plan_at: 0,
         };
         let _ = r.save();
         r
@@ -256,11 +294,21 @@ impl Remote {
 
     /// Soll abgeholt werden? Eingeschaltet, Relay eingetragen und ein Gerät gekoppelt bzw. Kopplung offen.
     fn active(&self) -> bool {
-        self.cfg.enabled && !self.cfg.relay_url.is_empty() && (!self.cfg.devices.is_empty() || self.pairing_valid())
+        self.cfg.enabled && (!self.cfg.devices.is_empty() || self.pairing_valid())
     }
 
+    /// Eingetragene Adresse, sonst der AI-Cockpit Relay.
     fn base_url(&self) -> String {
-        self.cfg.relay_url.trim().trim_end_matches('/').to_string()
+        let u = self.cfg.relay_url.trim().trim_end_matches('/');
+        if u.is_empty() { DEFAULT_RELAY.to_string() } else { u.to_string() }
+    }
+
+    /// Weitere Geräte erlaubt? (Grenze des Tarifs beim Relay)
+    fn device_slots_left(&self) -> bool {
+        match self.plan.as_ref().and_then(|p| p.devices) {
+            Some(max) => self.cfg.devices.len() < max,
+            None => true,
+        }
     }
 
     fn pair_link(&self) -> Option<(String, u64)> {
@@ -271,7 +319,7 @@ impl Remote {
             "t": p.token,
             "n": computer_name(),
         });
-        Some((format!("{}/#pair={}", self.base_url(), B64U.encode(data.to_string())), p.expires))
+        Some((format!("{}/pair#pair={}", self.base_url(), B64U.encode(data.to_string())), p.expires))
     }
 
     fn result(&mut self, id: &str, dev: &str, ok: bool, text: impl Into<String>) {
@@ -327,6 +375,9 @@ pub struct RemoteInfo {
     pair_url: Option<String>,
     pair_svg: Option<String>,
     pair_expires: Option<u64>,
+    /// Standard-Relay, falls `relay_url` leer ist
+    default_relay: &'static str,
+    plan: Option<Plan>,
 }
 
 fn info(r: &Remote) -> RemoteInfo {
@@ -340,6 +391,8 @@ fn info(r: &Remote) -> RemoteInfo {
         pair_svg: link.as_ref().and_then(|(url, _)| qr_svg(url)),
         pair_url: link.as_ref().map(|(url, _)| url.clone()),
         pair_expires: link.map(|(_, e)| e),
+        default_relay: DEFAULT_RELAY,
+        plan: r.plan.clone(),
     }
 }
 
@@ -385,6 +438,8 @@ pub fn remote_configure(app: AppHandle, state: State<RemoteState>, enabled: bool
     if r.cfg.relay_url != url {
         r.last_error = None;
         r.uploaded.clear();
+        r.plan = None;
+        r.plan_at = 0;
     }
     r.cfg.enabled = enabled;
     r.cfg.relay_url = url;
@@ -399,8 +454,11 @@ pub fn remote_configure(app: AppHandle, state: State<RemoteState>, enabled: bool
 #[tauri::command]
 pub fn remote_pair(app: AppHandle, state: State<RemoteState>) -> Result<RemoteInfo, String> {
     let mut r = state.0.lock().unwrap();
-    if r.cfg.relay_url.is_empty() {
-        return Err("Bitte zuerst die Adresse des Relay-Servers eintragen.".into());
+    if !r.device_slots_left() {
+        return Err(format!(
+            "In deinem Tarif sind höchstens {} Gerät(e) möglich. Entferne ein Gerät oder schalte Pro frei.",
+            r.plan.as_ref().and_then(|p| p.devices).unwrap_or(0)
+        ));
     }
     r.cfg.enabled = true;
     r.cfg.pairing = Some(Pairing { token: B64U.encode(random(16)), expires: now() + PAIR_TTL });
@@ -428,14 +486,15 @@ pub fn remote_remove_device(app: AppHandle, state: State<RemoteState>, id: Strin
     let mut r = state.0.lock().unwrap();
     r.cfg.devices.retain(|d| d.id != id);
     r.uploaded.remove(&id);
+    if !r.cfg.pending_removals.contains(&id) {
+        r.cfg.pending_removals.push(id);
+    }
     r.save()?;
-    let (base, token, mailbox) = (r.base_url(), r.cfg.token.clone(), r.mailbox());
     let i = info(&r);
     drop(r);
-    // Letzten Stand auf dem Server löschen (Fehler egal, z. B. offline)
-    thread::spawn(move || {
-        let _ = http(&base, "DELETE", &format!("/api/status/{mailbox}/{id}"), Some(&token), None, 15);
-    });
+    // Stand beim Relay löschen (gibt dort auch den Platz in der Gerätegrenze frei); offline später nachholen
+    let a = app.clone();
+    thread::spawn(move || flush_removals(&a));
     changed(&app);
     Ok(i)
 }
@@ -509,6 +568,14 @@ enum Order {
     Send { session_id: String, text: String },
     /// Nur Status anfordern (sorgt für einen frischen Upload)
     Ping {},
+    /// Push-Mitteilungen ein- (Token) oder ausschalten (leeres Token)
+    Push {
+        platform: String,
+        #[serde(default)]
+        token: String,
+        #[serde(default)]
+        sandbox: bool,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -556,6 +623,9 @@ fn accept(r: &mut Remote, env: &Envelope) -> Result<(String, Message), String> {
             if !ok {
                 return Err("Kopplungs-Code ungültig oder abgelaufen".into());
             }
+            if !r.device_slots_left() {
+                return Err("Gerätegrenze des Tarifs erreicht".into());
+            }
             let name: String = name.trim().chars().take(60).collect();
             r.cfg.devices.push(Device {
                 id: env.dev.clone(),
@@ -563,6 +633,7 @@ fn accept(r: &mut Remote, env: &Envelope) -> Result<(String, Message), String> {
                 pub_key: env.r#pub.clone().unwrap_or_default(),
                 added_at: t,
                 last_seen: t,
+                push: false,
             });
             r.cfg.pairing = None;
         }
@@ -591,10 +662,11 @@ fn short(s: &str, n: usize) -> String {
 }
 
 /// Auftrag ausführen. Gibt den Text für die Rückmeldung zurück.
-fn execute(app: &AppHandle, dev_name: &str, cmd: Order) -> Result<String, String> {
+fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<String, String> {
     let state = app.state::<AppState>();
     match cmd {
         Order::Ping {} => Ok("Verbindung steht".into()),
+        Order::Push { platform, token, sandbox } => register_push(app, dev, &platform, &token, sandbox),
         Order::Pair { .. } => {
             notify(app, "Smartphone gekoppelt", &format!("„{dev_name}“ kann jetzt Aufträge schicken."));
             Ok(format!("Gekoppelt mit {}", computer_name()))
@@ -665,6 +737,230 @@ fn execute(app: &AppHandle, dev_name: &str, cmd: Order) -> Result<String, String
     }
 }
 
+/// Entfernte Geräte beim Relay löschen; was nicht klappt, bleibt für den nächsten Versuch stehen.
+fn flush_removals(app: &AppHandle) {
+    let remote = app.state::<RemoteState>();
+    let (ids, base, token, mailbox) = {
+        let r = remote.0.lock().unwrap();
+        if r.cfg.pending_removals.is_empty() {
+            return;
+        }
+        (r.cfg.pending_removals.clone(), r.base_url(), r.cfg.token.clone(), r.mailbox())
+    };
+    for id in ids {
+        if let Ok((200..=299 | 404, _)) = http(&base, "DELETE", &format!("/api/status/{mailbox}/{id}"), Some(&token), None, 15) {
+            let mut r = remote.0.lock().unwrap();
+            r.cfg.pending_removals.retain(|x| *x != id);
+            let _ = r.save();
+        }
+    }
+}
+
+/// Push-Token eines Geräts beim Relay hinterlegen (oder entfernen, wenn `token` leer ist).
+fn register_push(app: &AppHandle, dev: &str, platform: &str, token: &str, sandbox: bool) -> Result<String, String> {
+    if platform != "ios" && platform != "android" {
+        return Err("Unbekannte Plattform".into());
+    }
+    let remote = app.state::<RemoteState>();
+    let (base, rtoken, mailbox, allowed) = {
+        let r = remote.0.lock().unwrap();
+        (r.base_url(), r.cfg.token.clone(), r.mailbox(), r.plan.as_ref().map_or(true, |p| p.push))
+    };
+    let path = format!("/api/push/{mailbox}/{dev}");
+    let on = !token.is_empty();
+    let (code, body) = if on {
+        let reg = serde_json::json!({ "platform": platform, "token": token, "sandbox": sandbox });
+        http(&base, "PUT", &path, Some(&rtoken), Some(reg.to_string().as_bytes()), 15)?
+    } else {
+        http(&base, "DELETE", &path, Some(&rtoken), None, 15)?
+    };
+    if !(200..300).contains(&code) {
+        return Err(format!("Relay: HTTP {code} {}", short(body.trim(), 120)));
+    }
+    let mut r = remote.0.lock().unwrap();
+    if let Some(d) = r.cfg.devices.iter_mut().find(|d| d.id == dev) {
+        d.push = on;
+    }
+    r.save()?;
+    Ok(match (on, allowed) {
+        (false, _) => "Mitteilungen ausgeschaltet".into(),
+        (true, true) => "Mitteilungen eingeschaltet".into(),
+        (true, false) => "Mitteilungen eingerichtet, beim Relay aber nicht freigeschaltet".into(),
+    })
+}
+
+/// Verschlüsselte Mitteilung an alle Geräte mit Push schicken (`mobile/PROTOKOLL.md`).
+/// Gibt `false` zurück, wenn das Relay bremst (429) – dann eine Weile nichts schicken.
+fn send_push(app: &AppHandle, kind: &str, title: &str, body: &str, session_id: &str) -> bool {
+    let remote = app.state::<RemoteState>();
+    let (devices, secret, mailbox, token, base) = {
+        let r = remote.0.lock().unwrap();
+        if !r.active() || r.plan.as_ref().is_some_and(|p| !p.push) {
+            return true;
+        }
+        let devs: Vec<Device> = r.cfg.devices.iter().filter(|d| d.push).cloned().collect();
+        (devs, r.secret(), r.mailbox(), r.cfg.token.clone(), r.base_url())
+    };
+    let payload = serde_json::json!({
+        "kind": kind, "title": short(title, 80), "body": short(body, 160), "sessionId": session_id, "ts": now(),
+    });
+    for d in devices {
+        let Ok(peer) = B64U.decode(&d.pub_key) else { continue };
+        let Ok(env) = seal(&secret, &peer, &mailbox, &d.id, TO_PHONE, payload.to_string().as_bytes()) else { continue };
+        let req = serde_json::json!({ "env": env }).to_string();
+        match http(&base, "POST", &format!("/api/push/{mailbox}/{}", d.id), Some(&token), Some(req.as_bytes()), 20) {
+            Ok((402, _)) => {
+                // Nicht im Tarif: bis zur nächsten Tarif-Abfrage nicht weiter versuchen
+                if let Some(p) = remote.0.lock().unwrap().plan.as_mut() {
+                    p.push = false;
+                }
+                return true;
+            }
+            Ok((429, _)) => return false,
+            Ok((404 | 410, _)) => {
+                // Gerät hat kein gültiges Token mehr (App gelöscht o. Ä.)
+                let mut r = remote.0.lock().unwrap();
+                if let Some(x) = r.cfg.devices.iter_mut().find(|x| x.id == d.id) {
+                    x.push = false;
+                }
+                let _ = r.save();
+            }
+            Ok((code, body)) if !(200..300).contains(&code) => eprintln!("Push: HTTP {code} {}", short(body.trim(), 120)),
+            Err(e) => eprintln!("Push: {e}"),
+            _ => {}
+        }
+    }
+    true
+}
+
+/// Eine fällige Mitteilung (wird im eigenen Thread verschickt, damit das Hochladen des Stands nicht wartet).
+struct PushEvent {
+    kind: &'static str,
+    title: String,
+    body: String,
+    session_id: String,
+}
+
+/// Statuswechsel der Sitzungen beobachten und als Mitteilung melden:
+/// Rückfrage (→ needs_input) und fertig (arbeitet → wartet).
+struct PushWatch {
+    last: HashMap<String, Status>,
+    started: bool,
+    /// Zuletzt gemeldet je Sitzung (gegen Flut, z. B. viele Berechtigungsfragen hintereinander)
+    sent: HashMap<String, u64>,
+    tx: std::sync::mpsc::Sender<PushEvent>,
+}
+
+/// Höchstens eine Mitteilung je Sitzung in dieser Zeit (Sekunden).
+const PUSH_GAP: u64 = 60;
+
+impl PushWatch {
+    /// Fernsteuerung aus: alles vergessen, sonst gäbe es nach dem Einschalten falsche „fertig“-Meldungen.
+    fn reset(&mut self) {
+        self.last.clear();
+        self.started = false;
+    }
+
+    fn tick(&mut self, app: &AppHandle) {
+        let state = app.state::<AppState>();
+        let sessions = state.sessions.list();
+        let nodes = state.store.lock().unwrap().nodes.clone();
+        let mut events = vec![];
+        for s in &sessions {
+            let prev = self.last.get(&s.id).copied();
+            if self.started && s.agent == "claude" && !s.temporary {
+                if s.status == Status::NeedsInput && prev != Some(Status::NeedsInput) {
+                    events.push(("needs_input", s, "Claude hat eine Rückfrage"));
+                } else if s.status == Status::Waiting && prev == Some(Status::Working) {
+                    events.push(("done", s, "Claude ist fertig"));
+                }
+            }
+        }
+        let t = now();
+        for (kind, s, what) in events {
+            if self.sent.get(&s.id).is_some_and(|at| at + PUSH_GAP > t) {
+                continue;
+            }
+            self.sent.insert(s.id.clone(), t);
+            let _ = self.tx.send(PushEvent {
+                kind,
+                title: project_path(&nodes, &s.project_id),
+                body: format!("{}: {what}", s.title),
+                session_id: s.id.clone(),
+            });
+        }
+        self.sent.retain(|_, at| *at + PUSH_GAP > t);
+        self.last = sessions.iter().map(|s| (s.id.clone(), s.status)).collect();
+        self.started = true;
+    }
+}
+
+/// Tarif beim Relay abfragen (höchstens alle `PLAN_EVERY` Sekunden, `force` sofort).
+fn refresh_plan(app: &AppHandle, force: bool) {
+    let remote = app.state::<RemoteState>();
+    let (base, token, mailbox) = {
+        let r = remote.0.lock().unwrap();
+        if !force && r.plan_at + PLAN_EVERY > now() {
+            return;
+        }
+        (r.base_url(), r.cfg.token.clone(), r.mailbox())
+    };
+    let plan = match http(&base, "GET", &format!("/api/plan/{mailbox}"), Some(&token), None, 15) {
+        Ok((200, body)) => serde_json::from_str::<Plan>(&body).ok(),
+        // Relay ohne Tarife (älter oder selbst betrieben): alles erlaubt
+        Ok((404, _)) => None,
+        _ => {
+            // Relay gestört: in einer Minute erneut, nicht bei jedem Durchlauf
+            let mut r = remote.0.lock().unwrap();
+            r.plan_at = now().saturating_sub(PLAN_EVERY) + 60;
+            return;
+        }
+    };
+    let mut r = remote.0.lock().unwrap();
+    let differs = format!("{:?}", r.plan) != format!("{plan:?}");
+    r.plan = plan;
+    r.plan_at = now();
+    drop(r);
+    if differs {
+        changed(app);
+    }
+}
+
+// Netzwerk-Befehle async, damit ein langsames Relay die Oberfläche nicht einfriert
+#[tauri::command]
+pub async fn remote_refresh_plan(app: AppHandle) -> Result<RemoteInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        refresh_plan(&app, true);
+        info(&app.state::<RemoteState>().0.lock().unwrap())
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Link ins Kundenportal (Abo kündigen, Zahlungsart, Rechnungen).
+#[tauri::command]
+pub async fn remote_portal_url(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || portal_url(&app)).await.map_err(|e| e.to_string())?
+}
+
+fn portal_url(app: &AppHandle) -> Result<String, String> {
+    let (base, token, mailbox) = {
+        let r = app.state::<RemoteState>();
+        let r = r.0.lock().unwrap();
+        (r.base_url(), r.cfg.token.clone(), r.mailbox())
+    };
+    let (code, body) = http(&base, "GET", &format!("/api/plan/{mailbox}/portal"), Some(&token), None, 20)?;
+    if code != 200 {
+        return Err(format!("Abo-Verwaltung nicht erreichbar (HTTP {code})"));
+    }
+    let v: serde_json::Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
+    let url = v["url"].as_str().ok_or("Keine Adresse erhalten")?;
+    if !url.starts_with("https://") {
+        return Err("Ungültige Adresse".into());
+    }
+    Ok(url.to_string())
+}
+
 fn check_len(s: &str) -> Result<(), String> {
     if s.chars().count() > MAX_TEXT {
         Err("Text zu lang".into())
@@ -715,7 +1011,7 @@ fn handle(app: &AppHandle, env: &Envelope) {
                 let r = remote.0.lock().unwrap();
                 r.cfg.devices.iter().find(|d| d.id == dev).map(|d| d.name.clone()).unwrap_or_default()
             };
-            let res = execute(app, &name, msg.cmd);
+            let res = execute(app, &dev, &name, msg.cmd);
             let mut r = remote.0.lock().unwrap();
             match res {
                 Ok(t) => r.result(&msg.id, &dev, true, t),
@@ -886,9 +1182,9 @@ fn snapshot(app: &AppHandle) -> serde_json::Value {
 /// Gibt `false` zurück, wenn das Relay nicht erreichbar war.
 fn upload_status(app: &AppHandle) -> bool {
     let remote = app.state::<RemoteState>();
-    let (active, devices) = {
+    let (active, devices, push_allowed) = {
         let r = remote.0.lock().unwrap();
-        (r.active(), r.cfg.devices.clone())
+        (r.active(), r.cfg.devices.clone(), r.plan.as_ref().map_or(true, |p| p.push))
     };
     if !active || devices.is_empty() {
         return true;
@@ -905,6 +1201,7 @@ fn upload_status(app: &AppHandle) -> bool {
         let mut body = base_snapshot.clone();
         body["results"] = serde_json::to_value(&results).unwrap_or_default();
         body["computer"] = name.clone().into();
+        body["push"] = serde_json::json!({ "enabled": d.push, "allowed": push_allowed });
         let fingerprint = Sha256::digest(body.to_string().as_bytes()).to_vec();
         let t = now();
         if let Some((fp, at)) = &last {
@@ -919,6 +1216,11 @@ fn upload_status(app: &AppHandle) -> bool {
         match http(&base, "PUT", &format!("/api/status/{mailbox}/{}", d.id), Some(&token), Some(&json), 20) {
             Ok((200..=299, _)) => {
                 remote.0.lock().unwrap().uploaded.insert(d.id.clone(), (fingerprint, t));
+            }
+            Ok((402, _)) => {
+                // Mehr Geräte als im Tarif: nicht als Verbindungsfehler behandeln, erst in einer Minute wieder
+                remote.0.lock().unwrap().uploaded.insert(d.id.clone(), (fingerprint.clone(), t));
+                set_error(app, Some(format!("„{}“ ist über der Gerätegrenze deines Tarifs.", d.name)));
             }
             Ok((code, body)) => {
                 ok = false;
@@ -993,10 +1295,33 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let a = app.clone();
-    thread::spawn(move || loop {
-        thread::sleep(Duration::from_secs(4));
-        if !upload_status(&a) {
-            thread::sleep(Duration::from_secs(20));
+    let (tx, rx) = std::sync::mpsc::channel::<PushEvent>();
+    let p = app.clone();
+    thread::spawn(move || {
+        let mut pause_until = 0;
+        for e in rx {
+            if now() < pause_until {
+                continue; // Relay bremst: verwerfen statt stauen
+            }
+            if !send_push(&p, e.kind, &e.title, &e.body, &e.session_id) {
+                pause_until = now() + 10 * 60;
+            }
+        }
+    });
+    thread::spawn(move || {
+        let mut watch = PushWatch { last: HashMap::new(), started: false, sent: HashMap::new(), tx };
+        loop {
+            thread::sleep(Duration::from_secs(4));
+            if a.state::<RemoteState>().0.lock().unwrap().active() {
+                refresh_plan(&a, false);
+                watch.tick(&a);
+                flush_removals(&a);
+            } else {
+                watch.reset();
+            }
+            if !upload_status(&a) {
+                thread::sleep(Duration::from_secs(20));
+            }
         }
     });
     Ok(())
@@ -1005,6 +1330,29 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn standard_relay_und_tarif() {
+        let (mut r, ..) = remote_mit_kopplung();
+        r.cfg.relay_url = String::new();
+        assert_eq!(r.base_url(), DEFAULT_RELAY);
+        r.cfg.relay_url = "https://eigenes.example/".into();
+        assert_eq!(r.base_url(), "https://eigenes.example");
+        // Kopplungs-Link unter /pair (Universal/App Links der Handy-Apps)
+        r.cfg.pairing = Some(Pairing { token: "x".into(), expires: now() + 60 });
+        assert!(r.pair_link().unwrap().0.starts_with("https://eigenes.example/pair#pair="));
+        // Tarif mit Gerätegrenze
+        assert!(r.device_slots_left());
+        r.plan = serde_json::from_str(r#"{"plans":true,"pro":false,"devices":1,"push":false,"checkout":null}"#).ok();
+        assert!(r.device_slots_left(), "noch kein Gerät");
+        r.cfg.devices.push(Device { id: "d".into(), name: "x".into(), pub_key: String::new(), added_at: 0, last_seen: 0, push: false });
+        assert!(!r.device_slots_left(), "ein Gerät ist schon gekoppelt");
+        r.plan = serde_json::from_str(r#"{"plans":false,"pro":true,"devices":null,"push":true}"#).ok();
+        assert!(r.device_slots_left());
+        // Push-Auftrag
+        let m: Message = serde_json::from_str(r#"{"id":"p","ts":1,"type":"push","platform":"ios","token":"ab12","sandbox":true}"#).unwrap();
+        assert!(matches!(m.cmd, Order::Push { ref platform, sandbox: true, .. } if platform == "ios"));
+    }
 
     #[test]
     fn eingaben_pruefen() {

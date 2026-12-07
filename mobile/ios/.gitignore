@@ -1,0 +1,15 @@
+# Wird per XcodeGen aus project.yml erzeugt
+AICockpit.xcodeproj/
+xcuserdata/
+DerivedData/
+build/
+*.xcuserstate
+.DS_Store
+
+# Signierung und Schlüssel – nie einchecken
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.ipa

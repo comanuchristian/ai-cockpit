@@ -33,6 +33,20 @@ Im AI-Cockpit dann unter *Einstellungen → Smartphone* die Adresse eintragen, z
 
 Ein Relay kann beliebig viele Cockpits bedienen; jedes hat sein eigenes Postfach.
 
+## Einstellungen (Umgebung)
+
+| Variable | Zweck |
+|---|---|
+| `PORT`, `DATA_DIR`, `TRUST_PROXY=1` | Port, Datenordner, Absender-IP vom Reverse-Proxy übernehmen |
+| `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_KEY_FILE`, `APNS_TOPIC` | Push an iOS (Schlüssel .p8 aus dem Apple-Entwicklerkonto) |
+| `FCM_SERVICE_ACCOUNT_FILE` | Push an Android (Dienstkonto-JSON aus Firebase) |
+| `APPLE_APP_IDS`, `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` | Universal Links / App Links der Handy-Apps |
+| `PLANS=1`, `FREE_DEVICES`, `PRO_DEVICES` | Tarife einschalten (ohne: alles frei, z. B. selbst betrieben) |
+| `PADDLE_ENV`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_API_KEY`, `CHECKOUT_URL` | Abo über Paddle (`plans.mjs`) |
+
+Push braucht eigene Handy-Apps (Apple/Google stellen nur an registrierte Apps zu). Wer selbst betreibt und die
+offiziellen Apps nutzt, bekommt deshalb keine Mitteilungen über sein eigenes Relay – Aufträge und Stand gehen aber.
+
 ## Schnittstelle
 
 | Anfrage | Wer | Zweck |
@@ -43,6 +57,11 @@ Ein Relay kann beliebig viele Cockpits bedienen; jedes hat sein eigenes Postfach
 | `PUT /api/status/:box/:dev` | Cockpit (Token) | Stand für ein Gerät ablegen (max. 1 MB) |
 | `GET /api/status/:box/:dev` | Handy | Stand lesen |
 | `DELETE /api/status/:box/:dev` | Cockpit (Token) | Stand eines entfernten Geräts löschen |
+| `PUT/DELETE /api/push/:box/:dev` | Cockpit (Token) | Push-Token eines Geräts hinterlegen/löschen (`{platform, token, sandbox}`) |
+| `POST /api/push/:box/:dev` | Cockpit (Token) | Verschlüsselte Mitteilung zustellen (`{env}`, max. 4 KB, 120/h) |
+| `GET /api/plan/:box[/portal]` | Cockpit (Token) | Tarif bzw. Link ins Paddle-Kundenportal |
+| `POST /api/paddle/webhook` | Paddle (signiert) | Abo-Änderungen |
+| `GET /pair`, `/.well-known/…` | – | Kopplungs-Link (Web-App) und Universal/App Links der Handy-Apps |
 | `GET /healthz` | – | Lebenszeichen |
 
 `:box` = base64url(SHA-256(Token)). Das Token kennt nur das Cockpit; der Server speichert es nicht,
@@ -76,6 +95,7 @@ Nicht: Inhalte, Projektnamen, Texte, Antworten von Claude.
 
 ```bash
 node relay/test/crypto-compat.mjs                 # Verschlüsselung (Node, gleicher Code wie im Browser)
+node --test relay/test/relay.test.mjs             # Tarife, Paddle-Webhook, Gerätegrenze, Push-Endpunkte
 node relay/server.mjs & node relay/test/fake-cockpit.mjs
                                                   # Schein-Cockpit: druckt einen Kopplungs-Link für die Web-App
 cd src-tauri && cargo test remote                 # Rust-Seite inkl. Kompatibilität mit WebCrypto
