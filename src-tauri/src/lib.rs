@@ -386,7 +386,9 @@ pub fn run() {
             remote::remote_configure,
             remote::remote_pair,
             remote::remote_cancel_pair,
-            remote::remote_remove_device
+            remote::remote_remove_device,
+            remote::remote_refresh_plan,
+            remote::remote_portal_url
         ])
         .build(tauri::generate_context!())
         .expect("Fehler beim Starten von AI-Cockpit")

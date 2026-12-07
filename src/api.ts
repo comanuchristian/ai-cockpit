@@ -172,6 +172,22 @@ export interface RemoteDevice {
   pubKey: string;
   addedAt: number;
   lastSeen: number;
+  /** Push-Mitteilungen eingeschaltet */
+  push: boolean;
+}
+
+/** Tarif beim Relay (relay/plans.mjs); `plans: false` = Relay ohne Tarife, alles frei */
+export interface RemotePlan {
+  plans: boolean;
+  pro: boolean;
+  devices: number | null;
+  push: boolean;
+  until: string | null;
+  cancelAt: string | null;
+  /** Kaufseite (mit Postfach), nur im kostenlosen Tarif */
+  checkout: string | null;
+  /** Abo verwaltbar (Kundenportal) */
+  portal: boolean;
 }
 
 export interface RemoteInfo {
@@ -184,6 +200,9 @@ export interface RemoteInfo {
   pairUrl: string | null;
   pairSvg: string | null;
   pairExpires: number | null;
+  /** Standard-Relay, wenn `relayUrl` leer ist */
+  defaultRelay: string;
+  plan: RemotePlan | null;
 }
 
 export const api = {
@@ -247,6 +266,8 @@ export const api = {
   remotePair: () => invoke<RemoteInfo>("remote_pair"),
   remoteCancelPair: () => invoke<RemoteInfo>("remote_cancel_pair"),
   remoteRemoveDevice: (id: string) => invoke<RemoteInfo>("remote_remove_device", { id }),
+  remoteRefreshPlan: () => invoke<RemoteInfo>("remote_refresh_plan"),
+  remotePortalUrl: () => invoke<string>("remote_portal_url"),
   getSettings: () => invoke<unknown>("get_settings"),
   saveSettings: (settings: unknown) => invoke<void>("save_settings", { settings }),
 };

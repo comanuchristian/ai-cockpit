@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI-Cockpit Pro | comanu</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" href="../assets/img/logo/signet_favicon.png">
+  <link rel="stylesheet" href="../assets/css/seite.css">
+  <link rel="stylesheet" href="../assets/css/seite-ai-cockpit.css">
+  <style>
+    .abo { max-width: 640px; margin: 48px auto; padding: 0 20px; }
+    .abo ul { padding-left: 20px; }
+    .abo li { margin: 6px 0; }
+    .abo .knopf { display: inline-block; margin-top: 16px; padding: 12px 22px; border-radius: 10px; border: 0;
+      background: #F0B328; color: #1C1C1A; font: inherit; font-weight: 600; cursor: pointer; }
+    .abo .hinweis { color: #6B6B68; font-size: 14px; }
+    .abo .fehler { color: #C0392B; }
+  </style>
+  <!-- Bezahlen über Paddle (Händler im Sinne des Gesetzes: Paddle.com; Umsatzsteuer und Rechnung von dort).
+       Diese Seite braucht im Website-Server eine eigene CSP, siehe website/README.md. -->
+  <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+</head>
+<body>
+  <main class="abo">
+    <h1>AI-Cockpit Pro</h1>
+    <p>Das Abo gilt für <strong>einen Rechner</strong> mit AI-Cockpit und schaltet beim AI-Cockpit Relay frei:</p>
+    <ul>
+      <li>Push-Mitteilungen aufs Handy, wenn Claude eine Rückfrage hat oder fertig ist – Ende-zu-Ende-verschlüsselt</li>
+      <li>bis zu 5 Handys und Tablets statt einem</li>
+    </ul>
+    <p class="hinweis">Die App selbst bleibt kostenlos und Open Source. Wer den Relay selbst betreibt, braucht kein Abo.
+      Monatlich kündbar, im Cockpit unter <em>Einstellungen → Smartphone → Abo verwalten</em>.</p>
+    <div id="stand"></div>
+  </main>
+  <script>
+    // Nach dem Anlegen in Paddle eintragen (beide Werte sind öffentlich):
+    const PADDLE_ENV = "sandbox"; // "sandbox" zum Testen, "live" im Echtbetrieb
+    const CLIENT_TOKEN = "";      // Paddle → Developer tools → Authentication → Client-side token
+    const PRICE_ID = "";          // Paddle → Catalog → Produkt „AI-Cockpit Pro“ → Preis (pri_…)
+
+    const stand = document.getElementById("stand");
+    const params = new URLSearchParams(location.search);
+    const box = params.get("box") || "";
+    function zeige(html) { stand.innerHTML = html; }
+
+    if (params.get("ok") === "1") {
+      zeige("<p><strong>Danke!</strong> Das Abo ist abgeschlossen. Das Cockpit zeigt „Pro“ nach spätestens einer Minute; " +
+        "die Rechnung kommt per E-Mail von Paddle.</p>");
+    } else if (!/^[A-Za-z0-9_-]{43}$/.test(box)) {
+      zeige('<p class="fehler">Bitte die Seite aus dem AI-Cockpit öffnen: <em>Einstellungen → Smartphone → Pro freischalten</em>.</p>');
+    } else if (!window.Paddle || !CLIENT_TOKEN || !PRICE_ID) {
+      zeige('<p class="fehler">Der Kauf ist gerade nicht möglich. Bitte später erneut versuchen.</p>');
+    } else {
+      if (PADDLE_ENV === "sandbox") Paddle.Environment.set("sandbox");
+      Paddle.Initialize({ token: CLIENT_TOKEN });
+      const knopf = document.createElement("button");
+      knopf.className = "knopf";
+      knopf.textContent = "Jetzt abonnieren";
+      knopf.onclick = () =>
+        Paddle.Checkout.open({
+          items: [{ priceId: PRICE_ID, quantity: 1 }],
+          // Das Postfach verbindet das Abo mit genau diesem Cockpit (kein Konto nötig)
+          customData: { box },
+          settings: { locale: "de", successUrl: location.origin + location.pathname + "?ok=1" },
+        });
+      stand.replaceChildren(knopf);
+    }
+  </script>
+</body>
+</html>

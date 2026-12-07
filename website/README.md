@@ -7,6 +7,7 @@ Die Seite **comanu.de/ai-cockpit** besteht aus drei Teilen:
 | Landingpage | `ai-cockpit.html` | `ai-cockpit.html` | https://comanu.de/ai-cockpit |
 | Stile der Seite | `assets/css/seite-ai-cockpit.css` | `assets/css/seite-ai-cockpit.css` | – |
 | Installationsskript | `ai-cockpit/install.sh` | `ai-cockpit/install.sh` | https://comanu.de/ai-cockpit/install.sh |
+| Kaufseite AI-Cockpit Pro (Paddle) | `ai-cockpit/abo.html` | `ai-cockpit/abo.html` | https://comanu.de/ai-cockpit/abo.html |
 | App-Download (Mac-ZIP, Windows-Installer) | – (von `scripts/release.sh` erzeugt) | **nicht** im Repo, Ordner auf dem Server | https://comanu.de/ai-cockpit/download/ |
 
 Die Seite ist für die comanu-Website gebaut: Sie nutzt deren `seite.css`, `seite-produkte.css`,
@@ -120,3 +121,23 @@ curl -s https://comanu.de/ai-cockpit/download/latest.txt      # VERSION, FILE, S
 AI_COCKPIT_DEST=/tmp/ai-cockpit-test AI_COCKPIT_OPEN=0 \
   bash -c "$(curl -fsSL https://comanu.de/ai-cockpit/install.sh)"   # Testinstallation ohne /Applications
 ```
+
+## Kaufseite „AI-Cockpit Pro“ (`ai-cockpit/abo.html`)
+
+Das Cockpit öffnet `https://comanu.de/ai-cockpit/abo.html?box=<Postfach>`; die Seite startet den Bezahl-Dialog
+von Paddle und gibt das Postfach als `customData.box` mit. Paddle meldet das Abo per Webhook an den Relay
+(`relay/plans.mjs`). Die Seite liegt bewusst **nicht** auf dem Relay: Dort hält die Web-App fürs Handy ihre
+Schlüssel, und ein fremdes Skript gehört nicht auf dieselbe Herkunft.
+
+Vor dem Einsatz:
+1. In der Datei `CLIENT_TOKEN`, `PRICE_ID` und `PADDLE_ENV` eintragen.
+2. Die Website liefert sonst nur eigene Skripte aus. Für **nur diese Seite** braucht der Webserver eine
+   eigene Content-Security-Policy, z. B. (nginx, im Website-Container):
+   ```nginx
+   location = /ai-cockpit/abo.html {
+     add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.paddle.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; frame-ancestors 'none'" always;
+   }
+   ```
+   Die Paddle-Domains in der Sandbox prüfen (Browser-Konsole zeigt Blockaden) und ggf. ergänzen.
+3. In Paddle die Domain `comanu.de` für den Checkout freigeben lassen (Paddle prüft dafür Produktseite,
+   Preise, AGB und Widerrufsbelehrung).
