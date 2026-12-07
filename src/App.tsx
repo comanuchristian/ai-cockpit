@@ -45,7 +45,7 @@ function loadViews(): Record<string, ViewMode> {
 import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
-import { ProjectIcon } from "./ProjectIcon";
+import { ProjectIcon, refreshProjectLogos } from "./ProjectIcon";
 import { effectiveColor } from "./colors";
 import { ColorSwatches } from "./ColorPicker";
 
@@ -170,7 +170,18 @@ export default function App() {
     const refreshTasks = () => api.listTasks().then(setTasks).catch(() => {});
     refreshTasks();
     const u6 = listen("tasks-changed", refreshTasks);
-    const refreshDrives = () => api.driveStatus().then(setDrives).catch(() => {});
+    // Ändert sich, welche Laufwerke fehlen, Logos neu suchen: Bei getrenntem Laufwerk war keins zu finden.
+    let lastMissing: string | null = null;
+    const refreshDrives = () =>
+      api
+        .driveStatus()
+        .then((d) => {
+          const missing = JSON.stringify(Object.values(d).flatMap((x) => x.missing).sort());
+          if (lastMissing !== null && missing !== lastMissing) refreshProjectLogos();
+          lastMissing = missing;
+          setDrives(d);
+        })
+        .catch(() => {});
     refreshDrives();
     const u7 = listen("drives-changed", refreshDrives);
     // Klick auf eine Wiedervorlage im Menüleisten-Menü

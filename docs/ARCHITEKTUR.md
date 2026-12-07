@@ -147,6 +147,8 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
 - **Oberfläche:** `drive_status` liefert nur Projekte mit externen Ordnern (`external`, `offline`, `volumes`,
   `missing`, `waitingSessions`). `Sidebar` blendet getrennte Projekte aus (Einstellung `hideOffline`, Standard an;
   das ausgewählte bleibt sichtbar), ebenso Ordner, die nur noch ausgeblendete Einträge enthalten.
+- **Logos:** Ändert sich die Menge fehlender Laufwerke, ruft `App.tsx` `refreshProjectLogos()` auf, damit Logos
+  von wieder angeschlossenen Laufwerken erscheinen (bei getrenntem Laufwerk zeigt `ProjectIcon` das Monogramm).
 - Laufende Sitzungen werden beim Abziehen nicht beendet.
 
 ## Archiv und Wiedervorlage
