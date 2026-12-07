@@ -156,6 +156,36 @@ function limited(req) {
   return ++h.n > RATE;
 }
 
+// Geräte je Postfach in Kopplungs-Reihenfolge (devices.json). Erlaubt sind die ersten N laut Tarif –
+// so verlieren nach einer Kündigung die zuletzt hinzugekommenen Geräte den Zugang, nicht die ersten.
+async function deviceList(box) {
+  try {
+    return JSON.parse(await fs.readFile(path.join(boxDir(box), "devices.json"), "utf8"));
+  } catch {
+    // Ältere Postfächer: aus vorhandenen Ständen übernehmen
+    const names = (await fs.readdir(boxDir(box)).catch(() => [])).filter((n) => /^status-.{22}\.json$/.test(n));
+    return names.map((n) => n.slice(7, -5));
+  }
+}
+async function saveDeviceList(box, list) {
+  await fs.mkdir(boxDir(box), { recursive: true });
+  await fs.writeFile(path.join(boxDir(box), "devices.json"), JSON.stringify(list));
+}
+async function deviceAllowed(box, dev, register) {
+  const list = await deviceList(box);
+  if (!list.includes(dev)) {
+    if (!register) return true; // unbekannt: GET liefert ohnehin 404
+    list.push(dev);
+    await saveDeviceList(box, list);
+  }
+  const { devices } = await plans.planOf(box);
+  return list.indexOf(dev) < devices;
+}
+async function forgetDevice(box, dev) {
+  const list = await deviceList(box);
+  if (list.includes(dev)) await saveDeviceList(box, list.filter((d) => d !== dev));
+}
+
 // Mitteilungen je Postfach und Stunde begrenzen
 const pushCount = new Map();
 function pushLimited(box) {
@@ -239,6 +269,7 @@ async function api(req, res, parts, url) {
     if (!DEV_RE.test(sub || "")) return send(res, 400, { error: "Ungültiges Gerät" });
     const file = path.join(boxDir(box), `status-${sub}.json`);
     if (req.method === "GET") {
+      if (!(await deviceAllowed(box, sub, false))) return send(res, 402, { error: "Gerät über der Grenze des Tarifs" });
       try {
         return send(res, 200, await fs.readFile(file, "utf8"), { "Content-Type": "application/json" });
       } catch {
@@ -247,14 +278,13 @@ async function api(req, res, parts, url) {
     }
     if (!authorized(req, box)) return send(res, 401, { error: "Nicht berechtigt" });
     if (req.method === "PUT") {
+      // Grenze vor dem Lesen des Rumpfs prüfen
+      if (!(await deviceAllowed(box, sub, true))) {
+        await fs.rm(file, { force: true });
+        return send(res, 402, { error: "Gerät über der Grenze des Tarifs" });
+      }
       const env = JSON.parse(await readBody(req, MAX_STATUS));
       if (!validEnvelope(env) || env.dev !== sub) return send(res, 400, { error: "Ungültiges Paket" });
-      if (!(await fs.stat(file).catch(() => null))) {
-        // Neues Gerät: Grenze des Tarifs prüfen
-        const { devices } = await plans.planOf(box);
-        const have = (await fs.readdir(boxDir(box)).catch(() => [])).filter((n) => /^status-.*\.json$/.test(n)).length;
-        if (have >= devices) return send(res, 402, { error: `Höchstens ${devices} Gerät(e) in diesem Tarif` });
-      }
       await touch(box);
       await fs.writeFile(file + ".tmp", JSON.stringify(env));
       await fs.rename(file + ".tmp", file);
@@ -263,6 +293,7 @@ async function api(req, res, parts, url) {
     if (req.method === "DELETE") {
       await fs.rm(file, { force: true });
       await fs.rm(path.join(boxDir(box), `push-${sub}.json`), { force: true });
+      await forgetDevice(box, sub);
       return send(res, 204);
     }
     return send(res, 405, { error: "Nicht erlaubt" });
@@ -384,7 +415,8 @@ async function cleanup() {
     } catch {}
   }
   hits.clear();
-  pushCount.clear();
+  const hour = Math.floor(Date.now() / 3600000);
+  for (const [k, v] of pushCount) if (v.hour !== hour) pushCount.delete(k);
 }
 
 await fs.mkdir(DATA, { recursive: true });

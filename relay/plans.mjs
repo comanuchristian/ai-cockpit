@@ -31,12 +31,24 @@ export function init(dataDir) {
   return fs.mkdir(dir, { recursive: true });
 }
 
-async function load(box) {
-  try {
-    return JSON.parse(await fs.readFile(path.join(dir, box + ".json"), "utf8"));
-  } catch {
-    return null;
+/** Alle Abos eines Postfachs (je Abo eine Datei: `plans/<box>/<sub>.json`). */
+async function subs(box) {
+  const d = path.join(dir, box);
+  const out = [];
+  for (const n of await fs.readdir(d).catch(() => [])) {
+    if (!n.endsWith(".json")) continue;
+    try {
+      out.push(JSON.parse(await fs.readFile(path.join(d, n), "utf8")));
+    } catch {}
   }
+  return out;
+}
+
+/** Maßgebliches Abo: das neueste aktive, sonst das zuletzt geänderte. Mehrere Abos (z. B. gekündigt und neu
+ *  abgeschlossen, oder ein fremdes auf dasselbe Postfach) beeinflussen sich so nicht gegenseitig. */
+async function load(box) {
+  const all = (await subs(box)).sort((a, b) => String(b.occurred).localeCompare(String(a.occurred)));
+  return all.find((p) => ACTIVE.has(p.status)) || all[0] || null;
 }
 
 /** Tarif eines Postfachs: `{pro, devices, push, status, until}`. */
@@ -97,9 +109,14 @@ export async function webhook(headers, raw) {
     console.error("Paddle: Abo ohne Postfach", d.id);
     return 200; // nicht erneut senden lassen
   }
-  const old = await load(box);
+  if (!/^sub_[A-Za-z0-9]{1,64}$/.test(d.id || "")) return 200;
+  const file = path.join(dir, box, d.id + ".json");
+  let old = null;
+  try {
+    old = JSON.parse(await fs.readFile(file, "utf8"));
+  } catch {}
   // Ältere Meldungen dürfen neuere nicht überschreiben (Paddle stellt nicht immer in Reihenfolge zu)
-  if (old && old.subscription === d.id && old.occurred && ev.occurred_at && ev.occurred_at < old.occurred) return 200;
+  if (old?.occurred && ev.occurred_at && ev.occurred_at < old.occurred) return 200;
   const rec = {
     subscription: d.id,
     customer: d.customer_id,
@@ -108,7 +125,7 @@ export async function webhook(headers, raw) {
     cancelAt: d.scheduled_change?.action === "cancel" ? d.scheduled_change.effective_at : null,
     occurred: ev.occurred_at || new Date().toISOString(),
   };
-  const file = path.join(dir, box + ".json");
+  await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(file + ".tmp", JSON.stringify(rec));
   await fs.rename(file + ".tmp", file);
   console.log(new Date().toISOString(), "Abo", d.status, box.slice(0, 6) + "…");

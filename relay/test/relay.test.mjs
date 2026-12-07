@@ -93,6 +93,7 @@ test("Kostenlos: ein Gerät, keine Mitteilungen; Pro nach Webhook", async () => 
   assert.equal(plan.until, "2027-01-01T00:00:00Z");
 
   assert.equal((await call("PUT", `/api/status/${box}/${dev(2)}`, env(dev(2)), auth)).status, 204);
+  assert.equal((await call("GET", `/api/status/${box}/${dev(2)}`)).status, 200);
   // Push freigeschaltet; APNs ist im Test nicht eingerichtet → Zustellung schlägt fehl (502), Gerät ohne Token → 404
   assert.equal((await call("POST", `/api/push/${box}/${dev(1)}`, { env: env(dev(1)) }, auth)).status, 502);
   assert.equal((await call("POST", `/api/push/${box}/${dev(2)}`, { env: env(dev(2)) }, auth)).status, 404);
@@ -108,4 +109,34 @@ test("Kostenlos: ein Gerät, keine Mitteilungen; Pro nach Webhook", async () => 
   assert.equal((await call("POST", "/api/paddle/webhook", ev, signed(ev))).status, 200);
   plan = await (await call("GET", `/api/plan/${box}`, undefined, auth)).json();
   assert.equal(plan.pro, false);
+
+  // Neues Abo B; danach kommt noch eine Kündigung von A an → B bleibt gültig
+  const b = JSON.stringify({
+    event_type: "subscription.created",
+    occurred_at: new Date(Date.now() + 2000).toISOString(),
+    data: { id: "sub_2", customer_id: "ctm_1", status: "active", custom_data: { box } },
+  });
+  assert.equal((await call("POST", "/api/paddle/webhook", b, signed(b))).status, 200);
+  const spaet = JSON.stringify({
+    event_type: "subscription.canceled",
+    occurred_at: new Date(Date.now() + 3000).toISOString(),
+    data: { id: "sub_1", customer_id: "ctm_1", status: "canceled", custom_data: { box } },
+  });
+  assert.equal((await call("POST", "/api/paddle/webhook", spaet, signed(spaet))).status, 200);
+  plan = await (await call("GET", `/api/plan/${box}`, undefined, auth)).json();
+  assert.equal(plan.pro, true, "Kündigung eines alten Abos nimmt Pro nicht weg");
+
+  // Alles gekündigt → nur das erste Gerät bleibt nutzbar
+  const ende = JSON.stringify({
+    event_type: "subscription.canceled",
+    occurred_at: new Date(Date.now() + 4000).toISOString(),
+    data: { id: "sub_2", customer_id: "ctm_1", status: "canceled", custom_data: { box } },
+  });
+  assert.equal((await call("POST", "/api/paddle/webhook", ende, signed(ende))).status, 200);
+  assert.equal((await call("PUT", `/api/status/${box}/${dev(1)}`, env(dev(1)), auth)).status, 204);
+  assert.equal((await call("PUT", `/api/status/${box}/${dev(2)}`, env(dev(2)), auth)).status, 402);
+  assert.equal((await call("GET", `/api/status/${box}/${dev(2)}`)).status, 402);
+  // Erstes Gerät entfernt → zweites rückt nach
+  assert.equal((await call("DELETE", `/api/status/${box}/${dev(1)}`, undefined, auth)).status, 204);
+  assert.equal((await call("PUT", `/api/status/${box}/${dev(2)}`, env(dev(2)), auth)).status, 204);
 });

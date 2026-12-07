@@ -215,7 +215,7 @@ function PlanBox({ plan, onPortal }: { plan: RemotePlan; onPortal: () => void })
               Rückfrage oder wenn Claude fertig ist.
             </span>
           </span>
-          {plan.checkout && (
+          {plan.checkout?.startsWith("https://") && (
             <button className="primary" onClick={() => openUrl(plan.checkout!)}>
               Pro freischalten
             </button>

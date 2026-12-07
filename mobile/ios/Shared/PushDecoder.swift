@@ -14,6 +14,7 @@ struct PushMessage: Equatable {
 enum PushDecoder {
     static func decode(userInfo: [AnyHashable: Any],
                        key: P256.KeyAgreement.PrivateKey?,
+                       now: Date = Date(),
                        computer: (String) -> Computer?) -> (PushMessage, box: String)? {
         guard let key, let box = userInfo["box"] as? String, let pc = computer(box) else { return nil }
         // `env` kommt normalerweise als Objekt, zur Sicherheit auch als JSON-Text
@@ -25,6 +26,8 @@ enum PushDecoder {
               let peer = try? CockpitCrypto.publicKey(from: pc.macPub),
               let obj = try? CockpitCrypto.openJSON(env, priv: key, peer: peer, box: box, dir: .toPhone)
         else { return nil }
+        // Älter als einen Tag: vermutlich erneut eingespielt, nicht anzeigen
+        if let ts = JSONValue.double(obj["ts"]), now.timeIntervalSince1970 - ts > 24 * 3600 { return nil }
         let title = (obj["title"] as? String) ?? ""
         let body = (obj["body"] as? String) ?? ""
         guard !title.isEmpty || !body.isEmpty else { return nil }

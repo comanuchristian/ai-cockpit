@@ -45,7 +45,7 @@
     function zeige(html) { stand.innerHTML = html; }
 
     if (params.get("ok") === "1") {
-      zeige("<p><strong>Danke!</strong> Das Abo ist abgeschlossen. Das Cockpit zeigt „Pro“ nach spätestens einer Minute; " +
+      zeige("<p><strong>Danke!</strong> Das Abo ist abgeschlossen. Das Cockpit zeigt „Pro“, sobald du wieder zu ihm wechselst; " +
         "die Rechnung kommt per E-Mail von Paddle.</p>");
     } else if (!/^[A-Za-z0-9_-]{43}$/.test(box)) {
       zeige('<p class="fehler">Bitte die Seite aus dem AI-Cockpit öffnen: <em>Einstellungen → Smartphone → Pro freischalten</em>.</p>');
