@@ -72,6 +72,13 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .tree-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-row input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--accent); border-radius: 3px; font: inherit; padding: 1px 4px; }
 .tree-row.dragging { opacity: .45; }
+/* Externe Laufwerke: Markierung hinter dem Namen, getrennte Projekte blass */
+.tree-row .drive-mark { display: flex; color: var(--muted); }
+.tree-row .drive-mark.missing { color: var(--orange); }
+.tree-row.offline .name, .tree-row.offline .icon { opacity: .5; }
+.offline-toggle { display: flex; align-items: center; gap: 6px; margin: 2px 8px 6px; padding: 3px 8px; background: none; border: none; color: var(--muted); font-size: 11px; cursor: pointer; text-align: left; }
+.offline-toggle:hover { color: var(--text); }
+.drive-banner { display: flex; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--orange); background: var(--hover); font-size: 13px; }
 .tree-row .name { cursor: default; }
 .tree-row.selected .name { cursor: text; }
 .root-drop { display: flex; align-items: center; gap: 6px; margin: 2px 4px 4px; padding: 5px 8px; border: 1px dashed var(--line); border-radius: 4px; color: var(--muted); font-size: 12px; }

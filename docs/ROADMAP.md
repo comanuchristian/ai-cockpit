@@ -270,6 +270,23 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Grenzen: Gefundene Logos bleiben bis zum nächsten Neusuchen im Speicher (je Projekt höchstens ~700 KB als
       Data-URL); bei Logos in Weiß auf Transparent kann das Symbol im hellen Schema schlecht sichtbar sein.
       **Noch in der Dev-Version ausprobieren** (geprüft: `cargo test` inkl. 5 Logo-Tests, `tsc`, `vite build`).
+- [x] Projekte auf externen Laufwerken (04.12.): Erkennung am Pfad (Mac `/Volumes/…`, Windows andere Laufwerke und
+      `\\server\freigabe`), Laufwerkssymbol im Baum. Getrennt → Projekt ausgeblendet (Hinweiszeile unter dem Baum
+      zum Einblenden, Einstellung „Externe Laufwerke“), Starten mit verständlicher Meldung gesperrt, Prüfaufträge
+      warten. Sitzungen, deren Laufwerk beim App-Start fehlt, warten in `sessions.json` und laufen beim Anschließen
+      weiter (Wächter alle 3 s, Ereignis `drives-changed`).
+      Entscheidungen: Ausblenden statt Fehler, aber mit sichtbarem Zähler, damit nichts „verschwindet“ ohne Hinweis;
+      automatisch erkannt statt Häkchen „extern“, weil der Pfad es eindeutig verrät. Laufende Sitzungen werden beim
+      Abziehen nicht beendet (Claude könnte gerade schreiben).
+      Review (05.12.): Wächter setzt wartende Sitzungen bei jeder Änderung fort, nicht nur bei „getrennt → da“
+      (sonst blieben sie liegen, wenn das Laufwerk zwischen App-Start und erster Prüfung kam); `\\?\C:\…`-Pfade
+      unter Windows nicht mehr fälschlich als Netzlaufwerk erkannt (Test ergänzt). Grenze: Wartende Sitzungen
+      sind in der Oberfläche nur als Zahl im Projekt-Hinweis sichtbar und lassen sich nicht einzeln beenden.
+      Review nach Zusammenführen mit main (07.12.): Projektlogos auf dem Laufwerk werden neu gesucht, sobald sich
+      ändert, welche Laufwerke fehlen (vorher Monogramm bis zum nächsten Fensterfokus nach ≥ 1 min). Nicht bei jedem
+      `drives-changed`, weil das auch bei jedem Speichern des Projektbaums kommt.
+      **Noch offen:** mit echtem USB-Stick in `npm run app:dev` ausprobieren (geprüft: `cargo test`, `tsc`);
+      Windows-Test; Netzlaufwerke, die beim Abfragen hängen, sind nicht abgefangen.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
