@@ -42,7 +42,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
 | `src/Sidebar.tsx` | Projektbaum mit Drag & Drop, Rechtsklick-Menü (Umbenennen, Farbe → `ColorPopover`, Eine Ebene höher, Verschieben nach, Löschen) und Statusanzeigen. Verschieben läuft nur im Frontend über `onMove` (setzt `parentId`, speichert per `persist`), kein neuer Rust-Befehl. Ablegeziel: Ordner → hinein, Projekt → dessen Ordner, freie Fläche/Leiste „oberste Ebene“/„Übersicht“ → oberste Ebene (`parentId: null`). Zielprüfung in `canMoveTo` (nicht in sich selbst/eigene Unterordner/bisherigen Ort). Zeilen stoppen das Ereignis (`stopPropagation`), damit der Baum darunter nicht zusätzlich „oberste Ebene“ auslöst |
-| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts oder aller Projekte (`project = null`, mit Projektzuordnung je Karte) mit Chat-Bereich |
+| `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts oder aller Projekte (`project = null`, mit Projektzuordnung je Karte) mit Chat-Bereich; zeigt auch Sitzungen ohne Aufgabe als Karten (Spalte aus dem Status, `sessionColumn`) |
 | `src/TaskImages.tsx` | Bilder in Aufgaben: ⌘V in Titel/Details → `save_task_image`, Markierung `[Bild: …]`, Vorschau über `task_image_data` |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
@@ -129,6 +129,11 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht und
   vertraut, und führt erst danach Hooks aus. Solange eine Claude-Sitzung `starting` ist, prüft der Lese-Thread die
   letzten `TRUST_SCAN_BYTES` der Ausgabe (`shows_trust_prompt`: Steuersequenzen werden zu Leerraum, dann Suche nach
   `TRUST_PHRASES`) und setzt `needs_input`. Nach der Antwort kommt `SessionStart` und der Status folgt wieder den Hooks.
+  Die Frage zu `--add-dir`-Ordnern (gilt bei Claude nur je Sitzung) beantwortet der Lese-Thread selbst: Er sammelt
+  die Ausgabe seit seinem letzten Schritt (`since_step`, höchstens `TRUST_SCAN_BYTES`), `add_dir_step` entscheidet
+  „↓“ (Überschrift „Adding a new directory“ oder Hinweis „To add it, press ↓“ sichtbar) bzw. Enter (Auswahl steht auf
+  „❯ Yes, add it“). Die Tasten schreibt ein kurzer Faden nach 800 ms bzw. 250 ms (Claude verwirft zu frühe Eingaben).
+  Höchstens 4 Schritte je Zusatzordner; danach, und für die Frage zum Startordner, gilt wieder `needs_input`.
 - **Speicher:** Verlauf im Kern höchstens `SCROLLBACK_BYTES` (4 MB), in der Ansicht xterm `scrollback` 5.000 Zeilen.
 - **„Zuletzt angefasst“** (`lastActivity`) ändert sich bei jedem Statuswechsel und jeder Eingabe. Daraus entsteht der
   Archivier-Vorschlag nach einem Tag; `snoozedUntil` stellt ihn zurück. Beides übersteht Neustarts.
