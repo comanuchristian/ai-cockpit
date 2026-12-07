@@ -251,6 +251,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Nicht erlaubt");
     return await serveStatic(req, res, url);
   } catch (e) {
+    // Unerwartete Fehler protokollieren (ohne Inhalte, die sind ohnehin verschlüsselt)
+    if (!e.status && !(e instanceof SyntaxError)) console.error(new Date().toISOString(), req.method, req.url.split("?")[0], e.code || e.message);
     if (!res.headersSent) send(res, e.status || (e instanceof SyntaxError ? 400 : 500), { error: e.status ? e.message : "Fehler" });
   }
 });

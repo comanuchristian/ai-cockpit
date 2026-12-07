@@ -4,6 +4,8 @@ WORKDIR /app
 COPY server.mjs ./
 COPY public ./public
 ENV PORT=8787 DATA_DIR=/data
+# Datenordner muss dem Benutzer „node“ gehören, sonst kann der Relay nichts ablegen
+RUN mkdir -p /data && chown node:node /data
 VOLUME /data
 EXPOSE 8787
 USER node
