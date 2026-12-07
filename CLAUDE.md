@@ -13,9 +13,25 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 
 ## Arbeitsweise
 - Deutsch (Code-Kommentare und Doku ebenfalls).
-- Commits und Pushes nur auf Anweisung.
+- Außerhalb von Kanban-Aufgaben wird erst committet und gepusht, wenn der Nutzer es sagt. Kanban-Aufgaben schließt du
+  selbst ab (siehe unten).
 - Der Speicher muss begrenzt bleiben. Anlass für das Projekt war Warp, das mit herdr auf 80 GB RAM wuchs.
   Verlauf deshalb immer deckeln (Kern: `SCROLLBACK_BYTES`, Ansicht: xterm `scrollback`).
+
+## Abschluss von Kanban-Aufgaben (dieses Repo)
+Ist eine Kanban-Aufgabe im Worktree (`.worktrees/…`, Branch `ai-cockpit/…`) fertig, schließe sie ohne Rückfrage ab:
+1. Review aller Änderungen des Branches (`git diff main...HEAD`): Fehler, Randfälle, Sicherheit, Speicherbegrenzung.
+2. Gefundene Probleme beheben, dann testen: `npx tsc --noEmit`, `npx vite build`, bei Änderungen im Kern
+   `cd src-tauri && cargo test`. Schlägt etwas fehl, erst beheben.
+3. Doku nachziehen (`docs/ROADMAP.md`, ggf. `docs/BEDIENUNG.md`, `docs/ARCHITEKTUR.md`) und auf dem Branch committen.
+4. `main` in den Branch holen (`git merge main`), Konflikte so lösen, dass beide Seiten erhalten bleiben, erneut testen
+   und committen.
+5. Im Haupt-Repository (Pfad aus der Startnachricht, dort ist `main` ausgecheckt) den Branch zusammenführen
+   (`git merge --no-ff <branch>`) und `main` nach `origin` pushen.
+6. Kurz zusammenfassen: Ergebnis des Reviews, was getestet wurde, was offen bleibt.
+
+Abbrechen und nachfragen (AskUserQuestion), wenn im Haupt-Repository nicht `main` ausgecheckt ist, dort nicht
+committete Änderungen liegen, die das Zusammenführen berühren, oder der Push abgelehnt wird. Kein `--force`.
 
 ## Aufbau
 | Pfad | Inhalt |
