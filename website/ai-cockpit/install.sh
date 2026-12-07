@@ -106,6 +106,9 @@ main() {
   xattr -dr com.apple.quarantine "$DEST/.$APP.neu" 2>/dev/null || true
   rm -rf "$DEST/$APP"
   mv "$DEST/.$APP.neu" "$DEST/$APP"
+  # Symbol neu einlesen lassen (Mitteilungen und Dock zeigen sonst ein altes, zwischengespeichertes Symbol).
+  touch "$DEST/$APP"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST/$APP" 2>/dev/null || true
   ok "AI-Cockpit $version liegt in $DEST."
 
   if ! command -v claude >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/claude" ] && [ ! -x "$HOME/.claude/local/claude" ]; then

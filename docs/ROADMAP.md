@@ -68,6 +68,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       ersetzt (`src/Icons.tsx`, Formen nach Lucide), die sich der Farbe des Schemas anpassen. Eigenes App-Symbol
       (dunkle Kachel mit drei Sitzungen in den Statusfarben) statt des Tauri-Standardlogos, Quelle `src-tauri/icons/app-icon.svg`.
       Menüleiste (◆ ?n ⟳n ✓n) bleibt Text.
+- [x] Einheitliches App-Symbol (03.12.): Windows bekommt eine eigene Variante desselben Motivs ohne macOS-Rand
+      und Schatten (`app-icon-windows.svg` → `icon.ico`), vorher wirkte es in Taskleiste/Mitteilungen klein und anders.
+      Alle Größen erzeugt `scripts/icons.sh`. Update und `install.sh` melden das Paket bei macOS neu an
+      (`lsregister -f`), damit Mitteilungen nicht das alte, zwischengespeicherte Symbol zeigen.
+      Offen: Auf einem echten Windows-Rechner prüfen (erst ab dem nächsten Release sichtbar); Windows kann alte
+      Symbole im eigenen Symbol-Cache noch eine Weile zeigen.
 - [x] Windows-Unterstützung (02.12.): `platform.rs` bündelt die Unterschiede. Claude direkt statt über Login-Shell,
       Terminals in PowerShell, Hooks über `ai-cockpit.exe --hook` (unabhängig von Git Bash/cmd), Taskleisten-Symbol mit
       Tooltip statt Menüleisten-Text, Strg statt ⌘, Strg+C/V im Terminal, keine aufblitzenden Konsolenfenster.
@@ -223,6 +229,78 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (`spawn_blocking`) im Hintergrund; ein Sperrschloss `TASK_OPS` arbeitet Starten/Abschließen/Löschen
       nacheinander ab, damit z. B. ein Doppelklick keinen zweiten Worktree anlegt. **Noch unter Windows ausprobieren**
       (geprüft: `cargo test`, `tsc`).
+- [x] Kanban: „Abschließen“ und „Nur zusammenführen“ ausgebaut (03.12.): Wie eine Aufgabe abgeschlossen wird
+      (Review, Doku, Commit, Zusammenführen, Push), entscheidet jeder selbst mit dem Workflow seines Projekts in der
+      Sitzung bzw. in den Vorgaben für Claude. Entfernt: Buttons „Abschließen“, „Nur zusammenführen“, „Konflikte lösen“,
+      „Abbrechen“ und im Kern `finish_task`, `merge_task`, `resolve_conflicts`, `cancel_finish`, `on_session_status`,
+      `push` (samt Tests `pushen`, `abschluss_auftrag_einzeilig`, `uebernehmen_auftrag_dokumentiert`). Die
+      Startnachricht nennt jetzt Branch, Ausgangs-Branch und Haupt-Repo und verweist für den Abschluss auf die Vorgaben
+      des Projekts. Neu: `workflow.rs` prüft vor dem ersten Start einer Aufgabe (nur Git-Projekte), ob CLAUDE.md,
+      AGENTS.md, Skills usw. Committen, Zusammenführen und Pushen beschreiben; sonst Hinweis mit fehlenden bzw.
+      eingeschränkten Schritten (z. B. „Pushes nur auf Anweisung“) und Vorschlag für die `CLAUDE.md`, Buttons
+      „Trotzdem starten“/„Abbrechen“ (einmal je Projekt bis zum App-Neustart). Löschen warnt nur noch bei Änderungen,
+      die nicht im Haupt-Repo sind. Entscheidung: Stichwortprüfung statt Claude im Hintergrund zu fragen – schnell,
+      kostenlos, vorhersagbar; dafür kann sie sich irren (z. B. „nicht vergessen zu pushen“ gilt als Einschränkung).
+      Bewertet wird je Absatz/Listenpunkt, Tabellenzeilen zählen nicht. Am echten Repo geprüft: meldet
+      Commit/Push „nur auf Anweisung“ und fehlendes Zusammenführen. Tests: `einschraenkungen`, `stichwoerter_und_absaetze`, `vollstaendiger_workflow`, `fehlende_und_eingeschraenkte_schritte`,
+      `einbindungen_skills_und_global`, `ohne_git_kein_hinweis`. **Noch in der Dev-Version ausprobieren**
+      (geprüft: `cargo test`, `tsc`). Mögliche Erweiterung: Hinweis auch im Projekt (nicht nur beim Start), Button
+      „Vorschlag in CLAUDE.md übernehmen“.
+      Review (04.12.): `@pfad.md`-Einbindungen mit Satzzeichen am Ende („siehe @docs/ABLAUF.md.“) werden jetzt erkannt;
+      der Hinweis sagt bei eingeschränkten Schritten, dass die widersprechende Stelle mit angepasst werden muss
+      (sonst zählt der neue Absatz zwar als „gefunden“, Claude hat aber zwei sich widersprechende Regeln).
+      `cargo check --target x86_64-pc-windows-msvc` lief auf dem Mac nicht durch (`tauri-winres` braucht einen
+      Windows-Ressourcen-Compiler) – Umgebungsproblem, der neue Code ist plattformneutral; Windows-Build über GitHub prüfen.
+      Bekannte Grenze: Wörter wie „keine“/„nicht“ im selben Absatz machen einen Schritt zur Einschränkung, auch wenn sie
+      sich auf etwas anderes beziehen („keine Rückfrage, einfach pushen“).
+- [x] Projektlogo als Symbol (03.12.): Projekte zeigen im Baum, im Kopf der Projekt-/Kanban-Ansicht und auf den
+      Kanban-Karten ihr Logo statt des Würfelsymbols. Der Kern (`logo.rs`) sucht in den verknüpften Ordnern an üblichen
+      Orten (`logo.*`, `public/logo.*`, `assets/logo.*`, Favicons, `src-tauri/icons/icon.png` …), dann frei bis Tiefe 3
+      nach `logo*`-Bildern (ohne `node_modules`, `target`, versteckte Ordner). Höchstens 512 KB, SVG/PNG/WebP/JPG/ICO,
+      als Data-URL an die Oberfläche. Ohne Logo: Monogramm (Anfangsbuchstaben, „Kunde A“ → „KA“) auf der Projektfarbe,
+      ohne Farbe eine feste Farbe aus dem Namen. Eigenes Logo per Rechtsklick „Logo wählen …“ oder in der Projektansicht
+      (Feld `logo` in `projects.json`), „Automatisch“ setzt zurück. Entscheidung: Monogramm statt eines geratenen
+      Themensymbols, weil es jedes Projekt unterscheidbar macht. Neu gesucht wird beim Zurückkehren ins Fenster
+      (höchstens einmal pro Minute).
+      Review (05.12.): freie Suche auf 3000 Einträge begrenzt (Projekt auf riesigem Ordner, z. B. Benutzerordner,
+      hätte sonst jede Minute viel Platte gelesen), Symlink-Ordner werden nicht betreten (keine Schleifen). Fehlt das
+      selbst gewählte Bild später, wird wieder in den Ordnern gesucht. Lässt sich ein Bild nicht anzeigen (defektes
+      SVG), erscheint das Monogramm statt einer leeren Fläche. Sicherheit: `project_logo` liest auch bei frei
+      übergebenem Pfad nur Bilddateien (Endung) bis 512 KB; SVGs laufen über `<img>`, dort wird kein Skript ausgeführt.
+      Grenzen: Gefundene Logos bleiben bis zum nächsten Neusuchen im Speicher (je Projekt höchstens ~700 KB als
+      Data-URL); bei Logos in Weiß auf Transparent kann das Symbol im hellen Schema schlecht sichtbar sein.
+      **Noch in der Dev-Version ausprobieren** (geprüft: `cargo test` inkl. 5 Logo-Tests, `tsc`, `vite build`).
+- [x] Projekte auf externen Laufwerken (04.12.): Erkennung am Pfad (Mac `/Volumes/…`, Windows andere Laufwerke und
+      `\\server\freigabe`), Laufwerkssymbol im Baum. Getrennt → Projekt ausgeblendet (Hinweiszeile unter dem Baum
+      zum Einblenden, Einstellung „Externe Laufwerke“), Starten mit verständlicher Meldung gesperrt, Prüfaufträge
+      warten. Sitzungen, deren Laufwerk beim App-Start fehlt, warten in `sessions.json` und laufen beim Anschließen
+      weiter (Wächter alle 3 s, Ereignis `drives-changed`).
+      Entscheidungen: Ausblenden statt Fehler, aber mit sichtbarem Zähler, damit nichts „verschwindet“ ohne Hinweis;
+      automatisch erkannt statt Häkchen „extern“, weil der Pfad es eindeutig verrät. Laufende Sitzungen werden beim
+      Abziehen nicht beendet (Claude könnte gerade schreiben).
+      Review (05.12.): Wächter setzt wartende Sitzungen bei jeder Änderung fort, nicht nur bei „getrennt → da“
+      (sonst blieben sie liegen, wenn das Laufwerk zwischen App-Start und erster Prüfung kam); `\\?\C:\…`-Pfade
+      unter Windows nicht mehr fälschlich als Netzlaufwerk erkannt (Test ergänzt). Grenze: Wartende Sitzungen
+      sind in der Oberfläche nur als Zahl im Projekt-Hinweis sichtbar und lassen sich nicht einzeln beenden.
+      Review nach Zusammenführen mit main (07.12.): Projektlogos auf dem Laufwerk werden neu gesucht, sobald sich
+      ändert, welche Laufwerke fehlen (vorher Monogramm bis zum nächsten Fensterfokus nach ≥ 1 min). Nicht bei jedem
+      `drives-changed`, weil das auch bei jedem Speichern des Projektbaums kommt.
+      **Noch offen:** mit echtem USB-Stick in `npm run app:dev` ausprobieren (geprüft: `cargo test`, `tsc`);
+      Windows-Test; Netzlaufwerke, die beim Abfragen hängen, sind nicht abgefangen.
+- [x] Abschluss-Workflow für Kanban-Aufgaben dieses Repos (07.12.): in `CLAUDE.md` beschrieben – Review, Korrektur,
+      Tests (`tsc`, `vite build`, ggf. `cargo test`), Doku, Commit, `main` hereinholen, in `main` zusammenführen und
+      pushen, ohne Rückfrage. Gilt nur für dieses Repo, nicht als Vorgabe des Produkts für andere Projekte.
+- [x] Projekt anklicken zeigt sofort eine Sitzung (04.12.): die zuletzt in diesem Projekt gewählte, sonst die erste
+      der Liste (`selectNode` in `App.tsx`, gemerkt im `localStorage` unter `ai-cockpit.lastSession`). Gilt für den
+      Projektbaum und „Projekt öffnen“ im Kanban. Ohne Sitzungen bleibt die bisherige Ansicht. Entscheidungen:
+      Rechtsklick (Kontextmenü) wählt das Projekt nur aus und wechselt die Sitzung nicht, damit z. B. Umbenennen
+      nicht die laufende Ansicht wegreißt; Einträge gelöschter Projekte werden beim nächsten Speichern entfernt
+      (Speicher bleibt begrenzt). Sitzungs-IDs überstehen den Neustart, die Auswahl also auch. **Noch in der
+      Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).
+- [x] Archivier-Vorschlag ansehen (07.12.): Klick auf den Namen einer zum Archivieren vorgeschlagenen Sitzung
+      („Seit über einem Tag nicht angefasst“) öffnet sie rechts im Terminalbereich, wie ein Klick in der
+      Sitzungsliste; die angesehene Zeile ist hervorgehoben. Ansehen zählt nicht als Eingabe, der Vorschlag bleibt
+      also stehen, bis man archiviert, „Später“ oder „Nie“ wählt. Offen: nur per Typprüfung geprüft.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
@@ -249,12 +327,24 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Getestet: `cargo test remote` (Verschlüsselung, Kopplung, Wiederholung/Alter, Kompatibilität mit WebCrypto),
       `relay_ende_zu_ende` gegen lokales Relay, `node relay/test/crypto-compat.mjs`, Web-App im Browser (Handy-Ansicht)
       gegen `relay/test/fake-cockpit.mjs`: Koppeln, Antwort senden, Aufgabe anlegen – auf dem Server nur Chiffretext.
-      **Noch offen:** Relay produktiv betreiben (z. B. eigener Container hinter dem Reverse-Proxy mit HTTPS) und in der
-      Dev-App mit echtem Handy durchspielen (QR-Code, echte Sitzung, `send` per Bracketed Paste bei mehrzeiligem Text
+      07.12.: Relay produktiv auf einem eigenen Server getestet (Container hinter Nginx Proxy Manager, Let's Encrypt,
+      `TRUST_PROXY=1`), `relay_ende_zu_ende` dagegen grün; dabei behoben: Datenordner im Container gehörte root
+      (jeder Auftrag gab 500), Absender-IP hinter Proxy fälschbar.
+      **Noch offen:** in der Dev-App mit echtem Handy durchspielen (QR-Code, echte Sitzung, `send` per Bracketed Paste bei mehrzeiligem Text
       mit Claude Code prüfen). Grenzen: Cockpit muss laufen; die Web-App kommt vom Relay (wer den Server übernimmt,
       könnte veränderten Code ausliefern – deshalb selbst betreiben, siehe `relay/README.md`); kein Push aufs Handy.
       Mögliche nächste Schritte: Rückfragen per Auswahl vom Handy beantworten, Web-Push bei Rückfrage/fertig,
       Aufgaben abschließen/zusammenführen vom Handy, Bilder anhängen.
+- [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
+      per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
+      Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte
+      Umgebungsvariable `AI_COCKPIT_SESSION` (`processes.rs`), Abfrage alle 5 s.
+      Entscheidung: Umgebung statt Prozessbaum, weil Claude Hintergrundbefehle in eigenen Shells startet, die sich
+      lösen (Elternprozess 1) – über den Baum wären gerade die Dev-Server unsichtbar. Nur Prozesse mit Port und
+      Browser, damit MCP-Server nicht stören.
+      Geprüft: Tests (`processes.rs`) und Abfrage gegen echte Sitzungen (zwei `dotnet run`-Server mit Ports 5586/7217,
+      ein von einer Sitzung gestartetes Docker). **Noch offen:** Oberfläche in `npm run app:dev` ansehen, Beenden im
+      echten Ablauf testen; Windows (liefert noch nichts); Prozesse, die die Variable bewusst löschen, bleiben unsichtbar.
 
 ## Nächste Schritte
 1. **Praxistest im Alltag** und Feinschliff der Bedienung
@@ -270,12 +360,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 ## Bekannte Grenzen v0.1
 - Prüfaufträge laufen nur, solange die App läuft (Wächter im Prozess). Was Claude prüfen kann, hängt von seinen
   Werkzeugen und Freigaben ab; im Hintergrund kann niemand Erlaubnis-Abfragen bestätigen.
-- Kanban: Zusammenführen geht in den gerade ausgecheckten Branch des Haupt-Repos; bei Konflikten wird abgebrochen
-  und nichts geändert (dann in der Sitzung lösen lassen). Kein Drag & Drop zwischen Spalten, Steuerung über Buttons.
-- Kanban-Abschluss und -Übernehmen: Beendet man die App (oder aktualisiert sie), während Claude Review bzw. Doku macht, wird der Ablauf
-  abgebrochen und muss neu angestoßen werden. Erkennt der Kern „arbeitet“ nicht (sehr schnelle Antwort innerhalb
-  von 0,4 s), bleibt die Karte auf „Review läuft“; dann „Abbrechen“ und erneut abschließen. Endet Claude mit einer Frage im
-  normalen Text, aber sauber committet, wird trotzdem zusammengeführt.
+- Kanban: Kein Drag & Drop zwischen Spalten, Steuerung über Buttons. Zusammenführen macht Claude nach dem Workflow
+  des Projekts; die Workflow-Prüfung beim Start sucht nur Stichwörter und kann sich irren.
 - Nach `/clear` in einer Aufgabe merkt sich die Aufgabe noch die alte Gesprächs-ID für „Weiter“.
 - Bricht man Claude mit Esc ab, meldet Claude Code kein `Stop`. Die Sitzung zeigt dann „arbeitet“, bis die nächste Eingabe kommt.
 - Endet Claude mit einer Frage im normalen Text (ohne Auswahldialog), erscheint das als „fertig“, nicht als Rückfrage.

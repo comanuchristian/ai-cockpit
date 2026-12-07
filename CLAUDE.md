@@ -13,9 +13,25 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 
 ## Arbeitsweise
 - Deutsch (Code-Kommentare und Doku ebenfalls).
-- Commits und Pushes nur auf Anweisung.
+- Außerhalb von Kanban-Aufgaben wird erst committet und gepusht, wenn der Nutzer es sagt. Kanban-Aufgaben schließt du
+  selbst ab (siehe unten).
 - Der Speicher muss begrenzt bleiben. Anlass für das Projekt war Warp, das mit herdr auf 80 GB RAM wuchs.
   Verlauf deshalb immer deckeln (Kern: `SCROLLBACK_BYTES`, Ansicht: xterm `scrollback`).
+
+## Abschluss von Kanban-Aufgaben (dieses Repo)
+Ist eine Kanban-Aufgabe im Worktree (`.worktrees/…`, Branch `ai-cockpit/…`) fertig, schließe sie ohne Rückfrage ab:
+1. Review aller Änderungen des Branches (`git diff main...HEAD`): Fehler, Randfälle, Sicherheit, Speicherbegrenzung.
+2. Gefundene Probleme beheben, dann testen: `npx tsc --noEmit`, `npx vite build`, bei Änderungen im Kern
+   `cd src-tauri && cargo test`. Schlägt etwas fehl, erst beheben.
+3. Doku nachziehen (`docs/ROADMAP.md`, ggf. `docs/BEDIENUNG.md`, `docs/ARCHITEKTUR.md`) und auf dem Branch committen.
+4. `main` in den Branch holen (`git merge main`), Konflikte so lösen, dass beide Seiten erhalten bleiben, erneut testen
+   und committen.
+5. Im Haupt-Repository (Pfad aus der Startnachricht, dort ist `main` ausgecheckt) den Branch zusammenführen
+   (`git merge --no-ff <branch>`) und `main` nach `origin` pushen.
+6. Kurz zusammenfassen: Ergebnis des Reviews, was getestet wurde, was offen bleibt.
+
+Abbrechen und nachfragen (AskUserQuestion), wenn im Haupt-Repository nicht `main` ausgecheckt ist, dort nicht
+committete Änderungen liegen, die das Zusammenführen berühren, oder der Push abgelehnt wird. Kein `--force`.
 
 ## Aufbau
 | Pfad | Inhalt |
@@ -24,11 +40,14 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src-tauri/src/store.rs` | Projektbaum (Gruppen/Projekte), JSON-Speicherung |
 | `src-tauri/src/archive.rs` | Archiv: Einträge, Fälligkeit, Claude im Hintergrund fragen (`--fork-session --no-session-persistence`) |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter (jede Minute: Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht, Zusammenführen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben: Worktree in `<repo>/.worktrees/`, Sitzung mit Aufgabe als Startnachricht (Abschluss regelt das Projekt selbst) |
+| `src-tauri/src/workflow.rs` | Abschluss-Workflow des Projekts erkennen (CLAUDE.md/AGENTS.md … nach Commit, Zusammenführen, Push durchsuchen); Hinweis beim Aufgabenstart |
 | `src-tauri/src/update.rs` | Aktualisieren per Button: macOS aus dem Quellcode (Fingerabdruck `source_hash.rs`, bauen, Paket tauschen); Windows über GitHub-Releases (Installer laden, still installieren); neu starten |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows (Shell/`claude`, Hook-Befehl, `--hook`-Modus); Gegenstück `src/platform.ts` |
 | `src-tauri/src/indicators.rs` | Menüleiste (◆ ?Rückfragen ⟳arbeiten ✓fertig + Sitzungsmenü) und Dock-Zahl |
+| `src-tauri/src/drives.rs` | Externe Laufwerke: am Pfad erkennen, getrennte Projekte ausblenden, wartende Sitzungen beim Anschließen fortsetzen (Wächter alle 3 s) |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |
+| `src-tauri/src/processes.rs`, `src/SessionProcesses.tsx` | Dev-Server/Browser einer Sitzung (über `AI_COCKPIT_SESSION` in der Umgebung, Ports per `lsof`) auf den Kanban-Karten, beenden per ✕ |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage (⌘V im Terminal) als Temp-Datei ablegen, Pfad wird eingefügt (`TerminalView.tsx`) |
 | `src-tauri/src/remote.rs`, `src/RemoteSettings.tsx` | Fernsteuerung vom Smartphone: Koppeln per QR, Aufträge beim Relay abholen, Ende-zu-Ende-verschlüsselt (Krypto-Gegenstück `relay/public/crypto.js`) |
 | `relay/` | Relay-Server (Node, keine Abhängigkeiten) + Web-App fürs Handy; Betrieb/Sicherheit: `relay/README.md` |
@@ -38,8 +57,9 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ (Bereich → Name → Ordner → Zusammenfassung) |
 | `src/themes.ts` | Farbschemata (je hell + dunkel, inkl. 16 Terminalfarben) – neues Schema hier ergänzen |
 | `src/theme.ts` | Einstellungen Farbschema + Erscheinungsbild (System/Hell/Dunkel), CSS-Variablen, xterm-Farben |
+| `src-tauri/src/logo.rs`, `src/ProjectIcon.tsx` | Projektlogo aus den Ordnern (oder selbst gewählt) als Symbol, sonst Monogramm |
 | `src/colors.ts`, `src/ColorPicker.tsx` | Projektfarben (feste Palette, Vererbung vom Ordner) und Farbauswahl |
-| `src/Icons.tsx` | SVG-Symbole der Oberfläche (statt Emojis) – neues Symbol hier ergänzen; App-Symbol: `src-tauri/icons/app-icon.svg` |
+| `src/Icons.tsx` | SVG-Symbole der Oberfläche (statt Emojis) – neues Symbol hier ergänzen; App-Symbol: `src-tauri/icons/app-icon.svg` (macOS) + `app-icon-windows.svg`, Größen erzeugt `scripts/icons.sh` |
 | `src/SettingsDialog.tsx` | Einstellungsdialog (⚙ unten links oder ⌘,) |
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/ArchiveDialog.tsx`, `src/ArchivePanel.tsx` | Archivieren mit Wiedervorlage/Prüfauftrag/Vorschlag; Anzeige „Meldet sich“ und Archiv |
@@ -56,7 +76,7 @@ Persönliche Hinweise einzelner Entwickler gehören in `CLAUDE.local.md` (wird n
 source ~/.cargo/env
 npm run app:dev     # Entwicklungsversion „AI-Cockpit (dev)“ (eigene Kennung/Daten, s. u.)
 npm run app:build   # Produktivversion bauen → src-tauri/target/release/bundle/macos/AI-Cockpit.app
-cd src-tauri && cargo check   # cargo test: Statuserkennung, Archiv, Worktrees
+cd src-tauri && cargo check   # cargo test: Statuserkennung, Archiv, Worktrees, Workflow-Prüfung
 npx tsc --noEmit
 npm run app:build:windows   # nur unter Windows: Installer bauen
 ```

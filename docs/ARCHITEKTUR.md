@@ -29,8 +29,11 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
+| `src-tauri/src/drives.rs` | Externe Laufwerke: Erkennung am Pfad (`volume_of`), `usable_folders` (Fehler bei getrenntem Arbeitsverzeichnis, weitere Ordner werden weggelassen), Befehl `drive_status`, Wächter alle 3 s (nur Einhängepunkte) → `drives-changed`, setzt wartende Sitzungen fort |
+| `src-tauri/src/processes.rs` / `src/SessionProcesses.tsx` | Hintergrundprozesse einer Sitzung (Dev-Server mit Port, Browser): Befehle `session_processes(ids)` und `stop_session_process(sessionId, pid)` / Abfrage alle 5 s, Marken auf der Karte, Zeile „Läuft nebenher“ in der Aufgabe |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
-| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Abschließen (Review + Doku → Zusammenführen → Push), Nur zusammenführen (Doku → Zusammenführen), Verwerfen |
+| `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Sitzung mit Aufgabe als Startnachricht, Verwerfen (kein Zusammenführen mehr) |
+| `src-tauri/src/workflow.rs` | Abschluss-Workflow eines Projekts erkennen (`check_workflow`): Vorgabedateien lesen, Commit/Zusammenführen/Push per Stichwort prüfen |
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows: Shell bzw. `claude`-Programm, Persönlicher Ordner, Hook-Befehl, `--hook`-Modus |
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
@@ -47,6 +50,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/RemoteSettings.tsx` | Abschnitt „Smartphone“ in den Einstellungen: Relay-Adresse, Koppeln, Geräte |
 | `relay/` | Relay-Server (`server.mjs`, Node ohne Abhängigkeiten), Web-App fürs Handy (`public/`, Krypto in `public/crypto.js`), Tests, Docker; Betrieb und Sicherheitsmodell in `relay/README.md` |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
+| `src-tauri/src/logo.rs` / `src/ProjectIcon.tsx` | Projektlogo: Suche in den Ordnern bzw. eigenes Bild, Befehl `project_logo` liefert eine Data-URL (max. 512 KB, nur Bildendungen, im Hintergrund-Thread; freie Suche bis Tiefe 3 und höchstens 3000 Einträge, ohne Symlink-Ordner) / Anzeige mit Zwischenspeicher, sonst Monogramm |
 | `src/colors.ts` / `src/ColorPicker.tsx` | Farbmarkierung: feste Palette (unabhängig vom Farbschema), Vererbung vom Ordner (`effectiveColor`) / Farbfelder und Rechtsklick-Auswahl |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src/theme.ts` / `src/themes.ts` | Einstellungen anwenden (CSS-Variablen, xterm-Farben) / Farbschemata |
@@ -67,7 +71,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 
 | Datei | Inhalt |
 |---|---|
-| `projects.json` | Projektbaum (je Knoten optional `color`, Schlüssel aus `src/colors.ts`) |
+| `projects.json` | Projektbaum (je Knoten optional `color`, Schlüssel aus `src/colors.ts`; bei Projekten optional `logo`, Pfad zu einem selbst gewählten Bild) |
 | `settings.json` | Einstellungen der Oberfläche (Farbschema, Erscheinungsbild, Mitteilungen). Der Kern speichert nur und verteilt. |
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
@@ -78,7 +82,8 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 
 Nur Bequemlichkeiten liegen im `localStorage` der Oberfläche: eine Kopie der Einstellungen (gegen Aufblitzen beim
 Start) und die gewählte Ansicht (Liste/Kanban) je Projekt (Gesamtübersicht unter dem Schlüssel `__overview__`) sowie das
-zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
+zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht und die zuletzt gewählte Sitzung je Projekt
+(`ai-cockpit.lastSession`, genutzt von `selectNode` in `App.tsx` beim Klick auf ein Projekt).
 
 ## Sitzungen und Status
 
@@ -130,6 +135,28 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
 - **Neustart:** Beim Beenden speichert `kill_all` die offenen Sitzungen in `sessions.json`, beim Start setzt
   `resume_saved_sessions` sie fort (Claude mit `--resume`, sofern das Gespräch gespeichert ist).
 
+## Externe Laufwerke
+
+Nichts wird gespeichert: Ob ein Projekt extern ist, folgt aus seinen Ordnern (`drives.rs`). Mac: `/Volumes/<Name>`,
+außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%SystemDrive%` oder UNC-Pfad; Linux:
+`/media`, `/run/media`, `/mnt`. „Getrennt“ heißt: der Einhängepunkt fehlt. Maßgeblich ist das Arbeitsverzeichnis
+(erster Ordner); fehlen nur weitere Ordner, startet die Sitzung ohne sie (`usable_folders`).
+
+- **Fortsetzen nach Neustart:** `resume_saved_sessions` stellt Sitzungen mit getrenntem Laufwerk zurück
+  (`Sessions::park`). Sie bleiben in `sessions.json` (`save` schreibt sie mit) und gehen nicht verloren. Kommt ein
+  Laufwerk wieder, ruft der Wächter `resume_parked_sessions` auf – bei jeder Änderung des Laufwerksstands, auch in
+  seiner ersten Runde (falls das Laufwerk zwischen App-Start und Wächter angeschlossen wurde); noch nicht erreichbare
+  werden erneut zurückgestellt.
+- **Windows-Pfade** mit `\\?\`-Präfix (z. B. aus `canonicalize`) werden vor der Erkennung normalisiert.
+- **Starten:** `start_session`, `start_temp_terminal`, `start_task`, `restore_archive` melden „Das Laufwerk … ist
+  nicht verbunden“. Prüfaufträge (`run_check`) werden still übersprungen und eine Minute später erneut versucht.
+- **Oberfläche:** `drive_status` liefert nur Projekte mit externen Ordnern (`external`, `offline`, `volumes`,
+  `missing`, `waitingSessions`). `Sidebar` blendet getrennte Projekte aus (Einstellung `hideOffline`, Standard an;
+  das ausgewählte bleibt sichtbar), ebenso Ordner, die nur noch ausgeblendete Einträge enthalten.
+- **Logos:** Ändert sich die Menge fehlender Laufwerke, ruft `App.tsx` `refreshProjectLogos()` auf, damit Logos
+  von wieder angeschlossenen Laufwerken erscheinen (bei getrenntem Laufwerk zeigt `ProjectIcon` das Monogramm).
+- Laufende Sitzungen werden beim Abziehen nicht beendet.
+
 ## Archiv und Wiedervorlage
 
 - **Archivieren** speichert den Eintrag (Titel, Projekt, Claude-ID, eigene Ordner, Plan) und beendet die Sitzung.
@@ -163,33 +190,45 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
   (`git worktree add <pfad> <branch>` statt `-b`), sodass Commits darauf erhalten bleiben.
 - **Nicht auf dem Haupt-Thread:** Alle Kanban-Befehle mit Git-Aufrufen sind `async` und laufen über `off_main`
   (`tauri::async_runtime::spawn_blocking`). Synchrone Tauri-Befehle laufen sonst auf dem Haupt-Thread und frieren
-  das Fenster ein, solange Git arbeitet (Windows: „Keine Rückmeldung“). `TASK_OPS` (Mutex) serialisiert Starten,
-  Abschließen/Zusammenführen, Konflikte lösen und Löschen; `start`/`request` selbst nehmen es nicht (kein Deadlock).
+  das Fenster ein, solange Git arbeitet (Windows: „Keine Rückmeldung“). `TASK_OPS` (Mutex) serialisiert Starten
+  und Löschen; `start` selbst nimmt es nicht (kein Deadlock).
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
-  `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Nur dann zeigt die
-  Karte „Nur zusammenführen“.
-- **Nur zusammenführen** (`merge_task`, früher „Übernehmen“): läuft wie „Abschließen“ (gemeinsam über `request`, siehe unten), nur mit
-  `task.finishMode = merge` und `merge_prompt`: Claude dokumentiert die Sitzung nach den Vorgaben des Projekts
-  (`DOC_INSTRUCTION`, steckt auch in `finish_prompt`) und committet. Danach ruft `complete` das eigentliche `merge`,
-  aber ohne `push`.
-- **`merge`** (intern): bricht ab bei nicht committeten Änderungen im Worktree oder ohne neue Commits; sonst
-  `git merge --no-ff` in den aktuellen Branch des Haupt-Repos (bei Fehler `git merge --abort`), danach Sitzung
-  beenden, `git worktree remove`, `git branch -d`. Konflikte (`git diff --name-only --diff-filter=U` vor dem Abbruch)
-  kommen als Fehler `MERGE_CONFLICT:<Dateien je Zeile>`; andere Fehler mit stdout und stderr (Git meldet Konflikte
-  auf stdout). `complete` speichert die Dateien in `task.conflicts`; die Karte zeigt dann „Konflikte lösen“ →
-  `resolve_conflicts` (leert `conflicts`): `start_task` (fortsetzen), ein Thread wartet bis Status `waiting`
-  (max. 10 min, nie bei Rückfrage) und schreibt `conflict_prompt` (`git merge <ziel>`, lösen, committen) plus Enter ins Terminal.
-- **Abschließen** (`finish_task` → `request`): setzt `task.finish = requested`, `finishMode = complete` und schickt
-  `finish_prompt` (Review gegen `git diff <base>...HEAD`, beheben, dokumentieren, committen; einzeilig) an Claude: bei laufender, wartender Sitzung per
-  `type_into` (bracketed paste, Enter 400 ms später), sonst beim Fortsetzen als Startnachricht (`claude --resume … -- <text>`).
-  `Sessions::set_status` ruft bei jedem Statuswechsel `tasks::on_session_status`: `requested` + „arbeitet“ →
-  `reviewing`; `reviewing` + „wartet“ → in eigenem Thread `complete`: `merge` wie oben, danach (nur `complete`) `push`
-  (`git push` bei Upstream, sonst `git push -u origin <ziel>`, ohne Remote nichts; `GIT_TERMINAL_PROMPT=0`).
-  Ohne Worktree nur `state = done`. Fehler landen in `task.finishError` und als Mac-Mitteilung; Sitzungsende während
-  des Abschlusses bricht ihn ab. `cancel_finish` setzt nur den Stand zurück.
-- **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`.
+  `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Ohne Änderungen
+  zeigt die Karte „keine offenen Änderungen“; die Löschen-Rückfrage warnt nur bei Änderungen vor Datenverlust.
+- **Abschluss:** macht das Cockpit nicht (mehr). Das frühere „Abschließen“/„Nur zusammenführen“ (`finish_task`,
+  `merge_task`, `resolve_conflicts`, `on_session_status`, `push`) wurde am 03.12.2026 ausgebaut: Jedes Projekt
+  regelt Commit, Zusammenführen und Push in seinen Vorgaben für Claude. `task_prompt` nennt dafür Branch,
+  Ausgangs-Branch und Pfad des Haupt-Repos und bittet, den Worktree nicht selbst zu entfernen. Das Feld `merged`
+  bleibt nur zur Anzeige älterer Aufgaben; alte Felder (`finish`, `finishMode`, `finishError`, `conflicts`) in
+  `tasks.json` ignoriert serde beim Laden.
+- **Workflow-Prüfung** (`workflow.rs`, Befehl `check_workflow(projectId)`, im Hintergrund per `spawn_blocking`):
+  Ohne Git → `complete`. Sonst sammelt `instruction_files` die Vorgabedateien wie Claude Code: `CLAUDE.md` im
+  globalen Ordner (`CLAUDE_CONFIG_DIR` bzw. `~/.claude`), `CLAUDE.md`/`CLAUDE.local.md`/`.claude/CLAUDE.md`/`AGENTS.md`
+  in jedem Projektordner und Repo-Hauptordner samt allen übergeordneten Ordnern, `.claude/commands/*.md` und
+  `.claude/skills/*/SKILL.md` des Projekts, dazu `@pfad.md`-Einbindungen (bis drei Ebenen). `analyze` prüft je Schritt
+  (`commit`, `merge` inkl. „zusammenführen“/„Pull Request“, `push`; wortweise per `mentions`, damit „Commitment“ nicht
+  zählt) je Absatz bzw. Listenpunkt (`units`: umbrochene Sätze bleiben zusammen, Tabellenzeilen werden übersprungen):
+  Treffer ohne Einschränkung → `found`; nur Treffer mit Einschränkung (Wörter wie „nicht“, „nie“, „never“, „not“; Wendungen wie „nur auf“, „only when“)
+  → `restricted` mit Zeile und Datei; sonst `missing`. Dateien über 512 KB werden übersprungen.
+  Die Oberfläche (`workflowOk` in `KanbanBoard.tsx`) ruft das vor dem **ersten** Start einer Aufgabe (`state = open`)
+  auf und zeigt bei `!complete` einen `ask`-Dialog (`workflowHint`: fehlende/eingeschränkte Schritte, Vorschlag für
+  `<repo>/CLAUDE.md`). „Trotzdem starten“ merkt sich das Projekt bis zum Neustart der App (Modul-`Set`); Fehler der
+  Prüfung blockieren den Start nicht.
+- **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`. Vorher beendet die
+  Oberfläche noch laufende Hintergrundprozesse der Aufgabe (siehe unten).
+- **Hintergrundprozesse** (`processes.rs`, nur macOS): Zuordnung über die Umgebungsvariable `AI_COCKPIT_SESSION`,
+  die jeder aus der Sitzung gestartete Prozess erbt – auch solche mit Elternprozess 1 (Hintergrund-Shells von Claude,
+  `cmd &`), die man über den Prozessbaum nicht mehr fände. Ablauf je Abfrage: `ps -axww -o pid,ppid,pgid,comm`,
+  `ps -axww -o pid,args` und `ps -axwwE -o pid,args` (mit Umgebung; nur der Teil **nach** den Argumenten zählt, damit
+  ein `grep AI_COCKPIT_SESSION=…` nicht trifft), dann `lsof -nP -iTCP -sTCP:LISTEN -a -p <pids> -F pn` für die Ports.
+  Sichtbar sind Prozesse mit LISTEN-Port (`server`) und Browser-Hauptprozesse (`browser`, Liste `BROWSERS`); Prozesse
+  unter einem Browser (Helper, crashpad), die Sitzung selbst und `claude` fallen weg. Anzeigename: Programm, bei
+  Interpretern (`node`, `dotnet`, `python` …) plus Skript. Zusammen etwa 0,1–0,4 s, deshalb `spawn_blocking`.
+  **Beenden** prüft die Zugehörigkeit neu und schickt `SIGTERM` an die ganze Prozessgruppe, wenn alle ihre Mitglieder
+  zur Sitzung gehören oder keine lesbare Umgebung haben (zsh überschreibt sie) und weder Claude noch das Cockpit
+  darin sind; sonst nur an den Prozess. Windows: liefert noch nichts (Umgebung fremder Prozesse ist dort nicht einfach lesbar).
 
 ## Anzeige außerhalb des Fensters
 
@@ -333,6 +372,7 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
 | `archive-changed` | Archiv geändert (auch „prüft gerade“) |
 | `tasks-changed` | Aufgaben geändert |
 | `remote-changed` | Fernsteuerung: Gerät gekoppelt/entfernt, Verbindungsfehler, Einstellungen |
+| `drives-changed` | Externes Laufwerk kam/ging, oder Projekte gespeichert (Ordner können extern geworden sein) |
 | `focus-session` / `show-overview` | Klick im Menüleisten-Menü |
 | `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |
 
@@ -341,7 +381,9 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
 `theme.ts` setzt aus der aktiven Variante des Farbschemas elf CSS-Variablen (`--bg`, `--panel`, `--accent` …);
 alle weiteren Farben (Hover, Auswahl, Buttons) leitet `App.css` per `color-mix` ab. Bei „System“ folgt die Variante
 `prefers-color-scheme`, die Titelleiste per `window.setTheme(null)`; bei Hell/Dunkel wird sie fest gesetzt.
-App-Symbol: Quelle `src-tauri/icons/app-icon.svg`; alle Größen (`.icns`, `.ico`, PNGs) erzeugt `npx tauri icon src-tauri/icons/app-icon.svg` (danach die erzeugten Ordner `android/`, `ios/` und `64x64.png` löschen, sie werden nicht gebraucht).
+App-Symbol: zwei Quellen mit demselben Motiv – `src-tauri/icons/app-icon.svg` (macOS: Kachel im macOS-Raster mit Rand und Schatten → `icon.icns`, `icon.png`) und `app-icon-windows.svg` (Windows/Linux: Kachel füllt die Fläche → `icon.ico`, übrige PNGs). Ohne eigene Windows-Variante wirkte das Symbol in Taskleiste, Startmenü und Mitteilungen klein und anders. Alle Größen erzeugt `scripts/icons.sh`; Motiv immer in beiden SVGs gleich ändern. `icon.icns` unterscheidet sich danach oft in ein paar Bytes ohne sichtbaren Unterschied; ohne Motivänderung nicht mit committen.
+
+macOS speichert App-Symbole zwischen (LaunchServices, Mitteilungszentrale). Damit Mitteilungen und Dock nach einem Update nicht das alte Symbol zeigen, melden Update (`update.rs`) und `install.sh` das Paket nach dem Tausch mit `touch` und `lsregister -f` neu an.
 
 Projektfarben sind bewusst **nicht** Teil des Farbschemas: Sie sollen in jedem Schema gleich aussehen. Sitzungs- und
 Archivzeilen bekommen die Farbe als CSS-Variable `--pc` und zeigen sie als Innenschatten-Streifen links (verschiebt das
@@ -353,7 +395,7 @@ Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 1
 ## Tests
 
 ```bash
-cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json, Nutzungsantwort/Anmeldedaten
+cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json, Logo-Suche, Nutzungsantwort/Anmeldedaten
 npx tsc --noEmit             # Typprüfung der Oberfläche
 node relay/test/crypto-compat.mjs   # Verschlüsselung der Web-App; weitere Relay-Tests in relay/README.md
 ```

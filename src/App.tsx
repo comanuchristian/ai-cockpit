@@ -15,6 +15,7 @@ import {
   Task,
   statusLabel,
   TreeNode,
+  ProjectDrive,
 } from "./api";
 import { Sidebar } from "./Sidebar";
 import { TerminalView } from "./TerminalView";
@@ -41,9 +42,19 @@ function loadViews(): Record<string, ViewMode> {
     return {};
   }
 }
+/** Zuletzt gewählte Sitzung je Projekt, damit ein Klick aufs Projekt sie gleich wieder zeigt. */
+const LAST_SESSION_KEY = "ai-cockpit.lastSession";
+function loadLastSessions(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_SESSION_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
 import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
+import { ProjectIcon, refreshProjectLogos } from "./ProjectIcon";
 import { effectiveColor } from "./colors";
 import { ColorSwatches } from "./ColorPicker";
 
@@ -88,6 +99,8 @@ export default function App() {
   const update = useUpdate(!windowSessionId);
   const [archive, setArchive] = useState<ArchiveEntry[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
+  /** Projekte mit Ordnern auf externen Laufwerken (siehe drives.rs) */
+  const [drives, setDrives] = useState<Record<string, ProjectDrive>>({});
   const [views, setViews] = useState<Record<string, ViewMode>>(loadViews);
   const setView = (projectId: string, v: ViewMode) => {
     const next = { ...views, [projectId]: v };
@@ -140,6 +153,23 @@ export default function App() {
     };
   }, [temp?.id]);
 
+  // Gewählte Sitzung je Projekt merken (Projekt-ID → Sitzungs-ID).
+  const lastSessionRef = useRef<Record<string, string>>(loadLastSessions());
+  useEffect(() => {
+    const s = sessions.find((x) => x.id === activeSession);
+    if (!s || lastSessionRef.current[s.projectId] === s.id) return;
+    // Einträge gelöschter Projekte fallen beim Schreiben weg, damit die Liste nicht wächst.
+    const next: Record<string, string> = { [s.projectId]: s.id };
+    for (const [pid, sid] of Object.entries(lastSessionRef.current))
+      if (pid !== s.projectId && nodes.some((n) => n.id === pid)) next[pid] = sid;
+    lastSessionRef.current = next;
+    try {
+      localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(lastSessionRef.current));
+    } catch {
+      /* egal */
+    }
+  }, [activeSession, sessions, nodes]);
+
   // Für Ereignis-Handler, die nur einmal angemeldet werden
   const activeRef = useRef(activeSession);
   activeRef.current = activeSession;
@@ -166,6 +196,20 @@ export default function App() {
     const refreshTasks = () => api.listTasks().then(setTasks).catch(() => {});
     refreshTasks();
     const u6 = listen("tasks-changed", refreshTasks);
+    // Ändert sich, welche Laufwerke fehlen, Logos neu suchen: Bei getrenntem Laufwerk war keins zu finden.
+    let lastMissing: string | null = null;
+    const refreshDrives = () =>
+      api
+        .driveStatus()
+        .then((d) => {
+          const missing = JSON.stringify(Object.values(d).flatMap((x) => x.missing).sort());
+          if (lastMissing !== null && missing !== lastMissing) refreshProjectLogos();
+          lastMissing = missing;
+          setDrives(d);
+        })
+        .catch(() => {});
+    refreshDrives();
+    const u7 = listen("drives-changed", refreshDrives);
     // Klick auf eine Wiedervorlage im Menüleisten-Menü
     const u5 = listen("show-overview", () => setSelectedId(null));
     const u1 = listen("sessions-changed", refreshSessions);
@@ -184,6 +228,7 @@ export default function App() {
       u4.then((u) => u());
       u5.then((u) => u());
       u6.then((u) => u());
+      u7.then((u) => u());
       clearInterval(t);
     };
   }, [refreshSessions]);
@@ -211,6 +256,20 @@ export default function App() {
   };
 
   const selected = nodes.find((n) => n.id === selectedId) ?? null;
+
+  /** Projekt/Ordner wählen. Bei einem Projekt gleich dessen zuletzt gewählte Sitzung zeigen,
+   *  sonst die erste. Ohne Sitzungen bleibt die bisherige Ansicht stehen.
+   *  `showSession = false` (Rechtsklick-Menü): nur auswählen, Sitzung nicht wechseln. */
+  const selectNode = (id: string | null, showSession = true) => {
+    setSelectedId(id);
+    if (!showSession) return;
+    const node = nodes.find((n) => n.id === id);
+    if (node?.kind !== "project") return;
+    const own = sessions.filter((s) => s.projectId === node.id);
+    const last = own.find((s) => s.id === lastSessionRef.current[node.id]);
+    const pick = last ?? own[0];
+    if (pick) setActiveSession(pick.id);
+  };
 
   const addNode = (kind: "group" | "project", parentId: string | null): string | void => {
     if (kind === "project") {
@@ -396,8 +455,14 @@ export default function App() {
       <div className="idle-hint">
         <div className="idle-title"><Icon name="sleep" /> Seit über einem Tag nicht angefasst – archivieren?</div>
         {list.map((s) => (
-          <div key={s.id} className="idle-row">
-            <span className="idle-name" title={nodePath(nodes, s.projectId)}>
+          <div key={s.id} className={"idle-row" + (activeSession === s.id ? " active" : "")}>
+            {/* Klick zeigt die Sitzung rechts im Terminalbereich – kurz ansehen, bevor man entscheidet. */}
+            <span
+              className="idle-name"
+              role="button"
+              title={`${nodePath(nodes, s.projectId)} – zum Ansehen klicken`}
+              onClick={() => setActiveSession(s.id)}
+            >
               {s.title} <span className="muted">· {ago(s.lastActivity)}</span>
             </span>
             <button onClick={() => setArchiveTarget({ session: s })}><Icon name="archive" /> Archivieren …</button>
@@ -561,6 +626,26 @@ export default function App() {
   const setColor = (id: string, color: string | null) =>
     persist(nodes.map((n) => (n.id === id ? { ...n, color } : n)));
 
+  /** Logo selbst wählen (Dateiauswahl) oder zurück zur automatischen Suche in den Ordnern. */
+  const setLogo = async (id: string, choose: boolean) => {
+    let logo: string | null = null;
+    if (choose) {
+      const node = nodes.find((n) => n.id === id);
+      const picked = await open({
+        title: "Logo für das Projekt wählen",
+        defaultPath: node?.folders[0],
+        filters: [{ name: "Bild", extensions: ["svg", "png", "webp", "jpg", "jpeg", "ico"] }],
+      });
+      if (typeof picked !== "string") return;
+      if (!(await api.projectLogo([], picked))) {
+        alert("Das Bild lässt sich nicht als Logo verwenden (zu groß, über 512 KB, oder kein unterstütztes Format).");
+        return;
+      }
+      logo = picked;
+    }
+    persist(nodes.map((n) => (n.id === id ? { ...n, logo } : n)));
+  };
+
   /** Farbauswahl in der Projekt-/Ordneransicht */
   const colorRow = (n: TreeNode) => (
     <div className="color-row">
@@ -695,11 +780,13 @@ export default function App() {
         onUpdate={() => setUpdateOpen(true)}
         nodes={nodes}
         sessions={sessions}
+        drives={drives}
         selectedId={selectedId}
-        onSelect={setSelectedId}
+        onSelect={selectNode}
         onAdd={addNode}
         onRename={(id, name) => persist(nodes.map((n) => (n.id === id ? { ...n, name } : n)))}
         onColor={setColor}
+        onLogo={setLogo}
         onMove={(id, parentId) => persist(nodes.map((n) => (n.id === id ? { ...n, parentId } : n)))}
         onDelete={deleteNode}
       />
@@ -715,7 +802,7 @@ export default function App() {
             tasks={tasks}
             sessions={sessions}
             nodes={nodes}
-            onOpenProject={setSelectedId}
+            onOpenProject={selectNode}
           />
         </section>
       )}
@@ -723,7 +810,8 @@ export default function App() {
         <section className="kanban-area">
           <div className="kanban-top">
             <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
-              <Icon name="project" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+              <ProjectIcon nodes={nodes} id={selected.id} size={20} />{" "}
+              <span className="h-text">{nodePath(nodes, selected.id)}</span>
             </h2>
             {viewToggle(selected)}
           </div>
@@ -789,21 +877,48 @@ export default function App() {
           <>
             <div className="kanban-top">
               <h2 className="with-icon" style={{ color: effectiveColor(nodes, selected.id) ?? undefined }}>
-                <Icon name="project" /> <span className="h-text">{nodePath(nodes, selected.id)}</span>
+                <ProjectIcon nodes={nodes} id={selected.id} size={20} />{" "}
+                <span className="h-text">{nodePath(nodes, selected.id)}</span>
               </h2>
               {viewToggle(selected)}
             </div>
             {colorRow(selected)}
+            <div className="color-row">
+              <span className="muted">Logo</span>
+              <span className="muted logo-hint">
+                {selected.logo ? shortPath(selected.logo) : "automatisch aus den Ordnern, sonst Anfangsbuchstaben"}
+              </span>
+              <button onClick={() => setLogo(selected.id, true)}><Icon name="image" /> Wählen …</button>
+              {selected.logo && (
+                <button title="Logo wieder automatisch in den Ordnern suchen" onClick={() => setLogo(selected.id, false)}>
+                  <Icon name="undo" /> Automatisch
+                </button>
+              )}
+            </div>
+            {drives[selected.id]?.offline && (
+              <div className="drive-banner">
+                <Icon name="drive" />
+                <span>
+                  Laufwerk „{drives[selected.id].missing.join("“, „")}“ ist nicht verbunden. Schließ es an, dann
+                  geht es hier weiter
+                  {drives[selected.id].waitingSessions > 0 &&
+                    ` – ${drives[selected.id].waitingSessions} Sitzung(en) werden dann fortgesetzt`}
+                  .
+                </span>
+              </div>
+            )}
             <div className="actions">
               <button
                 className="primary"
                 title="Neue KI-Sitzung im Arbeitsverzeichnis des Projekts (derzeit mit Claude Code)"
+                disabled={drives[selected.id]?.offline}
                 onClick={() => startSession(selected, "claude")}
               >
                 <Icon name="play" /> Sitzung starten
               </button>
               <button
                 title="Dauerhaftes Terminal: eigene Sitzung wie ein Chat, bleibt in der Liste und wird nach einem Neustart wieder geöffnet"
+                disabled={drives[selected.id]?.offline}
                 onClick={() => startSession(selected, "shell")}
               >
                 <Icon name="terminal" /> Terminal

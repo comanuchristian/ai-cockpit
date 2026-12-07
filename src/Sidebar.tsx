@@ -1,20 +1,27 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { UsagePanel } from "./UsagePanel";
-import { TreeNode, SessionInfo, isDescendant } from "./api";
+import { TreeNode, SessionInfo, ProjectDrive, isDescendant } from "./api";
+import { useSettings } from "./theme";
 import { shortcut } from "./platform";
 import { Icon } from "./Icons";
 import { effectiveColor } from "./colors";
 import { ColorPopover } from "./ColorPicker";
+import { ProjectIcon } from "./ProjectIcon";
 
 interface Props {
   nodes: TreeNode[];
   sessions: SessionInfo[];
+  /** Projekte mit Ordnern auf externen Laufwerken (Id → Stand) */
+  drives: Record<string, ProjectDrive>;
   selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  /** `showSession = false`: nur auswählen, ohne die angezeigte Sitzung zu wechseln (Rechtsklick-Menü). */
+  onSelect: (id: string | null, showSession?: boolean) => void;
   /** Neuer Ordner/neues Projekt; bei einem Ordner kommt dessen Id zurück (zum direkten Umbenennen). */
   onAdd: (kind: "group" | "project", parentId: string | null) => string | void;
   onRename: (id: string, name: string) => void;
   onColor: (id: string, color: string | null) => void;
+  /** Logo eines Projekts selbst wählen (`choose` = Dateiauswahl) bzw. wieder automatisch suchen (`false`) */
+  onLogo: (id: string, choose: boolean) => void;
   onMove: (id: string, parentId: string | null) => void;
   onDelete: (id: string) => void;
   onSettings: () => void;
@@ -51,6 +58,9 @@ export function Sidebar(p: Props) {
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   /** Farbauswahl (aus dem Rechtsklick-Menü „Farbe …“) */
   const [colorMenu, setColorMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** Ausgeblendete Projekte (Laufwerk getrennt) vorübergehend doch zeigen */
+  const [showOffline, setShowOffline] = useState(false);
+  const { hideOffline } = useSettings();
   // Klick auf den Namen eines schon ausgewählten Eintrags startet verzögert das Umbenennen
   // (wie im Finder); ein Doppelklick in dieser Zeit bricht den Zeitgeber ab.
   const renameTimer = useRef<number | null>(null);
@@ -88,6 +98,20 @@ export function Sidebar(p: Props) {
       .sort((a, b) =>
         a.kind !== b.kind ? (a.kind === "group" ? -1 : 1) : a.name.localeCompare(b.name, "de")
       );
+
+  // Projekte auf getrennten Laufwerken ausblenden (das ausgewählte bleibt sichtbar), ebenso
+  // Ordner, in denen nur noch solche Projekte liegen. Leere Ordner bleiben stehen.
+  const offline = (id: string) => !!p.drives[id]?.offline;
+  const hiding = hideOffline && !showOffline;
+  const hidden = (n: TreeNode): boolean => {
+    if (!hiding || n.id === p.selectedId) return false;
+    if (n.kind === "project") return offline(n.id);
+    const kids = children(n.id);
+    return kids.length > 0 && kids.every(hidden);
+  };
+  const hiddenCount = hideOffline
+    ? p.nodes.filter((n) => n.kind === "project" && offline(n.id) && n.id !== p.selectedId).length
+    : 0;
 
   // Sitzungen je Status, inkl. Unterordnern. Terminals melden keinen Status und zählen nicht.
   const count = (id: string, st: SessionInfo["status"]): number =>
@@ -132,6 +156,7 @@ export function Sidebar(p: Props) {
     const isGroup = n.kind === "group";
     const open = !collapsed[n.id];
     const color = effectiveColor(p.nodes, n.id);
+    const drive = isGroup ? undefined : p.drives[n.id];
     return (
       <div key={n.id}>
         <div
@@ -139,7 +164,8 @@ export function Sidebar(p: Props) {
             "tree-row" +
             (p.selectedId === n.id ? " selected" : "") +
             (dragOver === n.id ? " drop-target" : "") +
-            (dragging === n.id ? " dragging" : "")
+            (dragging === n.id ? " dragging" : "") +
+            (drive?.offline ? " offline" : "")
           }
           style={{ paddingLeft: 8 + depth * 14 }}
           draggable={editing !== n.id}
@@ -193,7 +219,7 @@ export function Sidebar(p: Props) {
           onContextMenu={(e) => {
             e.preventDefault();
             cancelRenameTimer();
-            p.onSelect(n.id);
+            p.onSelect(n.id, false);
             setMenu({ id: n.id, x: e.clientX, y: e.clientY });
           }}
         >
@@ -207,7 +233,7 @@ export function Sidebar(p: Props) {
             {isGroup && <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />}
           </span>
           <span className="icon" style={color ? { color } : undefined}>
-            <Icon name={isGroup ? "folder" : "project"} />
+            {isGroup ? <Icon name="folder" /> : <ProjectIcon nodes={p.nodes} id={n.id} />}
           </span>
           {editing === n.id ? (
             <input
@@ -226,9 +252,23 @@ export function Sidebar(p: Props) {
           ) : (
             <span className="name">{n.name}</span>
           )}
+          {drive && (
+            <span
+              className={"drive-mark" + (drive.missing.length ? " missing" : "")}
+              title={
+                drive.offline
+                  ? `Laufwerk „${drive.missing.join("“, „")}“ nicht verbunden`
+                  : drive.missing.length
+                    ? `Externes Laufwerk: ${drive.volumes.join(", ")} – „${drive.missing.join("“, „")}“ nicht verbunden`
+                    : `Externes Laufwerk: ${drive.volumes.join(", ")}`
+              }
+            >
+              <Icon name="drive" size={12} />
+            </span>
+          )}
           <StatusBadges count={(st) => count(n.id, st)} />
         </div>
-        {isGroup && open && children(n.id).map((c) => renderNode(c, depth + 1))}
+        {isGroup && open && children(n.id).filter((c) => !hidden(c)).map((c) => renderNode(c, depth + 1))}
       </div>
     );
   };
@@ -292,8 +332,20 @@ export function Sidebar(p: Props) {
             <Icon name="home" size={13} /> Hier ablegen: oberste Ebene
           </div>
         )}
-        {children(null).map((n) => renderNode(n, 0))}
+        {children(null).filter((n) => !hidden(n)).map((n) => renderNode(n, 0))}
       </div>
+      {hiddenCount > 0 && (
+        <button
+          className="offline-toggle"
+          onClick={() => setShowOffline(!showOffline)}
+          title="Projekte, deren externes Laufwerk gerade nicht angeschlossen ist. Sie erscheinen wieder, sobald es verbunden ist."
+        >
+          <Icon name="drive" size={12} />
+          {showOffline
+            ? `Nicht verbundene ausblenden`
+            : `${hiddenCount} ${hiddenCount === 1 ? "Projekt" : "Projekte"} ausgeblendet (Laufwerk getrennt)`}
+        </button>
+      )}
       {menu && (() => {
         const node = p.nodes.find((n) => n.id === menu.id);
         if (!node) return null;
@@ -313,7 +365,7 @@ export function Sidebar(p: Props) {
             style={{
               left: menu.x,
               // geschätzte Höhe, damit das Menü nicht unten aus dem Fenster ragt
-              top: Math.max(4, Math.min(menu.y, window.innerHeight - 8 - ((isGroup ? 190 : 130) + Math.min(240, (targets.length + 1) * 27)))),
+              top: Math.max(4, Math.min(menu.y, window.innerHeight - 8 - ((isGroup ? 190 : node.logo ? 190 : 160) + Math.min(240, (targets.length + 1) * 27)))),
             }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -335,6 +387,16 @@ export function Sidebar(p: Props) {
               <span className="context-menu-color" style={{ background: effectiveColor(p.nodes, node.id) ?? "transparent" }} />
               Farbe …
             </button>
+            {!isGroup && (
+              <button onClick={pick(() => p.onLogo(node.id, true))}>
+                <Icon name="image" size={13} /> Logo wählen …
+              </button>
+            )}
+            {!isGroup && node.logo && (
+              <button onClick={pick(() => p.onLogo(node.id, false))}>
+                <Icon name="undo" size={13} /> Logo automatisch erkennen
+              </button>
+            )}
             {node.parentId && (
               <button onClick={pick(() => move(node.id, parent?.parentId ?? null))}>
                 <Icon name="chevronUp" size={13} /> Eine Ebene höher

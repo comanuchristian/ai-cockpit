@@ -364,6 +364,9 @@ if mv "$dest" "$dest.alt" && ditto "$src" "$dest"; then
 else
   rm -rf "$dest"; mv "$dest.alt" "$dest"
 fi
+# Symbol neu einlesen lassen: Sonst zeigen Mitteilungen und Dock ein altes, zwischengespeichertes Symbol.
+touch "$dest"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dest" 2>/dev/null
 open "$dest"
 "#;
     Command::new("/bin/sh")
