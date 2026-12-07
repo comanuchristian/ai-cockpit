@@ -282,6 +282,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (sonst blieben sie liegen, wenn das Laufwerk zwischen App-Start und erster Prüfung kam); `\\?\C:\…`-Pfade
       unter Windows nicht mehr fälschlich als Netzlaufwerk erkannt (Test ergänzt). Grenze: Wartende Sitzungen
       sind in der Oberfläche nur als Zahl im Projekt-Hinweis sichtbar und lassen sich nicht einzeln beenden.
+      Review nach Zusammenführen mit main (07.12.): Projektlogos auf dem Laufwerk werden neu gesucht, sobald sich
+      ändert, welche Laufwerke fehlen (vorher Monogramm bis zum nächsten Fensterfokus nach ≥ 1 min). Nicht bei jedem
+      `drives-changed`, weil das auch bei jedem Speichern des Projektbaums kommt.
       **Noch offen:** mit echtem USB-Stick in `npm run app:dev` ausprobieren (geprüft: `cargo test`, `tsc`);
       Windows-Test; Netzlaufwerke, die beim Abfragen hängen, sind nicht abgefangen.
 
