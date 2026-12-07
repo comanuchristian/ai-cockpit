@@ -9,6 +9,11 @@
 //   PUT    /api/status/:box/:dev      Cockpit legt den Stand für ein Gerät ab, braucht das Token
 //   GET    /api/status/:box/:dev      Handy liest seinen Stand
 //   DELETE /api/status/:box/:dev      Cockpit entfernt ein Gerät, braucht das Token
+//   PUT    /api/push/:box/:dev        Cockpit hinterlegt das Push-Token eines Geräts, braucht das Token
+//   POST   /api/push/:box/:dev        Cockpit schickt eine verschlüsselte Mitteilung, braucht das Token
+//   GET    /api/plan/:box             Cockpit fragt seinen Tarif ab (plans.mjs), braucht das Token
+//   GET    /api/plan/:box/portal      Link ins Kundenportal (Abo verwalten), braucht das Token
+//   POST   /api/paddle/webhook        Abo-Änderungen von Paddle (signiert)
 //
 // Postfach = base64url(SHA-256(Token)). Der Server speichert kein Token, er prüft nur den Hash.
 // Ohne Abhängigkeiten, Node ≥ 20. Einstellungen per Umgebung: PORT, DATA_DIR,
@@ -19,6 +24,8 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { promises as fs, createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as plans from "./plans.mjs";
+import { deliver, validRegistration, pushAvailable } from "./push.mjs";
 
 const PORT = Number(process.env.PORT || 8787);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -33,6 +40,8 @@ const MESSAGE_TTL = 7 * 24 * 3600 * 1000; // Aufträge verfallen nach 7 Tagen
 const BOX_TTL = 90 * 24 * 3600 * 1000; // ungenutzte Postfächer nach 90 Tagen weg
 const MAX_WAIT = 30; // Sekunden Long-Polling
 const RATE = 300; // Anfragen je Minute und IP
+const MAX_PUSH_ENV = 4096; // eine Mitteilung (Apple erlaubt 4 KB je Push)
+const PUSH_PER_HOUR = 120; // Mitteilungen je Postfach und Stunde
 
 const BOX_RE = /^[A-Za-z0-9_-]{43}$/;
 const DEV_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -147,8 +156,38 @@ function limited(req) {
   return ++h.n > RATE;
 }
 
+// Mitteilungen je Postfach und Stunde begrenzen
+const pushCount = new Map();
+function pushLimited(box) {
+  const hour = Math.floor(Date.now() / 3600000);
+  const c = pushCount.get(box);
+  if (!c || c.hour !== hour) {
+    pushCount.set(box, { hour, n: 1 });
+    return false;
+  }
+  return ++c.n > PUSH_PER_HOUR;
+}
+
+/** Universal Links (iOS): Kopplungs-Links /pair öffnen die App. APPLE_APP_IDS = „TEAM.bundle“, kommagetrennt. */
+function appleAssociation() {
+  const ids = (process.env.APPLE_APP_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return { applinks: { details: ids.length ? [{ appIDs: ids, components: [{ "/": "/pair" }] }] : [] } };
+}
+
+/** App Links (Android). ANDROID_PACKAGE, ANDROID_CERT_SHA256 (Fingerabdrücke, kommagetrennt). */
+function androidLinks() {
+  const prints = (process.env.ANDROID_CERT_SHA256 || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!prints.length) return [];
+  return [
+    {
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: { namespace: "android_app", package_name: process.env.ANDROID_PACKAGE || "de.comanu.aicockpit", sha256_cert_fingerprints: prints },
+    },
+  ];
+}
+
 async function api(req, res, parts, url) {
-  const [, kind, box, sub] = parts; // ["api", "inbox"|"status", box, id|dev]
+  const [, kind, box, sub] = parts; // ["api", "inbox"|"status"|"push"|"plan", box, id|dev|"portal"]
   if (!BOX_RE.test(box || "")) return send(res, 400, { error: "Ungültiges Postfach" });
 
   if (kind === "inbox") {
@@ -210,6 +249,12 @@ async function api(req, res, parts, url) {
     if (req.method === "PUT") {
       const env = JSON.parse(await readBody(req, MAX_STATUS));
       if (!validEnvelope(env) || env.dev !== sub) return send(res, 400, { error: "Ungültiges Paket" });
+      if (!(await fs.stat(file).catch(() => null))) {
+        // Neues Gerät: Grenze des Tarifs prüfen
+        const { devices } = await plans.planOf(box);
+        const have = (await fs.readdir(boxDir(box)).catch(() => [])).filter((n) => /^status-.*\.json$/.test(n)).length;
+        if (have >= devices) return send(res, 402, { error: `Höchstens ${devices} Gerät(e) in diesem Tarif` });
+      }
       await touch(box);
       await fs.writeFile(file + ".tmp", JSON.stringify(env));
       await fs.rename(file + ".tmp", file);
@@ -217,16 +262,62 @@ async function api(req, res, parts, url) {
     }
     if (req.method === "DELETE") {
       await fs.rm(file, { force: true });
+      await fs.rm(path.join(boxDir(box), `push-${sub}.json`), { force: true });
       return send(res, 204);
     }
     return send(res, 405, { error: "Nicht erlaubt" });
+  }
+
+  if (kind === "push") {
+    if (!DEV_RE.test(sub || "")) return send(res, 400, { error: "Ungültiges Gerät" });
+    if (!authorized(req, box)) return send(res, 401, { error: "Nicht berechtigt" });
+    const file = path.join(boxDir(box), `push-${sub}.json`);
+    if (req.method === "PUT") {
+      const reg = JSON.parse(await readBody(req, 8192));
+      if (!validRegistration(reg)) return send(res, 400, { error: "Ungültige Registrierung" });
+      await touch(box);
+      await fs.writeFile(file, JSON.stringify({ platform: reg.platform, token: reg.token, sandbox: !!reg.sandbox }));
+      return send(res, 204);
+    }
+    if (req.method === "DELETE") {
+      await fs.rm(file, { force: true });
+      return send(res, 204);
+    }
+    if (req.method === "POST") {
+      const { env } = JSON.parse(await readBody(req, MAX_PUSH_ENV + 512));
+      if (!validEnvelope(env) || env.dev !== sub || JSON.stringify(env).length > MAX_PUSH_ENV) {
+        return send(res, 400, { error: "Ungültige Mitteilung" });
+      }
+      if (!(await plans.planOf(box)).push) return send(res, 402, { error: "Mitteilungen sind in diesem Tarif nicht enthalten" });
+      if (pushLimited(box)) return send(res, 429, { error: "Zu viele Mitteilungen" });
+      let reg;
+      try {
+        reg = JSON.parse(await fs.readFile(file, "utf8"));
+      } catch {
+        return send(res, 404, { error: "Gerät hat keine Mitteilungen eingeschaltet" });
+      }
+      const r = await deliver(reg, box, env);
+      if (r.gone) await fs.rm(file, { force: true });
+      return r.ok ? send(res, 202, { ok: true }) : send(res, r.gone ? 410 : 502, { error: r.error || "Zustellung fehlgeschlagen" });
+    }
+    return send(res, 405, { error: "Nicht erlaubt" });
+  }
+
+  if (kind === "plan") {
+    if (!authorized(req, box)) return send(res, 401, { error: "Nicht berechtigt" });
+    if (req.method !== "GET") return send(res, 405, { error: "Nicht erlaubt" });
+    if (sub === "portal") {
+      const url = await plans.portalUrl(box);
+      return url ? send(res, 200, { url }) : send(res, 404, { error: "Kein Abo" });
+    }
+    return send(res, 200, { ...(await plans.describe(box)), pushPlatforms: pushAvailable });
   }
   return send(res, 404, { error: "Unbekannt" });
 }
 
 async function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
-  if (rel === "/" || rel === "") rel = "/index.html";
+  if (rel === "/" || rel === "" || rel === "/pair") rel = "/index.html";
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC + path.sep)) return send(res, 404, "Nicht gefunden");
   try {
@@ -253,6 +344,12 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://relay");
     const parts = url.pathname.split("/").filter(Boolean);
     if (url.pathname === "/healthz") return send(res, 200, "ok");
+    if (url.pathname === "/.well-known/apple-app-site-association") return send(res, 200, appleAssociation());
+    if (url.pathname === "/.well-known/assetlinks.json") return send(res, 200, androidLinks());
+    if (url.pathname === "/api/paddle/webhook" && req.method === "POST") {
+      // Rohtext nötig: Die Signatur gilt für den Rumpf genau so, wie er ankommt
+      return send(res, await plans.webhook(req.headers, await readBody(req, 256 * 1024)), {});
+    }
     if (parts[0] === "api") return await api(req, res, parts, url);
     if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "Nicht erlaubt");
     return await serveStatic(req, res, url);
@@ -287,9 +384,11 @@ async function cleanup() {
     } catch {}
   }
   hits.clear();
+  pushCount.clear();
 }
 
 await fs.mkdir(DATA, { recursive: true });
+await plans.init(DATA);
 setInterval(cleanup, 3600 * 1000).unref();
 cleanup();
 server.requestTimeout = 0; // Long-Polling

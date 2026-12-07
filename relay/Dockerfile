@@ -1,7 +1,7 @@
 # AI-Cockpit Relay – ohne Abhängigkeiten, nur Node.
 FROM node:22-alpine
 WORKDIR /app
-COPY server.mjs ./
+COPY server.mjs plans.mjs push.mjs ./
 COPY public ./public
 ENV PORT=8787 DATA_DIR=/data
 # Datenordner muss dem Benutzer „node“ gehören, sonst kann der Relay nichts ablegen
