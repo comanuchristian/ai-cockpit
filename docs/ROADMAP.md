@@ -287,6 +287,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `drives-changed`, weil das auch bei jedem Speichern des Projektbaums kommt.
       **Noch offen:** mit echtem USB-Stick in `npm run app:dev` ausprobieren (geprüft: `cargo test`, `tsc`);
       Windows-Test; Netzlaufwerke, die beim Abfragen hängen, sind nicht abgefangen.
+- [x] Archivier-Vorschlag ansehen (07.12.): Klick auf den Namen einer zum Archivieren vorgeschlagenen Sitzung
+      („Seit über einem Tag nicht angefasst“) öffnet sie rechts im Terminalbereich, wie ein Klick in der
+      Sitzungsliste; die angesehene Zeile ist hervorgehoben. Ansehen zählt nicht als Eingabe, der Vorschlag bleibt
+      also stehen, bis man archiviert, „Später“ oder „Nie“ wählt. Offen: nur per Typprüfung geprüft.
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).
