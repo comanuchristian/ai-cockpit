@@ -30,6 +30,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
 | `src-tauri/src/drives.rs` | Externe Laufwerke: Erkennung am Pfad (`volume_of`), `usable_folders` (Fehler bei getrenntem Arbeitsverzeichnis, weitere Ordner werden weggelassen), Befehl `drive_status`, Wächter alle 3 s (nur Einhängepunkte) → `drives-changed`, setzt wartende Sitzungen fort |
+| `src-tauri/src/processes.rs` / `src/SessionProcesses.tsx` | Hintergrundprozesse einer Sitzung (Dev-Server mit Port, Browser): Befehle `session_processes(ids)` und `stop_session_process(sessionId, pid)` / Abfrage alle 5 s, Marken auf der Karte, Zeile „Läuft nebenher“ in der Aufgabe |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Sitzung mit Aufgabe als Startnachricht, Verwerfen (kein Zusammenführen mehr) |
 | `src-tauri/src/workflow.rs` | Abschluss-Workflow eines Projekts erkennen (`check_workflow`): Vorgabedateien lesen, Commit/Zusammenführen/Push per Stichwort prüfen |
@@ -210,7 +211,19 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   auf und zeigt bei `!complete` einen `ask`-Dialog (`workflowHint`: fehlende/eingeschränkte Schritte, Vorschlag für
   `<repo>/CLAUDE.md`). „Trotzdem starten“ merkt sich das Projekt bis zum Neustart der App (Modul-`Set`); Fehler der
   Prüfung blockieren den Start nicht.
-- **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`.
+- **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`. Vorher beendet die
+  Oberfläche noch laufende Hintergrundprozesse der Aufgabe (siehe unten).
+- **Hintergrundprozesse** (`processes.rs`, nur macOS): Zuordnung über die Umgebungsvariable `AI_COCKPIT_SESSION`,
+  die jeder aus der Sitzung gestartete Prozess erbt – auch solche mit Elternprozess 1 (Hintergrund-Shells von Claude,
+  `cmd &`), die man über den Prozessbaum nicht mehr fände. Ablauf je Abfrage: `ps -axww -o pid,ppid,pgid,comm`,
+  `ps -axww -o pid,args` und `ps -axwwE -o pid,args` (mit Umgebung; nur der Teil **nach** den Argumenten zählt, damit
+  ein `grep AI_COCKPIT_SESSION=…` nicht trifft), dann `lsof -nP -iTCP -sTCP:LISTEN -a -p <pids> -F pn` für die Ports.
+  Sichtbar sind Prozesse mit LISTEN-Port (`server`) und Browser-Hauptprozesse (`browser`, Liste `BROWSERS`); Prozesse
+  unter einem Browser (Helper, crashpad), die Sitzung selbst und `claude` fallen weg. Anzeigename: Programm, bei
+  Interpretern (`node`, `dotnet`, `python` …) plus Skript. Zusammen etwa 0,1–0,4 s, deshalb `spawn_blocking`.
+  **Beenden** prüft die Zugehörigkeit neu und schickt `SIGTERM` an die ganze Prozessgruppe, wenn alle ihre Mitglieder
+  zur Sitzung gehören oder keine lesbare Umgebung haben (zsh überschreibt sie) und weder Claude noch das Cockpit
+  darin sind; sonst nur an den Prozess. Windows: liefert noch nichts (Umgebung fremder Prozesse ist dort nicht einfach lesbar).
 
 ## Anzeige außerhalb des Fensters
 

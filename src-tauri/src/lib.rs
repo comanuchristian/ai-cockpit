@@ -3,6 +3,7 @@ mod drives;
 mod indicators;
 mod logo;
 mod paste;
+mod processes;
 pub mod platform;
 mod reminders;
 mod sessions;
@@ -19,9 +20,9 @@ use std::sync::Mutex;
 use store::{Node, Store};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
-struct AppState {
+pub(crate) struct AppState {
     store: Mutex<Store>,
-    sessions: Sessions,
+    pub(crate) sessions: Sessions,
     /// Archivierte Sitzungen mit Wiedervorlage (archive.json)
     archive: Mutex<archive::Archive>,
     /// Kanban-Aufgaben aller Projekte (tasks.json)
@@ -360,7 +361,9 @@ pub fn run() {
             update::check_update,
             update::start_update,
             update::install_update,
-            usage::subscription_usage
+            usage::subscription_usage,
+            processes::session_processes,
+            processes::stop_session_process
         ])
         .build(tauri::generate_context!())
         .expect("Fehler beim Starten von AI-Cockpit")
