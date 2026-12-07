@@ -1,5 +1,7 @@
 mod archive;
+mod drives;
 mod indicators;
+mod logo;
 mod paste;
 pub mod platform;
 mod reminders;
@@ -9,6 +11,7 @@ mod store;
 mod tasks;
 mod update;
 mod usage;
+mod workflow;
 
 use sessions::{hook_settings_json, SessionInfo, Sessions, StartOptions};
 use std::path::PathBuf;
@@ -62,10 +65,25 @@ fn get_nodes(state: State<AppState>) -> Vec<Node> {
 }
 
 #[tauri::command]
-fn save_nodes(state: State<AppState>, nodes: Vec<Node>) -> Result<(), String> {
-    let mut store = state.store.lock().unwrap();
-    store.nodes = nodes;
-    store.save(&state.store_path())
+fn save_nodes(app: AppHandle, state: State<AppState>, nodes: Vec<Node>) -> Result<(), String> {
+    {
+        let mut store = state.store.lock().unwrap();
+        store.nodes = nodes;
+        store.save(&state.store_path())?;
+    }
+    // Verknüpfte Ordner können sich geändert haben (extern ja/nein)
+    let _ = app.emit("drives-changed", ());
+    Ok(())
+}
+
+/// Projektlogo als Data-URL (None = keins gefunden, Oberfläche zeigt ein Monogramm).
+/// Async, damit das Durchsuchen der Ordner nicht den Haupt-Thread blockiert.
+#[tauri::command]
+async fn project_logo(folders: Vec<String>, custom: Option<String>) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || logo::project_logo(&folders, custom.as_deref()))
+        .await
+        .ok()
+        .flatten()
 }
 
 #[tauri::command]
@@ -91,6 +109,7 @@ fn start_session(
         .ok_or("Projekt nicht gefunden")?
         .folders
         .clone();
+    let folders = drives::usable_folders(&folders)?;
     let settings_file = state.data_dir.join("claude-hooks.json");
     std::fs::create_dir_all(&state.data_dir).map_err(|e| e.to_string())?;
     std::fs::write(&settings_file, hook_settings_json()).map_err(|e| e.to_string())?;
@@ -138,6 +157,7 @@ fn start_temp_terminal(
             .and_then(|p| state.store.lock().unwrap().project(p).map(|n| n.folders.clone()))
             .unwrap_or_default()
     });
+    let folders = drives::usable_folders(&folders)?;
     state.sessions.start(
         app,
         StartOptions {
@@ -217,8 +237,18 @@ fn open_session_window(app: AppHandle, id: String, title: String) -> Result<(), 
         .map_err(|e| e.to_string())
 }
 
+/// Setzt Sitzungen fort, die auf ein getrenntes Laufwerk gewartet haben (Aufruf aus drives.rs).
+pub(crate) fn resume_parked_sessions(app: &AppHandle) {
+    let parked = app.state::<AppState>().sessions.take_parked();
+    if !parked.is_empty() {
+        resume_saved_sessions(app, parked);
+        let _ = app.emit("sessions-changed", ());
+    }
+}
+
 /// Setzt die beim letzten Beenden offenen Sitzungen fort: Claude mit
-/// `--resume`, Terminals als neue Shell im selben Ordner.
+/// `--resume`, Terminals als neue Shell im selben Ordner. Liegt der Ordner auf einem
+/// getrennten Laufwerk, wartet die Sitzung, bis es wieder verbunden ist.
 fn resume_saved_sessions(app: &AppHandle, saved: Vec<sessions::SavedSession>) {
     let state = app.state::<AppState>();
     let settings_file = state.data_dir.join("claude-hooks.json");
@@ -232,6 +262,10 @@ fn resume_saved_sessions(app: &AppHandle, saved: Vec<sessions::SavedSession>) {
         };
         // Aufgaben aus dem Kanban-Board laufen in ihrem eigenen Worktree weiter.
         let folders = if s.folders.is_empty() { project_folders } else { s.folders.clone() };
+        let Ok(folders) = drives::usable_folders(&folders) else {
+            state.sessions.park(s);
+            continue;
+        };
         let res = state.sessions.start(
             app.clone(),
             StartOptions {
@@ -284,11 +318,14 @@ pub fn run() {
             indicators::setup(app.handle())?;
             resume_saved_sessions(app.handle(), saved);
             reminders::start_watcher(app.handle().clone());
+            drives::start_watcher(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_nodes,
+            drives::drive_status,
             save_nodes,
+            project_logo,
             list_sessions,
             start_session,
             start_temp_terminal,
@@ -318,10 +355,7 @@ pub fn run() {
             tasks::update_task,
             tasks::set_task_state,
             tasks::start_task,
-            tasks::resolve_conflicts,
-            tasks::merge_task,
-            tasks::finish_task,
-            tasks::cancel_finish,
+            workflow::check_workflow,
             tasks::delete_task,
             update::check_update,
             update::start_update,

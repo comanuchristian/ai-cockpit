@@ -11,6 +11,8 @@ export interface TreeNode {
   order: number;
   /** Farbmarkierung (Schlüssel aus colors.ts), fehlt = keine eigene Farbe */
   color?: string | null;
+  /** Selbst gewähltes Logo (Bildpfad), fehlt = automatisch in den Ordnern suchen */
+  logo?: string | null;
 }
 
 export type Status = "starting" | "working" | "waiting" | "needs_input" | "exited";
@@ -87,17 +89,42 @@ export interface Task {
   worktree: string | null;
   branch: string | null;
   baseBranch: string | null;
+  /** Nur ältere Aufgaben: früher vom Cockpit zusammengeführt */
   merged: boolean;
-  /** „Abschließen“/„Nur zusammenführen“ läuft: Auftrag geschickt bzw. Claude arbeitet daran */
-  finish: "requested" | "reviewing" | null;
-  /** complete = Abschließen (Review, zusammenführen, pushen), merge = Nur zusammenführen (dokumentieren, zusammenführen) */
-  finishMode: "complete" | "merge";
-  /** Letzter Fehler beim Abschließen/Nur zusammenführen */
-  finishError: string | null;
-  /** Dateien mit Konflikten beim letzten Zusammenführen (dann „Konflikte lösen“ anbieten) */
-  conflicts: string[];
   /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
   hasChanges: boolean;
+}
+
+/** Laufwerksstand eines Projekts mit Ordnern auf externen Laufwerken (siehe src-tauri/src/drives.rs) */
+export interface ProjectDrive {
+  external: boolean;
+  /** Laufwerk des Arbeitsverzeichnisses getrennt: Projekt nicht nutzbar */
+  offline: boolean;
+  /** Namen der externen Laufwerke des Projekts */
+  volumes: string[];
+  /** Davon gerade getrennt */
+  missing: string[];
+  /** Sitzungen, die nach dem Anschließen fortgesetzt werden */
+  waitingSessions: number;
+}
+
+/** Ein Schritt des Abschluss-Workflows (siehe src-tauri/src/workflow.rs) */
+export interface WorkflowStep {
+  id: "commit" | "merge" | "push";
+  label: string;
+  /** found = beschrieben, restricted = nur eingeschränkt (z. B. „nur auf Anweisung“), missing = fehlt */
+  status: "found" | "restricted" | "missing";
+  source: string | null;
+  line: string | null;
+}
+
+/** Ergebnis der Workflow-Prüfung eines Projekts */
+export interface WorkflowCheck {
+  git: boolean;
+  repo: string | null;
+  files: string[];
+  steps: WorkflowStep[];
+  complete: boolean;
 }
 
 /** Stand der Aktualisierung (siehe src-tauri/src/update.rs) */
@@ -129,7 +156,12 @@ export interface ArchiveSuggestion {
 
 export const api = {
   getNodes: () => invoke<TreeNode[]>("get_nodes"),
+  /** Nur Projekte mit externen Ordnern; Änderungen meldet das Ereignis „drives-changed“ */
+  driveStatus: () => invoke<Record<string, ProjectDrive>>("drive_status"),
   saveNodes: (nodes: TreeNode[]) => invoke<void>("save_nodes", { nodes }),
+  /** Projektlogo als Data-URL (eigenes Bild oder in den Ordnern gefunden), null = keins */
+  projectLogo: (folders: string[], custom: string | null) =>
+    invoke<string | null>("project_logo", { folders, custom }),
   listSessions: () => invoke<SessionInfo[]>("list_sessions"),
   startSession: (projectId: string, agent: Agent, title: string, cols: number, rows: number) =>
     invoke<SessionInfo>("start_session", { projectId, agent, title, cols, rows }),
@@ -168,13 +200,8 @@ export const api = {
     invoke<void>("update_task", { id, title, description }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
-  /** Nur zusammenführen: Claude dokumentiert und committet, danach führt das Cockpit zusammen (ohne Push). */
-  mergeTask: (id: string) => invoke<void>("merge_task", { id }),
-  /** Review + Commit durch Claude, danach automatisch zusammenführen und pushen */
-  finishTask: (id: string) => invoke<void>("finish_task", { id }),
-  cancelFinish: (id: string) => invoke<void>("cancel_finish", { id }),
-  /** Claude in der Aufgabe die Konflikte lösen lassen (Dateien aus `task.conflicts`). */
-  resolveConflicts: (id: string, files: string[]) => invoke<void>("resolve_conflicts", { id, files }),
+  /** Beschreiben die Vorgaben des Projekts (CLAUDE.md …), wie Aufgaben abgeschlossen werden? */
+  checkWorkflow: (projectId: string) => invoke<WorkflowCheck>("check_workflow", { projectId }),
   deleteTask: (id: string) => invoke<void>("delete_task", { id }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   startUpdate: () => invoke<void>("start_update"),
