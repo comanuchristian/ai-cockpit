@@ -794,7 +794,7 @@ export default function App() {
       {overviewKanban && (
         <section className="kanban-area">
           <div className="kanban-top">
-            <h2>Alle Aufgaben</h2>
+            <h2>Alle Aufgaben und Sitzungen</h2>
             {viewToggle(null)}
           </div>
           <KanbanBoard
