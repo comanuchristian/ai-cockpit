@@ -175,6 +175,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Offen: Installer auf einem echten Windows-PC testen; der Kanban-Branch liegt noch auf GitHub (kann gelöscht
       werden); Workflow-Warnung „Node.js 20 deprecated“ (Actions `@v4` bei Gelegenheit anheben).
       Grenze: Der Windows-Installer ist unsigniert (SmartScreen-Hinweis bleibt).
+- [x] Release **0.1.5** (07.12.): Version angehoben (`package.json`, `tauri.conf.json`, `Cargo.toml`), Tag `v0.1.5`
+      auf GitHub (Workflow baut `.dmg` + Windows-Installer), danach `scripts/release.sh --upload` für comanu.de.
+      Enthält alles seit 0.1.4 (u. a. Fernsteuerung, Projektlogos, externe Laufwerke, Dev-Server im Kanban).
+      Damit ist auch „Aktualisieren per Button“ unter Windows (ab 0.1.2) erstmals von einer älteren Version aus testbar.
+      `package-lock.json` bewusst nicht angefasst (Wurzel-Version dort egal für `npm ci`).
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
       (Roadmap, Bedienung, Technik, Entscheidungen, offene Punkte) und zu committen; danach führt das Cockpit zusammen
