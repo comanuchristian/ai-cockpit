@@ -182,6 +182,11 @@
     if (params.get("ok") === "1") {
       zeige("<p><strong>Danke!</strong> Das Abo ist abgeschlossen. Das Cockpit zeigt „Pro“, sobald Sie wieder zu ihm wechseln; " +
         "die Rechnung kommt per E-Mail von Paddle.</p>");
+    } else if (params.get("_ptxn") && window.Paddle && CLIENT_TOKEN) {
+      // Link aus einer Paddle-E-Mail (z. B. Zahlungsart ändern): Paddle.js öffnet den Vorgang selbst
+      if (PADDLE_ENV === "sandbox") Paddle.Environment.set("sandbox");
+      Paddle.Initialize({ token: CLIENT_TOKEN });
+      stand.replaceChildren();
     } else if (!/^[A-Za-z0-9_-]{43}$/.test(box)) {
       zeige('<p class="fehler">Bitte die Seite aus dem AI-Cockpit öffnen: <em>Einstellungen → Smartphone → Pro freischalten</em>.</p>');
     } else if (!window.Paddle || !CLIENT_TOKEN || !PRICE_ID) {
