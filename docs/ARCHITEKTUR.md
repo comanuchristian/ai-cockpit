@@ -129,6 +129,11 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht und
   vertraut, und führt erst danach Hooks aus. Solange eine Claude-Sitzung `starting` ist, prüft der Lese-Thread die
   letzten `TRUST_SCAN_BYTES` der Ausgabe (`shows_trust_prompt`: Steuersequenzen werden zu Leerraum, dann Suche nach
   `TRUST_PHRASES`) und setzt `needs_input`. Nach der Antwort kommt `SessionStart` und der Status folgt wieder den Hooks.
+  Die Frage zu `--add-dir`-Ordnern (gilt bei Claude nur je Sitzung) beantwortet der Lese-Thread selbst: Er sammelt
+  die Ausgabe seit seinem letzten Schritt (`since_step`, höchstens `TRUST_SCAN_BYTES`), `add_dir_step` entscheidet
+  „↓“ (Überschrift „Adding a new directory“ oder Hinweis „To add it, press ↓“ sichtbar) bzw. Enter (Auswahl steht auf
+  „❯ Yes, add it“). Die Tasten schreibt ein kurzer Faden nach 800 ms bzw. 250 ms (Claude verwirft zu frühe Eingaben).
+  Höchstens 4 Schritte je Zusatzordner; danach, und für die Frage zum Startordner, gilt wieder `needs_input`.
 - **Speicher:** Verlauf im Kern höchstens `SCROLLBACK_BYTES` (4 MB), in der Ansicht xterm `scrollback` 5.000 Zeilen.
 - **„Zuletzt angefasst“** (`lastActivity`) ändert sich bei jedem Statuswechsel und jeder Eingabe. Daraus entsteht der
   Archivier-Vorschlag nach einem Tag; `snoozedUntil` stellt ihn zurück. Beides übersteht Neustarts.

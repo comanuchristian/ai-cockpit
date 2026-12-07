@@ -57,6 +57,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Vertrauensfrage beim Start als Rückfrage (02.12.): Claude fragt bei unbekannten Ordnern (auch `--add-dir`,
       Antwort gilt nur für die Sitzung), ob man ihnen vertraut, und meldet sich vorher nicht per Hook. Die Sitzung
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
+- [x] Zusatzordner-Frage automatisch bestätigen (07.12.): Claude fragt bei verknüpften Zusatzordnern (`--add-dir`), die
+      nicht als vertrauenswürdig gespeichert sind, in jeder Sitzung neu („Your answer holds for this session“). Der Kern
+      antwortet jetzt selbst mit ↓ + Enter („Yes, add it“, `add_dir_step`). Getestet gegen Claude Code 2.1.337 mit zwei
+      Zusatzordnern. Zu frühe Tasten verwirft Claude, daher 800 ms Wartezeit. Die Frage zum Startordner bleibt bewusst
+      eine Rückfrage (einmalig je Ordner, Sicherheitsentscheidung). Hängt von Claudes Bildschirmtext ab: Ändert Claude
+      ihn, erscheint die Frage wieder als Rückfrage (kein Fehlverhalten, nur nicht mehr automatisch).
 - [x] Kanban: Repo ohne Commit (02.12.): Start legt den ersten Commit „Erster Stand“ automatisch an
       (ohne Rückfrage; ohne Git-Identität als „AI-Cockpit“), dann den Worktree.
 - [x] Kanban: Konflikte beim Übernehmen (02.12.): Die Meldung war leer, weil Git Konflikte auf stdout meldet. Jetzt
