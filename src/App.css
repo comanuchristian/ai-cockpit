@@ -245,6 +245,15 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-card-desc { font-size: 12px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
 .kanban-card-meta { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kanban-card-meta:empty { display: none; }
+.proc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.proc-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-family: Menlo, monospace; padding: 1px 6px; border-radius: 9px; background: var(--badge); color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proc-chip.server .ic { color: var(--green); }
+.proc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel); flex-shrink: 0; font-size: 12px; }
+.proc-item { display: inline-flex; align-items: center; gap: 4px; font-family: Menlo, monospace; font-size: 12px; }
+.proc-item.server > .ic { color: var(--green); }
+.proc-item .link-button { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
+.proc-item .link-button:hover { text-decoration: underline; }
+.proc-stop { padding: 0 3px; font-size: 11px; line-height: 1; }
 .kanban-card-project { margin-top: 4px; font-size: 11px; min-width: 0; }
 .kanban-card-project .link-button, .kanban-card-project > span { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; padding: 0; color: var(--accent); font-size: 11px; cursor: pointer; max-width: 100%; min-width: 0; }
 .kanban-card-project > span { color: var(--muted); cursor: default; }
