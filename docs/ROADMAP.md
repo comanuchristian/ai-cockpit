@@ -299,6 +299,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - **Verweis auf der Website des Entwicklers** (02.12., online): Abschnitt „AI-Cockpit“ in `produkte.html`
   (Anker `#ai-cockpit`) und Eintrag in `llms.txt` des Website-Repos. Ist das GitHub-Repo öffentlich, dort den
   Hinweis „erscheint in Kürze auf GitHub“ durch einen Link ersetzen.
+- [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
+      per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
+      Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte
+      Umgebungsvariable `AI_COCKPIT_SESSION` (`processes.rs`), Abfrage alle 5 s.
+      Entscheidung: Umgebung statt Prozessbaum, weil Claude Hintergrundbefehle in eigenen Shells startet, die sich
+      lösen (Elternprozess 1) – über den Baum wären gerade die Dev-Server unsichtbar. Nur Prozesse mit Port und
+      Browser, damit MCP-Server nicht stören.
+      Geprüft: Tests (`processes.rs`) und Abfrage gegen echte Sitzungen (zwei `dotnet run`-Server mit Ports 5586/7217,
+      ein von einer Sitzung gestartetes Docker). **Noch offen:** Oberfläche in `npm run app:dev` ansehen, Beenden im
+      echten Ablauf testen; Windows (liefert noch nichts); Prozesse, die die Variable bewusst löschen, bleiben unsichtbar.
 
 ## Nächste Schritte
 1. **Praxistest im Alltag** und Feinschliff der Bedienung

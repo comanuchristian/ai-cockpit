@@ -95,6 +95,17 @@ export interface Task {
   hasChanges: boolean;
 }
 
+/** Hintergrundprozess einer Sitzung: Dev-Server mit Port oder Browser (siehe src-tauri/src/processes.rs) */
+export interface SessionProcess {
+  pid: number;
+  kind: "server" | "browser";
+  /** Kurzname, z. B. „node vite“ oder „Google Chrome“ */
+  name: string;
+  /** Vollständiger Befehl (Tooltip) */
+  command: string;
+  ports: number[];
+}
+
 /** Laufwerksstand eines Projekts mit Ordnern auf externen Laufwerken (siehe src-tauri/src/drives.rs) */
 export interface ProjectDrive {
   external: boolean;
@@ -203,6 +214,9 @@ export const api = {
   /** Beschreiben die Vorgaben des Projekts (CLAUDE.md …), wie Aufgaben abgeschlossen werden? */
   checkWorkflow: (projectId: string) => invoke<WorkflowCheck>("check_workflow", { projectId }),
   deleteTask: (id: string) => invoke<void>("delete_task", { id }),
+  /** Dev-Server und Browser, die die Sitzungen gestartet haben (nur Sitzungen mit Treffern im Ergebnis) */
+  sessionProcesses: (ids: string[]) => invoke<Record<string, SessionProcess[]>>("session_processes", { ids }),
+  stopSessionProcess: (sessionId: string, pid: number) => invoke<void>("stop_session_process", { sessionId, pid }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   startUpdate: () => invoke<void>("start_update"),
   installUpdate: () => invoke<void>("install_update"),
