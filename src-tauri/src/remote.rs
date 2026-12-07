@@ -362,11 +362,23 @@ pub fn remote_state(state: State<RemoteState>) -> RemoteInfo {
     info(&state.0.lock().unwrap())
 }
 
+/// Nur HTTPS; unverschlüsselt allein für Tests auf diesem Rechner (genau `localhost`/`127.0.0.1`,
+/// nicht etwa `localhost.example.com`).
+fn url_allowed(url: &str) -> bool {
+    if url.starts_with("https://") {
+        return true;
+    }
+    let Some(rest) = url.strip_prefix("http://") else { return false };
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit_once(':').map(|(h, p)| if p.chars().all(|c| c.is_ascii_digit()) { h } else { host }).unwrap_or(host);
+    host == "localhost" || host == "127.0.0.1"
+}
+
 /// Relay-Adresse und Ein/Aus speichern.
 #[tauri::command]
 pub fn remote_configure(app: AppHandle, state: State<RemoteState>, enabled: bool, relay_url: String) -> Result<RemoteInfo, String> {
     let url = relay_url.trim().trim_end_matches('/').to_string();
-    if !url.is_empty() && !url.starts_with("https://") && !url.starts_with("http://localhost") && !url.starts_with("http://127.0.0.1") {
+    if !url.is_empty() && !url_allowed(&url) {
         return Err("Die Relay-Adresse muss mit https:// beginnen.".into());
     }
     let mut r = state.0.lock().unwrap();
@@ -434,7 +446,8 @@ pub fn remote_remove_device(app: AppHandle, state: State<RemoteState>, id: Strin
 /// Temp-Datei. Gibt (HTTP-Status, Antworttext) zurück.
 fn http(base: &str, method: &str, path: &str, token: Option<&str>, body: Option<&[u8]>, timeout: u64) -> Result<(u16, String), String> {
     let mut cmd = Command::new("curl");
-    cmd.args(["-sS", "-m", &timeout.to_string(), "-X", method, "-H", "@-", "-w", "\n%{http_code}"]);
+    // -g: keine Platzhalter in der Adresse; --max-filesize: ein fremdes Relay darf uns nicht mit Daten fluten
+    cmd.args(["-sS", "-g", "--max-filesize", "16777216", "-m", &timeout.to_string(), "-X", method, "-H", "@-", "-w", "\n%{http_code}"]);
     let body_file = match body {
         Some(b) => {
             let p = std::env::temp_dir().join(format!("ai-cockpit-relay-{}.json", uuid::Uuid::new_v4()));
@@ -530,7 +543,7 @@ fn accept(r: &mut Remote, env: &Envelope) -> Result<(String, Message), String> {
     let plain = open(&r.secret(), &peer_pub, &mailbox, TO_MAC, env)?;
     let msg: Message = serde_json::from_slice(&plain).map_err(|e| format!("Unbekannter Auftrag: {e}"))?;
     let t = now();
-    if msg.ts + MAX_AGE < t || msg.ts > t + 600 {
+    if msg.ts.saturating_add(MAX_AGE) < t || msg.ts > t + 600 {
         return Err("Auftrag zu alt oder Uhrzeit falsch".into());
     }
     if r.cfg.seen.iter().any(|(id, _)| *id == msg.id) {
@@ -589,6 +602,9 @@ fn execute(app: &AppHandle, dev_name: &str, cmd: Order) -> Result<String, String
         Order::Task { project_id, title, description, start } => {
             check_len(&title)?;
             check_len(&description)?;
+            if app.state::<AppState>().store.lock().unwrap().project(&project_id).is_none() {
+                return Err("Projekt nicht gefunden".into());
+            }
             let t = crate::tasks::create_task(app.clone(), app.state(), project_id, title, description)?;
             notify(app, "Aufgabe vom Smartphone", &short(&t.title, 120));
             if start {
@@ -657,6 +673,15 @@ fn check_len(s: &str) -> Result<(), String> {
     }
 }
 
+/// Steuerzeichen entfernen: Vom Handy kommt nur Text. Escape-Folgen könnten sonst z. B. den
+/// Erlaubnis-Modus von Claude umschalten (Umschalt+Tab), abbrechen (Strg+C) oder das „Einfügen“ beenden.
+fn clean_text(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .chars()
+        .filter(|&c| c == '\n' || c == '\t' || !(c.is_control() || ('\u{80}'..='\u{9f}').contains(&c)))
+        .collect()
+}
+
 /// Text in die Sitzung schreiben, sobald Claude auf eine Eingabe wartet (höchstens 30 min).
 /// Mehrzeiliges als „Einfügen“ (Bracketed Paste), damit Zeilenumbrüche nicht vorzeitig abschicken.
 fn send_when_ready(sessions: &crate::sessions::Sessions, id: &str, text: &str) {
@@ -670,8 +695,13 @@ fn send_when_ready(sessions: &crate::sessions::Sessions, id: &str, text: &str) {
     if sessions.meta(id).map(|(i, _)| i.status) != Some(Status::Waiting) {
         return;
     }
-    let data = if text.contains('\n') { format!("\x1b[200~{text}\x1b[201~") } else { text.to_string() };
-    let _ = sessions.write(id, &data);
+    // Nie zwei Nachrichten gleichzeitig tippen (sonst mischen sich Text und Enter)
+    static SENDING: Mutex<()> = Mutex::new(());
+    let _guard = SENDING.lock().unwrap_or_else(|e| e.into_inner());
+    if sessions.meta(id).map(|(i, _)| i.status) != Some(Status::Waiting) {
+        return;
+    }
+    let _ = sessions.write(id, &format!("\x1b[200~{}\x1b[201~", clean_text(text)));
     thread::sleep(Duration::from_millis(300));
     let _ = sessions.write(id, "\r");
 }
@@ -833,15 +863,22 @@ fn snapshot(app: &AppHandle) -> serde_json::Value {
         .unwrap()
         .tasks
         .iter()
+        .rev()
+        // Offene Aufgaben immer, erledigte nur die letzten 30 (der Stand darf beim Relay höchstens 1 MB groß sein)
+        .filter({
+            let mut done = 0;
+            move |t| t.state != crate::tasks::TaskState::Done || { done += 1; done <= 30 }
+        })
         .map(|t| StatusTask {
             id: t.id.clone(),
             project_id: t.project_id.clone(),
-            title: t.title.clone(),
+            title: short(&t.title, 200),
             state: t.state,
             session_id: t.session_id.clone(),
             merged: t.merged,
         })
         .collect();
+    let tasks: Vec<StatusTask> = tasks.into_iter().rev().collect(); // wieder in der ursprünglichen Reihenfolge
     serde_json::json!({ "projects": projects, "sessions": sessions, "tasks": tasks })
 }
 
@@ -912,6 +949,9 @@ fn set_error(app: &AppHandle, err: Option<String>) {
 }
 
 /// Postfach abholen (Long-Polling), Aufträge ausführen und löschen.
+/// Höchstens so viele Aufträge je Abholung bearbeiten.
+const MAX_ITEMS: usize = 50;
+
 fn poll_once(app: &AppHandle) -> Result<(), String> {
     let (base, token, mailbox) = {
         let r = app.state::<RemoteState>();
@@ -924,7 +964,7 @@ fn poll_once(app: &AppHandle) -> Result<(), String> {
     }
     let items: Vec<InboxItem> = serde_json::from_str(&body).map_err(|e| format!("Relay: unerwartete Antwort ({e})"))?;
     set_error(app, None);
-    for item in items {
+    for item in items.into_iter().take(MAX_ITEMS) {
         handle(app, &item.env);
         let _ = http(&base, "DELETE", &format!("/api/inbox/{mailbox}/{}", item.id), Some(&token), None, 15);
     }
@@ -942,9 +982,13 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
             thread::sleep(Duration::from_secs(3));
             continue;
         }
+        let started = std::time::Instant::now();
         if let Err(e) = poll_once(&a) {
             set_error(&a, Some(e));
             thread::sleep(Duration::from_secs(20));
+        } else if started.elapsed() < Duration::from_secs(2) {
+            // Antwortet das Relay sofort (z. B. fehlerhaft), nicht im Kreis fragen
+            thread::sleep(Duration::from_secs(2));
         }
     });
 
@@ -961,6 +1005,17 @@ pub fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn eingaben_pruefen() {
+        assert_eq!(clean_text("a\x1b[201~b\x1b[Z\x03\u{9b}c\r\nd\te"), "a[201~b[Zc\nd\te");
+        assert!(url_allowed("https://relay.example.com"));
+        assert!(url_allowed("http://localhost:8787"));
+        assert!(url_allowed("http://127.0.0.1"));
+        assert!(!url_allowed("http://localhost.example.com"));
+        assert!(!url_allowed("http://127.0.0.1.example.com:80"));
+        assert!(!url_allowed("ftp://relay"));
+    }
 
     #[test]
     fn hin_und_zurueck() {
@@ -1045,6 +1100,11 @@ mod tests {
         let (mut r, phone, phone_pub, dev) = remote_mit_kopplung();
         r.cfg.relay_url = base.clone();
         let (mailbox, token) = (r.mailbox(), r.cfg.token.clone());
+        // Unbekanntes Postfach nimmt nichts an; das Cockpit legt es mit dem ersten Abholen an
+        let (code, _) = http(&base, "POST", &format!("/api/inbox/{mailbox}"), None, Some(b"{}"), 10).unwrap();
+        assert!(code == 404 || code == 400, "{code}");
+        let (code, _) = http(&base, "GET", &format!("/api/inbox/{mailbox}"), Some(&token), None, 10).unwrap();
+        assert_eq!(code, 200);
         // Handy legt die Kopplung ab (ohne Token)
         let pair = serde_json::json!({"id":"e1","ts":now(),"type":"pair","token":"code","name":"Testhandy"});
         let env = paket(&r, &phone, &phone_pub, &dev, pair, true);

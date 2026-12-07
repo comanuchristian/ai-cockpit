@@ -330,6 +330,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       07.12.: Relay produktiv auf einem eigenen Server getestet (Container hinter Nginx Proxy Manager, Let's Encrypt,
       `TRUST_PROXY=1`), `relay_ende_zu_ende` dagegen grün; dabei behoben: Datenordner im Container gehörte root
       (jeder Auftrag gab 500), Absender-IP hinter Proxy fälschbar.
+      Review (07.12.): Steuerzeichen aus Handy-Text entfernt und immer als „Einfügen“ gesendet (sonst z. B.
+      Umschalt+Tab = Erlaubnis-Modus wechseln), Nachrichten nacheinander statt gleichzeitig, Abholen mit Mindestabstand,
+      Antwortgröße (`curl --max-filesize`) und Anzahl begrenzt, Stand gedeckelt (erledigte Aufgaben: letzte 30),
+      Projekt bei Aufgaben geprüft, `http://` nur für genau localhost/127.0.0.1; Relay nimmt Aufträge nur für
+      Postfächer an, die ein Cockpit schon abholt, und zählt IPv6 je /64-Netz.
       **Noch offen:** in der Dev-App mit echtem Handy durchspielen (QR-Code, echte Sitzung, `send` per Bracketed Paste bei mehrzeiligem Text
       mit Claude Code prüfen). Grenzen: Cockpit muss laufen; die Web-App kommt vom Relay (wer den Server übernimmt,
       könnte veränderten Code ausliefern – deshalb selbst betreiben, siehe `relay/README.md`); kein Push aufs Handy.

@@ -133,10 +133,14 @@ const hits = new Map();
 function limited(req) {
   // Den letzten Eintrag hängt der eigene Proxy an; frühere kann der Absender fälschen.
   const fwd = TRUST_PROXY ? (req.headers["x-forwarded-for"] || "").split(",").pop().trim() : "";
-  const ip = fwd || req.socket.remoteAddress;
+  let ip = (fwd || req.socket.remoteAddress || "").replace(/^::ffff:/, "");
+  // IPv6: ein Anschluss hat ein ganzes /64-Netz, deshalb danach zählen
+  if (ip.includes(":")) ip = ip.split(":").slice(0, 4).join(":");
   const minute = Math.floor(Date.now() / 60000);
   const h = hits.get(ip);
   if (!h || h.minute !== minute) {
+    // Alte Minuten wegräumen, damit die Liste nicht wächst
+    if (hits.size > 10000) for (const [k, v] of hits) if (v.minute !== minute) hits.delete(k);
     hits.set(ip, { minute, n: 1 });
     return false;
   }
@@ -151,6 +155,8 @@ async function api(req, res, parts, url) {
     if (req.method === "POST" && !sub) {
       const env = JSON.parse(await readBody(req, MAX_MESSAGE));
       if (!validEnvelope(env)) return send(res, 400, { error: "Ungültiges Paket" });
+      // Nur in Postfächer, die ein Cockpit schon abholt – sonst könnte jeder beliebig viele anlegen
+      if (!(await fs.stat(boxDir(box)).catch(() => null))) return send(res, 404, { error: "Postfach unbekannt – läuft das AI-Cockpit mit eingeschalteter Fernsteuerung?" });
       const dir = path.join(boxDir(box), "inbox");
       await fs.mkdir(dir, { recursive: true });
       if ((await fs.readdir(dir)).length >= MAX_MESSAGES) return send(res, 429, { error: "Postfach voll" });

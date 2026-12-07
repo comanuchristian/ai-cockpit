@@ -37,7 +37,7 @@ Ein Relay kann beliebig viele Cockpits bedienen; jedes hat sein eigenes Postfach
 
 | Anfrage | Wer | Zweck |
 |---|---|---|
-| `POST /api/inbox/:box` | Handy | Auftrag ablegen (max. 64 KB, max. 200 je Postfach, 7 Tage) |
+| `POST /api/inbox/:box` | Handy | Auftrag ablegen (max. 64 KB, max. 200 je Postfach, 7 Tage; nur in Postfächer, die ein Cockpit schon abholt, sonst 404) |
 | `GET /api/inbox/:box?wait=25` | Cockpit (Token) | Aufträge abholen, wartet bis zu 25 s auf neue |
 | `DELETE /api/inbox/:box/:id` | Cockpit (Token) | Erledigten Auftrag löschen |
 | `PUT /api/status/:box/:dev` | Cockpit (Token) | Stand für ein Gerät ablegen (max. 1 MB) |
