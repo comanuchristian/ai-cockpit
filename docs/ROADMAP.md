@@ -348,9 +348,14 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       **Kauf im Cockpit/auf der Website** über Paddle (Merchant of Record), die Handy-Apps zeigen keine Preise;
       **Kaufseite nicht auf dem Relay** (fremdes Skript nicht neben den Schlüsseln der Web-App); Abo hängt am
       Postfach statt an einem Konto (kein Login nötig).
-      Offen: DNS `relay.comanu.de` + Proxy-Host, Apple-Push-Schlüssel und Firebase-App für den Relay, Paddle-Konto
-      (Produkt, Preis, Webhook, Domain-Freigabe), Kaufseite auf der Website mit eigener CSP, App-Store-/Play-Einträge,
-      Test mit echten Geräten. Bekannte Grenze: Abo gilt je Rechner (neues Postfach = neues Abo).
+      Erledigt: `relay.comanu.de` mit Proxy-Host und Zertifikat, APNs-Schlüssel auf dem Relay (Anmeldung bei Apple
+      geprüft), Paddle-Sandbox (Produkt, 9,99 €/Monat, Webhook mit Signaturprüfung, Default payment link),
+      Kaufseite `comanu.de/ai-cockpit/abo.html` im Stil der AI-Cockpit-Seite mit eigener CSP, Datenschutztext.
+      **Testkauf in der Sandbox durchgespielt** (Cockpit → Kaufseite → Paddle → Webhook → Pro).
+      Offen: Paddle live (Konto, Domain-Freigabe, Live-Preis/-Token), eingeschränkter API-Schlüssel nur für das
+      Kundenportal, Firebase-App + Dienstkonto für FCM, Apple-App-IDs (App + Notify-Extension), App-Store-/Play-
+      Einträge, Test mit echten Geräten, rechtliche Prüfung der Abo-Bedingungen. Bekannte Grenze: Abo gilt je
+      Rechner (neues Postfach = neues Abo).
 - [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
       per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
       Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte
