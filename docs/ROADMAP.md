@@ -287,6 +287,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       `drives-changed`, weil das auch bei jedem Speichern des Projektbaums kommt.
       **Noch offen:** mit echtem USB-Stick in `npm run app:dev` ausprobieren (geprüft: `cargo test`, `tsc`);
       Windows-Test; Netzlaufwerke, die beim Abfragen hängen, sind nicht abgefangen.
+- [x] Abschluss-Workflow für Kanban-Aufgaben dieses Repos (07.12.): in `CLAUDE.md` beschrieben – Review, Korrektur,
+      Tests (`tsc`, `vite build`, ggf. `cargo test`), Doku, Commit, `main` hereinholen, in `main` zusammenführen und
+      pushen, ohne Rückfrage. Gilt nur für dieses Repo, nicht als Vorgabe des Produkts für andere Projekte.
+- [x] Projekt anklicken zeigt sofort eine Sitzung (04.12.): die zuletzt in diesem Projekt gewählte, sonst die erste
+      der Liste (`selectNode` in `App.tsx`, gemerkt im `localStorage` unter `ai-cockpit.lastSession`). Gilt für den
+      Projektbaum und „Projekt öffnen“ im Kanban. Ohne Sitzungen bleibt die bisherige Ansicht. Entscheidungen:
+      Rechtsklick (Kontextmenü) wählt das Projekt nur aus und wechselt die Sitzung nicht, damit z. B. Umbenennen
+      nicht die laufende Ansicht wegreißt; Einträge gelöschter Projekte werden beim nächsten Speichern entfernt
+      (Speicher bleibt begrenzt). Sitzungs-IDs überstehen den Neustart, die Auswahl also auch. **Noch in der
+      Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).
 
 ## Offene Organisation (Stand 02.12.2026)
 - **GitHub:** öffentliches Repository seit 02.12.2026 (MIT-Lizenz).

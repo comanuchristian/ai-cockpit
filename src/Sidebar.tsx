@@ -14,7 +14,8 @@ interface Props {
   /** Projekte mit Ordnern auf externen Laufwerken (Id → Stand) */
   drives: Record<string, ProjectDrive>;
   selectedId: string | null;
-  onSelect: (id: string | null) => void;
+  /** `showSession = false`: nur auswählen, ohne die angezeigte Sitzung zu wechseln (Rechtsklick-Menü). */
+  onSelect: (id: string | null, showSession?: boolean) => void;
   /** Neuer Ordner/neues Projekt; bei einem Ordner kommt dessen Id zurück (zum direkten Umbenennen). */
   onAdd: (kind: "group" | "project", parentId: string | null) => string | void;
   onRename: (id: string, name: string) => void;
@@ -218,7 +219,7 @@ export function Sidebar(p: Props) {
           onContextMenu={(e) => {
             e.preventDefault();
             cancelRenameTimer();
-            p.onSelect(n.id);
+            p.onSelect(n.id, false);
             setMenu({ id: n.id, x: e.clientX, y: e.clientY });
           }}
         >

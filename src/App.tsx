@@ -42,6 +42,15 @@ function loadViews(): Record<string, ViewMode> {
     return {};
   }
 }
+/** Zuletzt gewählte Sitzung je Projekt, damit ein Klick aufs Projekt sie gleich wieder zeigt. */
+const LAST_SESSION_KEY = "ai-cockpit.lastSession";
+function loadLastSessions(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(LAST_SESSION_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
 import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
@@ -144,6 +153,23 @@ export default function App() {
     };
   }, [temp?.id]);
 
+  // Gewählte Sitzung je Projekt merken (Projekt-ID → Sitzungs-ID).
+  const lastSessionRef = useRef<Record<string, string>>(loadLastSessions());
+  useEffect(() => {
+    const s = sessions.find((x) => x.id === activeSession);
+    if (!s || lastSessionRef.current[s.projectId] === s.id) return;
+    // Einträge gelöschter Projekte fallen beim Schreiben weg, damit die Liste nicht wächst.
+    const next: Record<string, string> = { [s.projectId]: s.id };
+    for (const [pid, sid] of Object.entries(lastSessionRef.current))
+      if (pid !== s.projectId && nodes.some((n) => n.id === pid)) next[pid] = sid;
+    lastSessionRef.current = next;
+    try {
+      localStorage.setItem(LAST_SESSION_KEY, JSON.stringify(lastSessionRef.current));
+    } catch {
+      /* egal */
+    }
+  }, [activeSession, sessions, nodes]);
+
   // Für Ereignis-Handler, die nur einmal angemeldet werden
   const activeRef = useRef(activeSession);
   activeRef.current = activeSession;
@@ -230,6 +256,20 @@ export default function App() {
   };
 
   const selected = nodes.find((n) => n.id === selectedId) ?? null;
+
+  /** Projekt/Ordner wählen. Bei einem Projekt gleich dessen zuletzt gewählte Sitzung zeigen,
+   *  sonst die erste. Ohne Sitzungen bleibt die bisherige Ansicht stehen.
+   *  `showSession = false` (Rechtsklick-Menü): nur auswählen, Sitzung nicht wechseln. */
+  const selectNode = (id: string | null, showSession = true) => {
+    setSelectedId(id);
+    if (!showSession) return;
+    const node = nodes.find((n) => n.id === id);
+    if (node?.kind !== "project") return;
+    const own = sessions.filter((s) => s.projectId === node.id);
+    const last = own.find((s) => s.id === lastSessionRef.current[node.id]);
+    const pick = last ?? own[0];
+    if (pick) setActiveSession(pick.id);
+  };
 
   const addNode = (kind: "group" | "project", parentId: string | null): string | void => {
     if (kind === "project") {
@@ -736,7 +776,7 @@ export default function App() {
         sessions={sessions}
         drives={drives}
         selectedId={selectedId}
-        onSelect={setSelectedId}
+        onSelect={selectNode}
         onAdd={addNode}
         onRename={(id, name) => persist(nodes.map((n) => (n.id === id ? { ...n, name } : n)))}
         onColor={setColor}
@@ -756,7 +796,7 @@ export default function App() {
             tasks={tasks}
             sessions={sessions}
             nodes={nodes}
-            onOpenProject={setSelectedId}
+            onOpenProject={selectNode}
           />
         </section>
       )}
