@@ -165,6 +165,13 @@ darauf öffnet das Projekt. Wer hier „+ Aufgabe“ wählt, sucht zuerst das Pr
 gewählte). Aufgaben eines gelöschten Projekts erscheinen hier als „(Projekt gelöscht)“ und lassen sich löschen.
 Alles andere – Starten, Rückfragen, Erledigt – funktioniert wie im Projekt-Board.
 
+**Sitzungen ohne Aufgabe im Board:** Auch die Sitzungen aus der Liste, die zu keiner Aufgabe gehören, stehen im Board
+– im Projekt die des Projekts, in der Gesamtübersicht alle. So sieht man auf einen Blick, wo jede Sitzung steht:
+*In Arbeit* (arbeitet/startet), *Rückfrage* (mit den Fragen auf der Karte), *Prüfen* (fertig, wartet auf dich),
+*Erledigt* (beendet). Sie tragen das Terminal-Symbol und „Sitzung“ statt Branch-Angaben und stehen unter den
+Aufgaben der Spalte. Ein Klick öffnet die Sitzung rechts im Board; ✕ beendet sie (mit Rückfrage) bzw. entfernt eine
+beendete. Temporäre Terminals erscheinen nicht.
+
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
 „Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.
 
