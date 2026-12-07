@@ -78,7 +78,8 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 
 Nur Bequemlichkeiten liegen im `localStorage` der Oberfläche: eine Kopie der Einstellungen (gegen Aufblitzen beim
 Start) und die gewählte Ansicht (Liste/Kanban) je Projekt (Gesamtübersicht unter dem Schlüssel `__overview__`) sowie das
-zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht.
+zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht und die zuletzt gewählte Sitzung je Projekt
+(`ai-cockpit.lastSession`, genutzt von `selectNode` in `App.tsx` beim Klick auf ein Projekt).
 
 ## Sitzungen und Status
 
