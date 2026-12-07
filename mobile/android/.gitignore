@@ -1,0 +1,12 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+.kotlin/
+*.iml
+.DS_Store
+# Signierung und Firebase-Dateien – nie einchecken
+*.jks
+*.keystore
+google-services.json
