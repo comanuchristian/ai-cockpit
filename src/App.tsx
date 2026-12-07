@@ -415,8 +415,14 @@ export default function App() {
       <div className="idle-hint">
         <div className="idle-title"><Icon name="sleep" /> Seit über einem Tag nicht angefasst – archivieren?</div>
         {list.map((s) => (
-          <div key={s.id} className="idle-row">
-            <span className="idle-name" title={nodePath(nodes, s.projectId)}>
+          <div key={s.id} className={"idle-row" + (activeSession === s.id ? " active" : "")}>
+            {/* Klick zeigt die Sitzung rechts im Terminalbereich – kurz ansehen, bevor man entscheidet. */}
+            <span
+              className="idle-name"
+              role="button"
+              title={`${nodePath(nodes, s.projectId)} – zum Ansehen klicken`}
+              onClick={() => setActiveSession(s.id)}
+            >
               {s.title} <span className="muted">· {ago(s.lastActivity)}</span>
             </span>
             <button onClick={() => setArchiveTarget({ session: s })}><Icon name="archive" /> Archivieren …</button>

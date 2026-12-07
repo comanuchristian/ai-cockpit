@@ -211,7 +211,9 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .idle-hint { border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; }
 .idle-title { font-weight: 600; margin-bottom: 6px; }
 .idle-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0; }
-.idle-name { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idle-name { flex-basis: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; border-radius: 4px; padding: 1px 4px; margin: 0 -4px; }
+.idle-name:hover { background: var(--hover); text-decoration: underline; }
+.idle-row.active .idle-name { color: var(--accent); font-weight: 600; }
 .idle-row button { padding: 2px 8px; font-size: 12px; }
 .suggest-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; min-height: 28px; }
 .error { color: var(--red); }

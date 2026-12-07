@@ -141,6 +141,7 @@ bleibt in Claude Code erhalten).
 
 **Vorschlag nach einem Tag:** Wurde eine Sitzung über einen Tag nicht angefasst (keine Eingabe, kein Statuswechsel),
 schlägt die Übersicht vor, sie zu archivieren. „Später“ fragt morgen wieder, „Nie“ nicht mehr für diese Sitzung.
+Ein Klick auf den Namen der Sitzung zeigt sie rechts im Terminalbereich, damit du kurz nachsehen kannst, worum es ging.
 
 **Gut zu wissen zum Prüfauftrag:**
 - Claude prüft auf einer **Kopie** des Gesprächs. Das Original wird nicht verändert, Schreibwerkzeuge sind gesperrt.
