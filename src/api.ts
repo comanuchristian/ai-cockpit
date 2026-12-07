@@ -165,6 +165,27 @@ export interface ArchiveSuggestion {
   pruefung?: string | null;
 }
 
+/** Fernsteuerung vom Smartphone (Kern: `remote.rs`) */
+export interface RemoteDevice {
+  id: string;
+  name: string;
+  pubKey: string;
+  addedAt: number;
+  lastSeen: number;
+}
+
+export interface RemoteInfo {
+  enabled: boolean;
+  relayUrl: string;
+  devices: RemoteDevice[];
+  lastContact: number;
+  lastError: string | null;
+  /** Offene Kopplung: Link fürs Handy, QR-Code (SVG), gültig bis */
+  pairUrl: string | null;
+  pairSvg: string | null;
+  pairExpires: number | null;
+}
+
 export const api = {
   getNodes: () => invoke<TreeNode[]>("get_nodes"),
   /** Nur Projekte mit externen Ordnern; Änderungen meldet das Ereignis „drives-changed“ */
@@ -220,6 +241,12 @@ export const api = {
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   startUpdate: () => invoke<void>("start_update"),
   installUpdate: () => invoke<void>("install_update"),
+  remoteState: () => invoke<RemoteInfo>("remote_state"),
+  remoteConfigure: (enabled: boolean, relayUrl: string) =>
+    invoke<RemoteInfo>("remote_configure", { enabled, relayUrl }),
+  remotePair: () => invoke<RemoteInfo>("remote_pair"),
+  remoteCancelPair: () => invoke<RemoteInfo>("remote_cancel_pair"),
+  remoteRemoveDevice: (id: string) => invoke<RemoteInfo>("remote_remove_device", { id }),
   getSettings: () => invoke<unknown>("get_settings"),
   saveSettings: (settings: unknown) => invoke<void>("save_settings", { settings }),
 };

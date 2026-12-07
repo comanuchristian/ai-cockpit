@@ -6,6 +6,7 @@ mod paste;
 mod processes;
 pub mod platform;
 mod reminders;
+mod remote;
 mod sessions;
 mod source_hash;
 mod store;
@@ -102,6 +103,22 @@ fn start_session(
     cols: u16,
     rows: u16,
 ) -> Result<SessionInfo, String> {
+    start_project_session(app, &state, project_id, agent, title, None, cols, rows)
+}
+
+/// Neue Sitzung im Projekt starten, optional mit erster Nachricht an Claude
+/// (Button „Sitzung starten“ und Aufträge vom Smartphone).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn start_project_session(
+    app: AppHandle,
+    state: &AppState,
+    project_id: String,
+    agent: String,
+    title: String,
+    initial_prompt: Option<String>,
+    cols: u16,
+    rows: u16,
+) -> Result<SessionInfo, String> {
     let folders = state
         .store
         .lock()
@@ -126,7 +143,7 @@ fn start_session(
             title,
             agent,
             folders,
-            initial_prompt: None,
+            initial_prompt,
             temporary: false,
             cols,
             rows,
@@ -319,6 +336,7 @@ pub fn run() {
             indicators::setup(app.handle())?;
             resume_saved_sessions(app.handle(), saved);
             reminders::start_watcher(app.handle().clone());
+            remote::setup(app.handle())?;
             drives::start_watcher(app.handle().clone());
             Ok(())
         })
@@ -363,7 +381,12 @@ pub fn run() {
             update::install_update,
             usage::subscription_usage,
             processes::session_processes,
-            processes::stop_session_process
+            processes::stop_session_process,
+            remote::remote_state,
+            remote::remote_configure,
+            remote::remote_pair,
+            remote::remote_cancel_pair,
+            remote::remote_remove_device
         ])
         .build(tauri::generate_context!())
         .expect("Fehler beim Starten von AI-Cockpit")

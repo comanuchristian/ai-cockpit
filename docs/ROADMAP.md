@@ -313,6 +313,33 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - **Verweis auf der Website des Entwicklers** (02.12., online): Abschnitt „AI-Cockpit“ in `produkte.html`
   (Anker `#ai-cockpit`) und Eintrag in `llms.txt` des Website-Repos. Ist das GitHub-Repo öffentlich, dort den
   Hinweis „erscheint in Kürze auf GitHub“ durch einen Link ersetzen.
+- [x] Smartphone-Fernsteuerung, Ende-zu-Ende-verschlüsselt (03.12.): Vom Handy Kanban-Aufgaben anlegen (optional
+      gleich starten), neue Sitzungen mit erster Nachricht starten, Claude in laufenden Sitzungen antworten, Stand aller
+      Sitzungen (Status, Rückfragen, letzte Antwort von Claude) und Aufgaben sehen. Bausteine: Relay-Server `relay/server.mjs`
+      (Node ohne Abhängigkeiten, Docker), Web-App `relay/public/` (PWA, zum Home-Bildschirm), Kern `remote.rs`,
+      Einstellungen → Smartphone (`RemoteSettings.tsx`, QR-Code zum Koppeln).
+      Entscheidungen: **Web-App statt nativer App** (sofort auf iPhone und Android, kein Store); **Relay mit Abholen**
+      statt direkter Verbindung (Rechner muss nicht aus dem Internet erreichbar sein; Long-Polling 25 s);
+      **nur WebCrypto** im Browser (P-256-ECDH + HKDF + AES-256-GCM), damit keine fremde Bibliothek die Schlüssel sieht;
+      Rust-Seite mit RustCrypto (`p256` 0.13, `aes-gcm` 0.10, `hkdf` 0.12 – die neuen 0.14er-Versionen bewusst noch nicht);
+      HTTP per `curl` wie bisher; Kopplungsdaten nur hinter `#` im QR-Link; Rückfragen mit Auswahl nur am Rechner
+      (Tastendrücke ins Terminal wären zu fehleranfällig).
+      Getestet: `cargo test remote` (Verschlüsselung, Kopplung, Wiederholung/Alter, Kompatibilität mit WebCrypto),
+      `relay_ende_zu_ende` gegen lokales Relay, `node relay/test/crypto-compat.mjs`, Web-App im Browser (Handy-Ansicht)
+      gegen `relay/test/fake-cockpit.mjs`: Koppeln, Antwort senden, Aufgabe anlegen – auf dem Server nur Chiffretext.
+      07.12.: Relay produktiv auf einem eigenen Server getestet (Container hinter Nginx Proxy Manager, Let's Encrypt,
+      `TRUST_PROXY=1`), `relay_ende_zu_ende` dagegen grün; dabei behoben: Datenordner im Container gehörte root
+      (jeder Auftrag gab 500), Absender-IP hinter Proxy fälschbar.
+      Review (07.12.): Steuerzeichen aus Handy-Text entfernt und immer als „Einfügen“ gesendet (sonst z. B.
+      Umschalt+Tab = Erlaubnis-Modus wechseln), Nachrichten nacheinander statt gleichzeitig, Abholen mit Mindestabstand,
+      Antwortgröße (`curl --max-filesize`) und Anzahl begrenzt, Stand gedeckelt (erledigte Aufgaben: letzte 30),
+      Projekt bei Aufgaben geprüft, `http://` nur für genau localhost/127.0.0.1; Relay nimmt Aufträge nur für
+      Postfächer an, die ein Cockpit schon abholt, und zählt IPv6 je /64-Netz.
+      **Noch offen:** in der Dev-App mit echtem Handy durchspielen (QR-Code, echte Sitzung, `send` per Bracketed Paste bei mehrzeiligem Text
+      mit Claude Code prüfen). Grenzen: Cockpit muss laufen; die Web-App kommt vom Relay (wer den Server übernimmt,
+      könnte veränderten Code ausliefern – deshalb selbst betreiben, siehe `relay/README.md`); kein Push aufs Handy.
+      Mögliche nächste Schritte: Rückfragen per Auswahl vom Handy beantworten, Web-Push bei Rückfrage/fertig,
+      Aufgaben abschließen/zusammenführen vom Handy, Bilder anhängen.
 - [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
       per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
       Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte
