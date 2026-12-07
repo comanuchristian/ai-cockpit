@@ -63,6 +63,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Zusatzordnern. Zu frühe Tasten verwirft Claude, daher 800 ms Wartezeit. Die Frage zum Startordner bleibt bewusst
       eine Rückfrage (einmalig je Ordner, Sicherheitsentscheidung). Hängt von Claudes Bildschirmtext ab: Ändert Claude
       ihn, erscheint die Frage wieder als Rückfrage (kein Fehlverhalten, nur nicht mehr automatisch).
+- [x] Kanban zeigt alle Sitzungen (07.12.): Sitzungen ohne Aufgabe erscheinen als eigene Karten (Terminal-Symbol)
+      in der Spalte ihres Status (arbeitet → In Arbeit, Rückfrage, fertig → Prüfen, beendet → Erledigt), im Projekt-
+      und im Gesamt-Board („Alle Aufgaben und Sitzungen“). Klick öffnet das Terminal rechts, ✕ beendet/entfernt.
+      Entscheidung: nicht in „Offen“ und nicht verschiebbar, die Spalte ergibt sich allein aus dem Status.
+      Offen: nur per Typprüfung/Build geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Kanban: Repo ohne Commit (02.12.): Start legt den ersten Commit „Erster Stand“ automatisch an
       (ohne Rückfrage; ohne Git-Identität als „AI-Cockpit“), dann den Worktree.
 - [x] Kanban: Konflikte beim Übernehmen (02.12.): Die Meldung war leer, weil Git Konflikte auf stdout meldet. Jetzt
