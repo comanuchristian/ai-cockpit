@@ -105,6 +105,21 @@ export function SettingsDialog({
 
           <RemoteSettings />
 
+          <h3>Externe Laufwerke</h3>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.hideOffline}
+              onChange={(e) => updateSettings({ hideOffline: e.target.checked })}
+            />
+            Projekte ausblenden, solange ihr Laufwerk nicht angeschlossen ist
+          </label>
+          <p className="muted small">
+            Projekte auf einer externen Festplatte, SD-Karte oder einem Netzlaufwerk erkennt das Cockpit
+            selbst und markiert sie im Projektbaum. Wird das Laufwerk wieder angeschlossen, erscheinen sie
+            von allein wieder, wartende Sitzungen laufen weiter.
+          </p>
+
           <h3>Version</h3>
           {update?.dev ? (
             <p className="muted small">
