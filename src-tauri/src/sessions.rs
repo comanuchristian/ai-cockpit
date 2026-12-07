@@ -169,9 +169,38 @@ const TRUST_SCAN_BYTES: usize = 16 * 1024;
 /// kleingeschrieben und mit einfachen Leerzeichen.
 const TRUST_PHRASES: [&str; 3] = ["one you trust", "do you trust", "trust this folder"];
 
-/// Zeigt die Terminalausgabe die Vertrauensfrage von Claude Code? Steuersequenzen
-/// (Farben, Cursorsprünge) zählen als Leerraum, damit Wörter getrennt bleiben.
+/// Zeigt die Terminalausgabe die Vertrauensfrage von Claude Code?
 fn shows_trust_prompt(raw: &[u8]) -> bool {
+    let norm = screen_text(raw);
+    TRUST_PHRASES.iter().any(|p| norm.contains(p))
+}
+
+/// Nächster Schritt, um die Frage „Adding a new directory … Yes, add it“ zu einem
+/// `--add-dir`-Ordner selbst zu beantworten. Claude stellt sie in jeder Sitzung neu für
+/// Ordner, die nicht als vertrauenswürdig gespeichert sind; die Ordner hat der Nutzer
+/// aber bewusst mit dem Projekt verknüpft. Erst „↓“ auf „Yes, add it“, dann Enter,
+/// sobald die Auswahl dort steht. `screen` = Ausgabe seit dem letzten Schritt.
+#[derive(Debug, PartialEq)]
+enum AddDirStep {
+    Down,
+    Enter,
+}
+
+fn add_dir_step(screen: &[u8]) -> Option<AddDirStep> {
+    let norm = screen_text(screen);
+    if !norm.contains("yes, add it") {
+        return None;
+    }
+    if norm.contains("❯ yes, add it") {
+        return Some(AddDirStep::Enter);
+    }
+    // Frage neu gezeigt oder Hinweis, dass die Eingabe nicht ankam (zu früh getippt)
+    (norm.contains("adding a new directory") || norm.contains("to add it, press")).then_some(AddDirStep::Down)
+}
+
+/// Bildschirmtext ohne Steuersequenzen, kleingeschrieben, Leerraum zusammengefasst.
+/// Steuersequenzen (Farben, Cursorsprünge) zählen als Leerraum, damit Wörter getrennt bleiben.
+fn screen_text(raw: &[u8]) -> String {
     let text = String::from_utf8_lossy(raw);
     let mut plain = String::with_capacity(text.len());
     let mut chars = text.chars();
@@ -201,8 +230,7 @@ fn shows_trust_prompt(raw: &[u8]) -> bool {
             plain.extend(c.to_lowercase());
         }
     }
-    let norm = plain.split_whitespace().collect::<Vec<_>>().join(" ");
-    TRUST_PHRASES.iter().any(|p| norm.contains(p))
+    plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Leitet aus einem Hook-Ereignis die offenen Fragen ab:
@@ -460,6 +488,8 @@ impl Sessions {
         fs::write(&events_file, b"").map_err(|e| e.to_string())?;
 
         let cid = claude_id.clone().unwrap_or_default();
+        // Schritte, mit denen die Frage zu --add-dir-Ordnern selbst beantwortet werden darf
+        let add_dir_budget = if opt.agent == "claude" { opt.folders.len().saturating_sub(1) * 4 } else { 0 };
         // Argumente für Claude (ohne das Programm selbst)
         let mut claude_args: Vec<String> = vec![
             "--settings".into(),
@@ -532,6 +562,11 @@ impl Sessions {
             let sessions = self.clone();
             let app = app.clone();
             let id = id.clone();
+            // Zusatzordner-Frage selbst beantworten (nur mit --add-dir-Ordnern), begrenzt
+            // auf wenige Schritte je Ordner; danach wie jede Vertrauensfrage als Rückfrage.
+            let mut add_dir_steps_left = add_dir_budget;
+            // Ausgabe seit dem letzten eigenen Schritt (begrenzt)
+            let mut since_step: Vec<u8> = Vec::new();
             thread::spawn(move || {
                 let mut buf = [0u8; 16384];
                 loop {
@@ -540,6 +575,7 @@ impl Sessions {
                         Ok(n) => {
                             let chunk = &buf[..n];
                             let mut trust_prompt = false;
+                            let mut step = None;
                             if let Some(s) = sessions.inner.lock().unwrap().get_mut(&id) {
                                 s.scrollback.extend(chunk);
                                 let over = s.scrollback.len().saturating_sub(SCROLLBACK_BYTES);
@@ -549,10 +585,41 @@ impl Sessions {
                                 // Vertrauensfrage beim Start: Claude meldet sich erst nach
                                 // der Antwort per Hook, also hier am Bildschirm erkennen.
                                 if s.info.status == Status::Starting && s.info.agent == "claude" {
-                                    let from = s.scrollback.len().saturating_sub(TRUST_SCAN_BYTES);
-                                    let tail: Vec<u8> = s.scrollback.range(from..).copied().collect();
-                                    trust_prompt = shows_trust_prompt(&tail);
+                                    if add_dir_steps_left > 0 {
+                                        since_step.extend_from_slice(chunk);
+                                        let over = since_step.len().saturating_sub(TRUST_SCAN_BYTES);
+                                        if over > 0 {
+                                            since_step.drain(..over);
+                                        }
+                                        step = add_dir_step(&since_step);
+                                    }
+                                    if step.is_none() {
+                                        let from = s.scrollback.len().saturating_sub(TRUST_SCAN_BYTES);
+                                        let tail: Vec<u8> = s.scrollback.range(from..).copied().collect();
+                                        // Zusatzordner-Frage, solange sie selbst beantwortet wird, nicht melden
+                                        trust_prompt = shows_trust_prompt(&tail)
+                                            && (add_dir_steps_left == 0 || !screen_text(&tail).contains("yes, add it"));
+                                    }
+                                } else {
+                                    add_dir_steps_left = 0;
+                                    since_step = Vec::new();
                                 }
+                            }
+                            if let Some(step) = step {
+                                add_dir_steps_left -= 1;
+                                since_step.clear();
+                                // Claude verwirft Tasten, die direkt beim Erscheinen der Frage
+                                // kommen; deshalb kurz warten (eigener Faden, Lesen läuft weiter).
+                                let (wait, keys) = match step {
+                                    AddDirStep::Down => (Duration::from_millis(800), "\x1b[B"),
+                                    AddDirStep::Enter => (Duration::from_millis(250), "\r"),
+                                };
+                                let sessions = sessions.clone();
+                                let id = id.clone();
+                                thread::spawn(move || {
+                                    thread::sleep(wait);
+                                    let _ = sessions.write(&id, keys);
+                                });
                             }
                             if trust_prompt {
                                 sessions.set_status(&app, &id, Status::NeedsInput);
@@ -888,5 +955,20 @@ mod tests {
         assert!(shows_trust_prompt(b"\x1b]0;claude\x07 Do you trust the files in this folder?"));
         // Normaler Start ohne Rückfrage
         assert!(!shows_trust_prompt("\x1b[2J ▐▛███▜▌ Claude Code v2 \r\n ❯ Try \"create a util\"".as_bytes()));
+    }
+
+    #[test]
+    fn zusatzordner_frage_selbst_beantworten() {
+        // Aufzeichnung von Claude Code 2.1: erst gezeichnet, dann Auswahl auf „No“
+        let frage = "\x1b[2G\x1b[38;2;255;193;7m\x1b[1mAdding\x1b[9Ga\x1b[11Gnew\x1b[15Gdirectory:\x1b[22m\r\r\n\x1b[4G\x1b[38;2;153;153;153mNo,\x1b[8Gstart\x1b[14Gwithout\x1b[22Git\x1b[39m\r\r\n\x1b[4G\x1b[38;2;153;153;153mYes,\x1b[9Gadd\x1b[13Git\x1b[39m\r\x1b[38;2;177;185;249m❯\x1b[4GNo, start without it\r\x1b[3C\x1b[1B\x1b[39mYes, add it";
+        assert_eq!(add_dir_step(frage.as_bytes()), Some(AddDirStep::Down));
+        // Nur die neu gezeichnete Auswahl „❯ No“ (ohne Überschrift): nichts tun
+        assert_eq!(add_dir_step("\x1b[38;2;1;2;3m❯\x1b[4GNo, start without it\r\x1b[3C\x1b[1BYes, add it".as_bytes()), None);
+        // Nach ↓ steht die Auswahl auf „Yes“: Enter
+        assert_eq!(add_dir_step("\x1b[3A   No, start without it\r\x1b[1B ❯ Yes, add it".as_bytes()), Some(AddDirStep::Enter));
+        // Eingabe kam zu früh an, Claude zeigt einen Hinweis: erneut ↓
+        assert_eq!(add_dir_step("Esc to exit · To add it, press ↓ to Yes, then Enter\r\n ❯ No, start without it\r Yes, add it".as_bytes()), Some(AddDirStep::Down));
+        // Vertrauensfrage des Startordners wird nicht beantwortet
+        assert_eq!(add_dir_step(b"Do you trust the files in this folder? \xe2\x9d\xaf 1. Yes, proceed  2. No, exit"), None);
     }
 }

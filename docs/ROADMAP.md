@@ -57,6 +57,17 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Vertrauensfrage beim Start als Rückfrage (02.12.): Claude fragt bei unbekannten Ordnern (auch `--add-dir`,
       Antwort gilt nur für die Sitzung), ob man ihnen vertraut, und meldet sich vorher nicht per Hook. Die Sitzung
       stand deshalb unauffällig auf „startet“. Jetzt erkennt der Kern die Frage am Bildschirmtext (`shows_trust_prompt`).
+- [x] Zusatzordner-Frage automatisch bestätigen (07.12.): Claude fragt bei verknüpften Zusatzordnern (`--add-dir`), die
+      nicht als vertrauenswürdig gespeichert sind, in jeder Sitzung neu („Your answer holds for this session“). Der Kern
+      antwortet jetzt selbst mit ↓ + Enter („Yes, add it“, `add_dir_step`). Getestet gegen Claude Code 2.1.337 mit zwei
+      Zusatzordnern. Zu frühe Tasten verwirft Claude, daher 800 ms Wartezeit. Die Frage zum Startordner bleibt bewusst
+      eine Rückfrage (einmalig je Ordner, Sicherheitsentscheidung). Hängt von Claudes Bildschirmtext ab: Ändert Claude
+      ihn, erscheint die Frage wieder als Rückfrage (kein Fehlverhalten, nur nicht mehr automatisch).
+- [x] Kanban zeigt alle Sitzungen (07.12.): Sitzungen ohne Aufgabe erscheinen als eigene Karten (Terminal-Symbol)
+      in der Spalte ihres Status (arbeitet → In Arbeit, Rückfrage, fertig → Prüfen, beendet → Erledigt), im Projekt-
+      und im Gesamt-Board („Alle Aufgaben und Sitzungen“). Klick öffnet das Terminal rechts, ✕ beendet/entfernt.
+      Entscheidung: nicht in „Offen“ und nicht verschiebbar, die Spalte ergibt sich allein aus dem Status.
+      Offen: nur per Typprüfung/Build geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Kanban: Repo ohne Commit (02.12.): Start legt den ersten Commit „Erster Stand“ automatisch an
       (ohne Rückfrage; ohne Git-Identität als „AI-Cockpit“), dann den Worktree.
 - [x] Kanban: Konflikte beim Übernehmen (02.12.): Die Meldung war leer, weil Git Konflikte auf stdout meldet. Jetzt
@@ -164,6 +175,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Offen: Installer auf einem echten Windows-PC testen; der Kanban-Branch liegt noch auf GitHub (kann gelöscht
       werden); Workflow-Warnung „Node.js 20 deprecated“ (Actions `@v4` bei Gelegenheit anheben).
       Grenze: Der Windows-Installer ist unsigniert (SmartScreen-Hinweis bleibt).
+- [x] Release **0.1.5** (07.12.): Version angehoben (`package.json`, `tauri.conf.json`, `Cargo.toml`), Tag `v0.1.5`
+      auf GitHub (Workflow baut `.dmg` + Windows-Installer), danach `scripts/release.sh --upload` für comanu.de.
+      Enthält alles seit 0.1.4 (u. a. Fernsteuerung, Projektlogos, externe Laufwerke, Dev-Server im Kanban).
+      Damit ist auch „Aktualisieren per Button“ unter Windows (ab 0.1.2) erstmals von einer älteren Version aus testbar.
+      `package-lock.json` bewusst nicht angefasst (Wurzel-Version dort egal für `npm ci`).
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
       (Roadmap, Bedienung, Technik, Entscheidungen, offene Punkte) und zu committen; danach führt das Cockpit zusammen
