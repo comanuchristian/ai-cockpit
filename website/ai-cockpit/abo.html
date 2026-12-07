@@ -6,48 +6,142 @@
   <title>AI-Cockpit Pro | comanu</title>
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" href="../assets/img/logo/signet_favicon.png">
+  <link rel="apple-touch-icon" href="../assets/img/logo/signet_iOS_touch.png">
   <link rel="stylesheet" href="../assets/css/seite.css">
-  <link rel="stylesheet" href="../assets/css/seite-ai-cockpit.css">
   <style>
-    .abo { max-width: 640px; margin: 48px auto; padding: 0 20px; }
-    .abo ul { padding-left: 20px; }
-    .abo li { margin: 6px 0; }
-    .abo .knopf { display: inline-block; margin-top: 16px; padding: 12px 22px; border-radius: 10px; border: 0;
-      background: #F0B328; color: #1C1C1A; font: inherit; font-weight: 600; cursor: pointer; }
-    .abo .hinweis { color: #6B6B68; font-size: 14px; }
-    .abo .fehler { color: #C0392B; }
+    .offer-price #stand p { margin: .6rem 0 0; }
+    .offer-price .fehler { font-weight: 600; }
+    .offer-price .btn[disabled] { opacity: .6; cursor: wait; }
+    @media (max-width: 820px) { .offer { grid-template-columns: 1fr; } }
   </style>
   <!-- Bezahlen über Paddle (Händler im Sinne des Gesetzes: Paddle.com; Umsatzsteuer und Rechnung von dort).
        Diese Seite braucht im Website-Server eine eigene CSP, siehe website/README.md. -->
   <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 </head>
 <body>
-  <main class="abo">
-    <h1>AI-Cockpit Pro</h1>
-    <p>Das Abo gilt für <strong>einen Rechner</strong> mit AI-Cockpit und schaltet beim AI-Cockpit Relay frei:</p>
-    <ul>
-      <li>Push-Mitteilungen aufs Handy, wenn Claude eine Rückfrage hat oder fertig ist – Ende-zu-Ende-verschlüsselt</li>
-      <li>bis zu 5 Handys und Tablets statt einem</li>
-    </ul>
-    <p class="hinweis">Die App selbst bleibt kostenlos und Open Source. Wer den Relay selbst betreibt, braucht kein Abo.
-      Monatlich kündbar, im Cockpit unter <em>Einstellungen → Smartphone → Abo verwalten</em>.</p>
-    <div id="stand"></div>
 
-    <h2>Bedingungen</h2>
-    <ul class="hinweis">
-      <li><strong>Verkauf über Paddle:</strong> Bestellung, Zahlung, Rechnung und Umsatzsteuer wickelt unser
-        Vertriebspartner Paddle.com Market Ltd. als Verkäufer ab. Es gelten die Kaufbedingungen von Paddle, die im
-        Bezahl-Dialog verlinkt sind. Anbieter der Leistung ist die comanu GmbH (siehe <a href="../impressum.html">Impressum</a>).</li>
-      <li><strong>Leistung:</strong> Für den Rechner, von dem aus das Abo abgeschlossen wurde, stellt der AI-Cockpit
-        Relay Push-Mitteilungen zu und nimmt bis zu 5 Geräte an. Ohne Abo bleibt der kostenlose Umfang (ein Gerät,
-        ohne Mitteilungen). Die App selbst ist kostenlos und Open Source (MIT-Lizenz).</li>
-      <li><strong>Laufzeit:</strong> Das Abo verlängert sich monatlich und ist jederzeit zum Ende des laufenden Monats
-        kündbar – im AI-Cockpit unter <em>Einstellungen → Smartphone → Abo verwalten</em> oder über den Link in der
-        Rechnungs-E-Mail von Paddle.</li>
-      <li><strong>Datenschutz:</strong> Der Relay kann Aufträge und Mitteilungen nicht lesen (Ende-zu-Ende-verschlüsselt).
-        Einzelheiten in der <a href="../datenschutz.html#ai-cockpit">Datenschutzerklärung</a>.</li>
-    </ul>
-  </main>
+  <!-- ===== NAVIGATION ===== -->
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a href="../index.html" class="nav-logo"><img src="../assets/img/logo/logo_weiß.webp" alt="comanu" width="160" height="30"></a>
+      <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navLinks">MENÜ <i><span></span></i></button>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="../leistungen.html">Leistungen</a></li>
+        <li class="has-sub"><a href="../produkte.html">Produkte</a>
+          <div class="sub sub-prod" id="subProdukte">
+            <span class="sub-title">Unsere Produkte</span>
+            <ul>
+              <li style="--k:0"><a href="../produkte.html#nidoa"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><span><b>Nidoa</b><small>Einsätze und Helfer organisieren</small></span></a></li>
+              <li style="--k:1"><a href="../produkte.html#e-rechnung"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg><span><b>comanu E-Rechnung</b><small>E-Rechnungen ohne Programmwechsel</small></span></a></li>
+              <li style="--k:2"><a href="../produkte.html#helferheft"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span><b>Helferheft</b><small>Für Feste, Turniere und Basare</small></span></a></li>
+              <li style="--k:3"><a href="../produkte.html#vereinseinsatz"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span><b>Vereinseinsatz</b><small>Für Vereine mit Arbeitsstundenpflicht</small></span></a></li>
+              <li style="--k:4"><a href="../focuscompany.html"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span><b>FocusCompany</b><small>App: konzentriert arbeiten (Testphase)</small></span></a></li>
+              <li style="--k:5"><a href="../ai-cockpit"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></svg><span><b>AI-Cockpit</b><small>Open Source: KI-Agenten im Blick</small></span></a></li>
+            </ul>
+            <a class="sub-all" href="../produkte.html">Alle Produkte im Überblick →</a>
+          </div>
+        </li>
+        <li class="has-sub"><a href="../use-cases.html">Use Cases</a>
+          <div class="sub" id="subUseCases">
+            <span class="sub-title">Automatisierung nach Branche</span>
+            <ul>
+              <li style="--k:0"><a href="../branchen.html#handwerk"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 12-8.4 8.4a2.1 2.1 0 1 1-3-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.9-1.9A2 2 0 0 1 19 8.2V7l-2.3-2.3a6 6 0 0 0-4.2-1.7H9l.9.8A6.2 6.2 0 0 1 12 8.4V10l2 2h1.2a2 2 0 0 1 1.4.6l1.9 1.9"/></svg><span>Handwerk &amp; Bau</span></a></li>
+              <li style="--k:1"><a href="../branchen.html#industrie"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/></svg><span>Industrie &amp; Produktion</span></a></li>
+              <li style="--k:2"><a href="../branchen.html#handel"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7H5.1"/></svg><span>Handel &amp; Onlineshop</span></a></li>
+              <li style="--k:3"><a href="../branchen.html#gesundheit"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/><path d="M3.2 12h6.3l.5-1 2 4.5 2-7 1.5 3.5h5.3"/></svg><span>Gesundheit &amp; Medizintechnik</span></a></li>
+              <li style="--k:4"><a href="../branchen.html#kanzleien"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><span>Kanzleien &amp; Büros</span></a></li>
+              <li style="--k:5"><a href="../branchen.html#logistik"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.6l-3.5-4.4a1 1 0 0 0-.8-.4H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Logistik &amp; Transport</span></a></li>
+              <li style="--k:6"><a href="../branchen.html#hotellerie"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg><span>Hotellerie &amp; Gästehäuser</span></a></li>
+              <li style="--k:7"><a href="../branchen.html#immobilien"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg><span>Immobilien &amp; Hausverwaltung</span></a></li>
+              <li style="--k:8"><a href="../branchen.html#vereine"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Vereine, Schulen &amp; Gemeinden</span></a></li>
+            </ul>
+            <a class="sub-all" href="../branchen.html">Alle Branchen im Überblick →</a>
+          </div>
+        </li>
+        <li><a href="../referenzen.html">Referenzen</a></li>
+        <li><a href="../ueber-uns.html">Über uns</a></li>
+        <li><a href="../index.html#kontakt" class="btn btn-light">Kontakt</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <!-- ===== KOPFBEREICH ===== -->
+  <section class="page-hero" aria-labelledby="h-seite">
+    <div class="container">
+      <nav class="crumbs" aria-label="Brotkrumen"><a href="../index.html">Startseite</a> / <a href="../ai-cockpit">AI-Cockpit</a> / <span>Pro</span></nav>
+      <span class="kicker">AI-Cockpit Relay · Abo</span>
+      <h1 id="h-seite">AI-Cockpit <span class="accent">Pro</span></h1>
+      <span class="bar"></span>
+      <p class="lead">Mitteilungen aufs Handy, sobald Claude eine Rückfrage hat oder fertig ist – und Platz für alle Ihre Geräte. Die App selbst bleibt kostenlos und Open Source.</p>
+    </div>
+  </section>
+  <div class="gradient-line" aria-hidden="true"></div>
+
+  <!-- ===== ANGEBOT ===== -->
+  <section class="paper" aria-labelledby="h-angebot">
+    <div class="container">
+      <div class="offer">
+        <div class="offer-text">
+          <span class="kicker">Für einen Rechner mit AI-Cockpit</span>
+          <h2 class="title" id="h-angebot">Das ist <span class="accent">enthalten</span></h2>
+          <ul class="offer-list">
+            <li>Push-Mitteilungen aufs Handy bei Rückfrage und „fertig“ – Ende-zu-Ende-verschlüsselt</li>
+            <li>Bis zu 5 Handys und Tablets statt einem</li>
+            <li>Monatlich kündbar, direkt im Cockpit</li>
+            <li>Kein Konto nötig: Das Abo hängt an Ihrem Cockpit</li>
+          </ul>
+        </div>
+        <div class="offer-price">
+          <span class="offer-label">Abo</span>
+          <strong>9,99 €</strong>
+          <span class="offer-sub">pro Monat, inkl. MwSt.</span>
+          <div id="stand"><p>Wird geladen …</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BEDINGUNGEN ===== -->
+  <section aria-labelledby="h-bedingungen">
+    <div class="container">
+      <div class="prose">
+        <h2 id="h-bedingungen">Bedingungen</h2>
+        <ul>
+          <li><strong>Verkauf über Paddle:</strong> Bestellung, Zahlung, Rechnung und Umsatzsteuer wickelt unser
+            Vertriebspartner Paddle.com Market Ltd. als Verkäufer ab. Es gelten die Kaufbedingungen von Paddle, die im
+            Bezahl-Dialog verlinkt sind. Anbieter der Leistung ist die comanu GmbH (siehe <a href="../impressum.html">Impressum</a>).</li>
+          <li><strong>Leistung:</strong> Für den Rechner, von dem aus das Abo abgeschlossen wurde, stellt der AI-Cockpit
+            Relay Push-Mitteilungen zu und nimmt bis zu 5 Geräte an. Ohne Abo bleibt der kostenlose Umfang (ein Gerät,
+            ohne Mitteilungen). Wer den Relay selbst betreibt, braucht kein Abo. Die App ist kostenlos und Open Source (MIT-Lizenz).</li>
+          <li><strong>Laufzeit:</strong> Das Abo verlängert sich monatlich und ist jederzeit zum Ende des laufenden Monats
+            kündbar – im AI-Cockpit unter <em>Einstellungen → Smartphone → Abo verwalten</em> oder über den Link in der
+            Rechnungs-E-Mail von Paddle.</li>
+          <li><strong>Datenschutz:</strong> Der Relay kann Aufträge und Mitteilungen nicht lesen (Ende-zu-Ende-verschlüsselt).
+            Einzelheiten in der <a href="../datenschutz.html#ai-cockpit">Datenschutzerklärung</a>.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <img src="../assets/img/logo/logo_weiß.webp" alt="comanu" width="140" height="26">
+        <nav aria-label="Fußzeile">
+          <a href="../leistungen.html">Leistungen</a>
+          <a href="../produkte.html">Produkte</a>
+          <a href="../referenzen.html">Referenzen</a>
+          <a href="../ueber-uns.html">Über uns</a>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 comanu GmbH · Minden</span>
+        <span><a href="../impressum.html">Impressum</a> · <a href="../datenschutz.html">Datenschutz</a> · <a href="../agb.html">AGB</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../assets/js/seite.js"></script>
   <script>
     // Nach dem Anlegen in Paddle eintragen (beide Werte sind öffentlich):
     const PADDLE_ENV = "sandbox"; // "sandbox" zum Testen, "live" im Echtbetrieb
@@ -60,7 +154,7 @@
     function zeige(html) { stand.innerHTML = html; }
 
     if (params.get("ok") === "1") {
-      zeige("<p><strong>Danke!</strong> Das Abo ist abgeschlossen. Das Cockpit zeigt „Pro“, sobald du wieder zu ihm wechselst; " +
+      zeige("<p><strong>Danke!</strong> Das Abo ist abgeschlossen. Das Cockpit zeigt „Pro“, sobald Sie wieder zu ihm wechseln; " +
         "die Rechnung kommt per E-Mail von Paddle.</p>");
     } else if (!/^[A-Za-z0-9_-]{43}$/.test(box)) {
       zeige('<p class="fehler">Bitte die Seite aus dem AI-Cockpit öffnen: <em>Einstellungen → Smartphone → Pro freischalten</em>.</p>');
@@ -68,10 +162,15 @@
       zeige('<p class="fehler">Der Kauf ist gerade nicht möglich. Bitte später erneut versuchen.</p>');
     } else {
       if (PADDLE_ENV === "sandbox") Paddle.Environment.set("sandbox");
-      Paddle.Initialize({ token: CLIENT_TOKEN });
+      Paddle.Initialize({
+        token: CLIENT_TOKEN,
+        eventCallback: (e) => {
+          if (e && e.name === "checkout.error") console.warn("Paddle:", e);
+        },
+      });
       const knopf = document.createElement("button");
-      knopf.className = "knopf";
-      knopf.textContent = "Jetzt abonnieren";
+      knopf.className = "btn btn-dark";
+      knopf.innerHTML = 'Jetzt abonnieren <span class="arr"></span>';
       knopf.onclick = () =>
         Paddle.Checkout.open({
           items: [{ priceId: PRICE_ID, quantity: 1 }],
