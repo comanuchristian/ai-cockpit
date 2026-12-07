@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mitteilungssymbol (einfarbig): drei Sitzungen -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M5,6.5m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M9.5,5.25h10a1.25,1.25 0,0 1,0 2.5h-10a1.25,1.25 0,0 1,0 -2.5zM5,12m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M9.5,10.75h7a1.25,1.25 0,0 1,0 2.5h-7a1.25,1.25 0,0 1,0 -2.5zM5,17.5m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0M9.5,16.25h9a1.25,1.25 0,0 1,0 2.5h-9a1.25,1.25 0,0 1,0 -2.5z" />
+</vector>

@@ -76,7 +76,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
 | `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
-| `remote.json` | Fernsteuerung: an/aus, Relay-Adresse, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
+| `remote.json` | Fernsteuerung: an/aus, Relay-Adresse (leer = Standard-Relay), **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
 | `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
@@ -353,18 +353,30 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
   (`salt`, `info = "ai-cockpit/v1/to-mac"` bzw. `to-phone`) → AES-256-GCM, AAD `1|<postfach>|<gerät>|<richtung>`.
   Browser: nur WebCrypto (`relay/public/crypto.js`); Rust: `p256`, `hkdf`, `aes-gcm`. Der Test
   `kompatibel_mit_webcrypto` öffnet ein im Browser-Code erzeugtes Paket.
-- **Koppeln:** `remote_pair` erzeugt einen Einmal-Code (10 min) und den Link `<relay>/#pair=<base64url-JSON {m, k, t, n}>`
+- **Koppeln:** `remote_pair` erzeugt einen Einmal-Code (10 min) und den Link `<relay>/pair#pair=<base64url-JSON {m, k, t, n}>`
+  (`/pair` öffnet per Universal/App Link die Handy-App, sonst die Web-App)
   (Postfach, öffentlicher Schlüssel, Code, Rechnername); der Teil nach `#` geht nie an den Server. Das Handy schickt
   `{type:"pair", token, name}` mit seinem öffentlichen Schlüssel (`pub`); passt der Code, wird das Gerät gespeichert.
 - **Aufträge** (`Order`, JSON mit `id`, `ts`, `type`): `task` (`create_task`, optional `tasks::start_blocking`),
   `session` (`start_project_session` mit Startnachricht), `send` (schreibt in die Sitzung, sobald sie „fertig“ ist;
-  mehrzeilig als Bracketed Paste; nie in eine offene Rückfrage), `ping`. Abgelehnt werden unbekannte Geräte, Pakete
+  immer als Bracketed Paste ohne Steuerzeichen; nie in eine offene Rückfrage), `ping`, `push` (Push-Token beim Relay
+  hinterlegen: `PUT /api/push/<postfach>/<gerät>`, `Device.push`). Abgelehnt werden unbekannte Geräte, Pakete
   älter als 7 Tage oder >10 min in der Zukunft und schon gesehene `id`s.
 - **Status:** Alle 4 s wird ein Stand gebaut (Projekte mit Pfad, Sitzungen mit Status/Rückfragen und letzter Antwort
   aus der Claude-Verlaufsdatei – nur das Dateiende, zwischengespeichert nach Dateigröße –, Aufgaben, Ergebnisse
   der letzten Aufträge dieses Geräts) und je Gerät hochgeladen, wenn er sich geändert hat (sonst spätestens jede Minute).
 - **HTTP** per `curl` wie in `usage.rs`: Token über stdin, Rumpf über eine Temp-Datei (0600). Bei Fehlern 20 s Pause.
-- Läuft nur bei eingeschalteter Fernsteuerung mit Relay-Adresse und (gekoppeltem Gerät oder offener Kopplung).
+- **Relay:** leer = Standard `DEFAULT_RELAY` (`https://relay.comanu.de`, betrieben von comanu), sonst eigene Adresse.
+- **Push:** `PushWatch` vergleicht im Upload-Takt die Status der Claude-Sitzungen (nicht temporäre): → `needs_input`
+  = „Rückfrage“, `working` → `waiting` = „fertig“. `send_push` verschlüsselt `{kind, title, body, sessionId}` je
+  Gerät mit `push` (`to-phone`) und schickt es an `POST /api/push/…`; der Relay stellt über APNs/FCM zu
+  (`relay/push.mjs`), das Handy entschlüsselt. 402 = nicht im Tarif, 404/410 = Token ungültig → `push = false`.
+- **Tarif:** `refresh_plan` fragt alle 10 min `GET /api/plan/<postfach>` (`relay/plans.mjs`): Gerätegrenze, Push
+  erlaubt, Kauf-Link, Kundenportal (`remote_portal_url`). Relay ohne Tarife (404 oder `plans:false`) = alles frei.
+  Bezahlt wird über Paddle auf `comanu.de/ai-cockpit/abo.html?box=…` (`website/`); Paddle meldet per Webhook an den Relay.
+- **Handy-Apps:** nativ in `mobile/ios` (SwiftUI) und `mobile/android` (Compose); verbindlich ist `mobile/PROTOKOLL.md`,
+  Testdaten beider Richtungen in `mobile/testvektoren.json` (`relay/test/testvektoren.mjs`).
+- Läuft nur bei eingeschalteter Fernsteuerung und (gekoppeltem Gerät oder offener Kopplung).
 
 ## Ereignisse (Kern → Fenster)
 

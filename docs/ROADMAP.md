@@ -356,6 +356,22 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       könnte veränderten Code ausliefern – deshalb selbst betreiben, siehe `relay/README.md`); kein Push aufs Handy.
       Mögliche nächste Schritte: Rückfragen per Auswahl vom Handy beantworten, Web-Push bei Rückfrage/fertig,
       Aufgaben abschließen/zusammenführen vom Handy, Bilder anhängen.
+- [ ] Relay als Dienst mit Store-Apps (07.12., in Arbeit): Standard-Relay `relay.comanu.de` (leer = Standard, eigener
+      Relay weiter möglich), native Apps `mobile/ios` + `mobile/android` (Schnittstelle `mobile/PROTOKOLL.md`,
+      Testvektoren aus der Referenz), verschlüsselte Push-Mitteilungen (Rückfrage / fertig) über APNs/FCM,
+      Tarife beim Relay (kostenlos: 1 Gerät ohne Push; Pro: 5 Geräte + Push) mit Paddle-Abo je Postfach.
+      Entscheidungen: **nativ wie die anderen Apps des Betreibers** (Plattform-Krypto, keine fremde Bibliothek);
+      **Kauf im Cockpit/auf der Website** über Paddle (Merchant of Record), die Handy-Apps zeigen keine Preise;
+      **Kaufseite nicht auf dem Relay** (fremdes Skript nicht neben den Schlüsseln der Web-App); Abo hängt am
+      Postfach statt an einem Konto (kein Login nötig).
+      Erledigt: `relay.comanu.de` mit Proxy-Host und Zertifikat, APNs-Schlüssel auf dem Relay (Anmeldung bei Apple
+      geprüft), Paddle-Sandbox (Produkt, 9,99 €/Monat, Webhook mit Signaturprüfung, Default payment link),
+      Kaufseite `comanu.de/ai-cockpit/abo.html` im Stil der AI-Cockpit-Seite mit eigener CSP, Datenschutztext.
+      **Testkauf in der Sandbox durchgespielt** (Cockpit → Kaufseite → Paddle → Webhook → Pro).
+      Offen: Paddle live (Konto, Domain-Freigabe, Live-Preis/-Token), eingeschränkter API-Schlüssel nur für das
+      Kundenportal, Firebase-App + Dienstkonto für FCM, Apple-App-IDs (App + Notify-Extension), App-Store-/Play-
+      Einträge, Test mit echten Geräten, rechtliche Prüfung der Abo-Bedingungen. Bekannte Grenze: Abo gilt je
+      Rechner (neues Postfach = neues Abo).
 - [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
       per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
       Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte

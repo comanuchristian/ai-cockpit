@@ -50,7 +50,8 @@ committete Änderungen liegen, die das Zusammenführen berühren, oder der Push 
 | `src-tauri/src/processes.rs`, `src/SessionProcesses.tsx` | Dev-Server/Browser einer Sitzung (über `AI_COCKPIT_SESSION` in der Umgebung, Ports per `lsof`) auf den Kanban-Karten, beenden per ✕ |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage (⌘V im Terminal) als Temp-Datei ablegen, Pfad wird eingefügt (`TerminalView.tsx`) |
 | `src-tauri/src/remote.rs`, `src/RemoteSettings.tsx` | Fernsteuerung vom Smartphone: Koppeln per QR, Aufträge beim Relay abholen, Ende-zu-Ende-verschlüsselt (Krypto-Gegenstück `relay/public/crypto.js`) |
-| `relay/` | Relay-Server (Node, keine Abhängigkeiten) + Web-App fürs Handy; Betrieb/Sicherheit: `relay/README.md` |
+| `relay/` | Relay-Server (Node, keine Abhängigkeiten) + Web-App fürs Handy; Push (`push.mjs`), Tarife/Paddle (`plans.mjs`); Betrieb/Sicherheit: `relay/README.md` |
+| `mobile/` | Handy-Apps nativ: `ios/` (SwiftUI), `android/` (Compose); Schnittstelle verbindlich in `mobile/PROTOKOLL.md` |
 | `src-tauri/src/usage.rs`, `src/UsagePanel.tsx` | Nutzung des Claude-Abos (% der 5-h-/Wochengrenze) unten in der Seitenleiste |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht, Terminalbereich |
 | `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Rechtsklick-Menü (Umbenennen, Farbe, Verschieben, Löschen) |

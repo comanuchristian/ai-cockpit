@@ -1,0 +1,47 @@
+{
+  "hinweis": "Testdaten, keine echten Schlüssel. Erzeugt mit relay/test/testvektoren.mjs",
+  "token": "testtoken-nicht-geheim",
+  "box": "jJNSesrxZCB8hCkiVvk3IHbCpfJTrGrxTKxPrsoW58g",
+  "mac": {
+    "priv": "CAtldbGxexglwSg7WdJ5iWA5UKkr9JEQWc0BZjvyGp8",
+    "pub": "BK2-SejNFT_7Q_2LxEJueB_Tz3psDmoNS5CHNgMVoAgsizVzZgPRjFewSkdpjvvd4SNmagzldD7C2yHe4lkBfIc"
+  },
+  "phone": {
+    "priv": "w_XV25D_h_R-YEKRggPdOBWpKMWGqE3rkxeP4Y8WCkY",
+    "pub": "BAmWZ5kbFo9SO8AF4wVZiJqpHFtVQ5xa78tNx8SN8NRQPxxZ4DgMRhlRewZ6evgK9i723GJhx--Zh3rVdK2pA_M",
+    "dev": "rPGbZp5oxtIrQybITLiK-A"
+  },
+  "toMac": {
+    "plain": {
+      "id": "a1",
+      "ts": 1765000000,
+      "type": "send",
+      "sessionId": "s1",
+      "text": "Grüße ✓ – mehrzeilig\nzweite Zeile"
+    },
+    "env": {
+      "v": 1,
+      "dev": "rPGbZp5oxtIrQybITLiK-A",
+      "salt": "03sYiO-MPDJaw0oCsbRRIQ",
+      "iv": "mc3PNy2JTxXBUWGS",
+      "ct": "NK-FpoPIJg2fjjSXBuUgEoMSqi8dC7VZtnTroar9gy9UfHPQgfWo1UiEquE5HIXGlrw0a0kuwsVW7xiKEdTr2gm2VOgjDo4XVkrTuqytm4PdLlJ3A4SGdnR6-sNRs_9jLkmfGUs1cfcC4Ye3VdYqKFJrKVes8qmnm3r87w",
+      "pub": "BAmWZ5kbFo9SO8AF4wVZiJqpHFtVQ5xa78tNx8SN8NRQPxxZ4DgMRhlRewZ6evgK9i723GJhx--Zh3rVdK2pA_M"
+    }
+  },
+  "toPhone": {
+    "plain": {
+      "kind": "needs_input",
+      "title": "Kunde A / Webshop",
+      "body": "Sitzung 1: Claude hat eine Rückfrage",
+      "sessionId": "s1",
+      "ts": 1765000000
+    },
+    "env": {
+      "v": 1,
+      "dev": "rPGbZp5oxtIrQybITLiK-A",
+      "salt": "IGxX2s12J_UpJsEy1yZ2Ow",
+      "iv": "21Wi68h1pDmbriKm",
+      "ct": "h0wc8X-k3wMh7iHR21BPkz74XaizL2GEnxNH0zY6KJAnzaG5D_2kv_1595hgNRjmrmwvwYh8N57jgOg3kmIbm2udSQrEP0x4Q6Lmnlm_67MTMkflVq4Cl5fsVri2e8hAcVP-k8LG58olrMkM6N6nDf_cgYo9HcWtdzeptjPAVq9tq99g_0Ypd5Jq20kdF2GiX4s"
+    }
+  }
+}
