@@ -17,7 +17,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager};
 
 fn now() -> u64 {
     SystemTime::now()
@@ -304,9 +304,24 @@ fn cleanup_images(state: &AppState) {
 pub async fn list_tasks(app: AppHandle) -> Result<Vec<Task>, String> {
     off_main(app, |_, state| {
         let mut list = state.tasks.lock().unwrap().tasks.clone();
-        for t in list.iter_mut() {
-            t.has_changes = has_changes(t);
-        }
+        // Je Aufgabe mit Worktree zwei Git-Aufrufe. Nacheinander dauerte das unter Windows (langsamer
+        // Prozessstart) bei vielen Aufgaben Sekunden, und nach jedem Klick im Kanban passierte so lange
+        // sichtbar nichts. Deshalb parallel, in höchstens `PARALLEL` Threads.
+        const PARALLEL: usize = 8;
+        let todo: Vec<&mut Task> = list.iter_mut().filter(|t| t.worktree.is_some() && !t.merged).collect();
+        let per = todo.len().div_ceil(PARALLEL).max(1);
+        let mut todo = todo;
+        std::thread::scope(|s| {
+            while !todo.is_empty() {
+                let rest = todo.split_off(per.min(todo.len()));
+                let chunk = std::mem::replace(&mut todo, rest);
+                s.spawn(move || {
+                    for t in chunk {
+                        t.has_changes = has_changes(t);
+                    }
+                });
+            }
+        });
         Ok(list)
     })
     .await
@@ -326,7 +341,16 @@ fn has_changes(t: &Task) -> bool {
 }
 
 #[tauri::command]
-pub fn create_task(app: AppHandle, state: State<AppState>, project_id: String, title: String, description: String) -> Result<Task, String> {
+pub async fn create_task(app: AppHandle, project_id: String, title: String, description: String) -> Result<Task, String> {
+    off_main(app, move |app, state| create(app, state, project_id, title, description)).await
+}
+
+/// Aufgabe anlegen, ohne Oberfläche (Auftrag vom Smartphone, `remote.rs`; läuft schon im Hintergrund).
+pub fn create_blocking(app: &AppHandle, project_id: String, title: String, description: String) -> Result<Task, String> {
+    create(app, &app.state::<AppState>(), project_id, title, description)
+}
+
+fn create(app: &AppHandle, state: &AppState, project_id: String, title: String, description: String) -> Result<Task, String> {
     let title = title.trim().to_string();
     if title.is_empty() {
         return Err("Bitte einen Titel angeben.".into());
@@ -349,33 +373,39 @@ pub fn create_task(app: AppHandle, state: State<AppState>, project_id: String, t
         has_changes: false,
     };
     state.tasks.lock().unwrap().put(t.clone())?;
-    cleanup_images(&state);
-    changed(&app);
+    cleanup_images(state);
+    changed(app);
     Ok(t)
 }
 
 #[tauri::command]
-pub fn update_task(app: AppHandle, state: State<AppState>, id: String, title: String, description: String) -> Result<(), String> {
-    let mut store = state.tasks.lock().unwrap();
-    let mut t = store.get(&id)?;
-    t.title = title.trim().to_string();
-    t.description = description.trim().to_string();
-    store.put(t)?;
-    drop(store);
-    cleanup_images(&state);
-    changed(&app);
-    Ok(())
+pub async fn update_task(app: AppHandle, id: String, title: String, description: String) -> Result<(), String> {
+    off_main(app, move |app, state| {
+        let mut store = state.tasks.lock().unwrap();
+        let mut t = store.get(&id)?;
+        t.title = title.trim().to_string();
+        t.description = description.trim().to_string();
+        store.put(t)?;
+        drop(store);
+        cleanup_images(state);
+        changed(app);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn set_task_state(app: AppHandle, state: State<AppState>, id: String, task_state: TaskState) -> Result<(), String> {
-    let mut store = state.tasks.lock().unwrap();
-    let mut t = store.get(&id)?;
-    t.state = task_state;
-    store.put(t)?;
-    drop(store);
-    changed(&app);
-    Ok(())
+pub async fn set_task_state(app: AppHandle, id: String, task_state: TaskState) -> Result<(), String> {
+    off_main(app, move |app, state| {
+        let mut store = state.tasks.lock().unwrap();
+        let mut t = store.get(&id)?;
+        t.state = task_state;
+        store.put(t)?;
+        drop(store);
+        changed(app);
+        Ok(())
+    })
+    .await
 }
 
 /// Startet die Aufgabe: Worktree anlegen (bei Git), Claude-Sitzung mit der Aufgabe starten.

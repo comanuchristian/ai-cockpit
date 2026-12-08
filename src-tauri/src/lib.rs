@@ -235,9 +235,13 @@ fn snooze_session(app: AppHandle, state: State<AppState>, id: String, until: u64
     state.sessions.snooze(&app, &id, until);
 }
 
+/// Im Hintergrund: Unter Windows kann das Schließen der Pseudo-Konsole (ConPTY) dauern; auf dem
+/// Haupt-Thread fror dabei das Fenster ein (z. B. „Sitzung schließen“ im Kanban).
 #[tauri::command]
-fn close_session(app: AppHandle, state: State<AppState>, id: String) -> Result<(), String> {
-    state.sessions.close(&app, &id)
+async fn close_session(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<AppState>().sessions.close(&app, &id))
+        .await
+        .map_err(|e| format!("Interner Fehler: {e}"))?
 }
 
 /// Öffnet eine Sitzung in einem eigenen Fenster (z. B. für einen zweiten Monitor).

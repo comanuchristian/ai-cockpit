@@ -272,6 +272,11 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-card-actions:empty { display: none; }
 .kanban-card-actions button { padding: 2px 7px; font-size: 12px; }
 .kanban-card-actions button:disabled { opacity: .45; }
+.kanban button:active:not(:disabled) { transform: translateY(1px); filter: brightness(.9); }
+.kanban-card.busy { cursor: progress; border-color: var(--accent); }
+.kanban-card.busy .kanban-card-title { opacity: .7; }
+.spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); display: inline-block; flex: none; vertical-align: -2px; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .kanban-add { width: 100%; border-style: dashed; background: transparent; color: var(--muted); }
 .kanban-new { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--accent); border-radius: 6px; padding: 8px; }
 .kanban-new input, .kanban-new textarea, .kanban-new select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; resize: vertical; }
