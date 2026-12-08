@@ -5,22 +5,17 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, fmtDate, nowSec, RemoteInfo, RemotePlan } from "./api";
 
 /**
- * Abschnitt „Smartphone“ im Einstellungsdialog: Relay (Standard oder eigener), Tarif,
- * Koppeln per QR-Code, gekoppelte Geräte. Die Technik steckt im Kern (`remote.rs`).
+ * Abschnitt „Smartphone“ im Einstellungsdialog: Tarif,
+ * Koppeln per QR-Code, gekoppelte Geräte. Der Relay ist fest (AI-Cockpit Relay von comanu), nicht einstellbar.
+ * Die Technik steckt im Kern (`remote.rs`).
  */
 export function RemoteSettings() {
   const [info, setInfo] = useState<RemoteInfo | null>(null);
-  const [own, setOwn] = useState(false);
-  const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    const apply = (i: RemoteInfo) => {
-      setInfo(i);
-      setUrl((u) => u || i.relayUrl);
-      setOwn((o) => o || !!i.relayUrl);
-    };
+    const apply = (i: RemoteInfo) => setInfo(i);
     const refresh = () => api.remoteState().then(apply);
     refresh();
     // Tarif frisch holen (z. B. nach dem Kauf im Browser beim Zurückkommen)
@@ -48,11 +43,9 @@ export function RemoteSettings() {
     }
   };
 
-  const wanted = own ? url.trim() : "";
-  const saveUrl = () => wanted !== info.relayUrl && run(() => api.remoteConfigure(info.enabled, wanted));
   const pairing = info.pairUrl && info.pairExpires && info.pairExpires > nowSec();
   const minutes = pairing ? Math.max(1, Math.ceil((info.pairExpires! - nowSec()) / 60)) : 0;
-  const relayHost = (info.relayUrl || info.defaultRelay).replace(/^https?:\/\//, "");
+  const relayHost = info.relay;
 
   const remove = async (id: string, name: string) => {
     const ok = await ask(`„${name}“ entfernen? Aufträge von diesem Gerät werden danach nicht mehr angenommen.`, {
@@ -78,44 +71,16 @@ export function RemoteSettings() {
       <h3>Smartphone</h3>
       <p className="muted small">
         Vom Handy aus Aufgaben anlegen, Sitzungen starten und Claude antworten. Die Aufträge laufen über einen
-        Relay-Server und sind Ende-zu-Ende verschlüsselt: Nur dieses Cockpit kann sie öffnen.
+        Relay-Server von comanu und sind Ende-zu-Ende verschlüsselt: Nur dieses Cockpit kann sie öffnen.
       </p>
       <label className="check">
         <input
           type="checkbox"
           checked={info.enabled}
-          onChange={(e) => run(() => api.remoteConfigure(e.target.checked, wanted))}
+          onChange={(e) => run(() => api.remoteConfigure(e.target.checked))}
         />
         Aufträge vom Smartphone annehmen
       </label>
-
-      <div className="remote-relay">
-        <label className="check">
-          <input
-            type="radio"
-            checked={!own}
-            onChange={() => {
-              setOwn(false);
-              if (info.relayUrl) run(() => api.remoteConfigure(info.enabled, ""));
-            }}
-          />
-          AI-Cockpit Relay <span className="muted small">({info.defaultRelay.replace(/^https:\/\//, "")})</span>
-        </label>
-        <label className="check">
-          <input type="radio" checked={own} onChange={() => setOwn(true)} />
-          Eigener Relay-Server
-        </label>
-        {own && (
-          <input
-            className="big-input"
-            placeholder="https://relay.example.com"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            onBlur={saveUrl}
-            onKeyDown={(e) => e.key === "Enter" && saveUrl()}
-          />
-        )}
-      </div>
 
       {info.plan?.plans && <PlanBox plan={info.plan} onPortal={portal} />}
 
@@ -123,17 +88,7 @@ export function RemoteSettings() {
         {pairing ? (
           <button onClick={() => run(api.remoteCancelPair)}>Abbrechen</button>
         ) : (
-          <button
-            onClick={() =>
-              run(async () => {
-                if (wanted !== info.relayUrl) await api.remoteConfigure(info.enabled, wanted);
-                return api.remotePair();
-              })
-            }
-            disabled={own && !url.trim()}
-          >
-            Smartphone koppeln
-          </button>
+          <button onClick={() => run(api.remotePair)}>Smartphone koppeln</button>
         )}
       </div>
       {error && <p className="small" style={{ color: "var(--red)" }}>{error}</p>}
