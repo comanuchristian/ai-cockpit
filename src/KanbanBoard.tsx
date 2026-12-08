@@ -18,6 +18,27 @@ const COLUMNS: { id: Column; label: string; hint: string }[] = [
   { id: "done", label: "Erledigt", hint: "" },
 ];
 
+/** Säulen: Spalten nebeneinander (klassisch). Balken: Spalten untereinander, Karten darin nebeneinander. */
+export type KanbanLayout = "columns" | "rows";
+const LAYOUT_KEY = "ai-cockpit.kanbanLayout";
+
+/** Gewählte Darstellung – nur eine Bequemlichkeit, daher localStorage. */
+export function loadKanbanLayout(): KanbanLayout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === "rows" ? "rows" : "columns";
+  } catch {
+    return "columns";
+  }
+}
+
+export function saveKanbanLayout(l: KanbanLayout) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, l);
+  } catch {
+    /* egal */
+  }
+}
+
 /** In welcher Spalte steht die Aufgabe? Ergibt sich aus dem Status ihrer Sitzung. */
 function columnOf(t: Task, sessions: SessionInfo[]): Column {
   if (t.state === "done") return "done";
@@ -58,10 +79,11 @@ interface Props {
   nodes?: TreeNode[];
   /** Nur Gesamtübersicht: Klick auf die Projektzuordnung öffnet das Projekt. */
   onOpenProject?: (projectId: string) => void;
+  layout?: KanbanLayout;
 }
 
 /** Kanban-Ansicht eines Projekts oder aller Projekte: jede Aufgabe löst eine eigene Sitzung (bei Git im eigenen Worktree). */
-export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject }: Props) {
+export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject, layout = "columns" }: Props) {
   const overview = !project;
   const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
   // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
@@ -335,7 +357,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
 
   return (
     <div className={"kanban" + (task || looseSession ? " with-detail" : "")}>
-      <div className="kanban-columns">
+      <div className={layout === "rows" ? "kanban-columns kanban-rows" : "kanban-columns"}>
         {COLUMNS.map((c) => {
           const list = [...tasks, ...created.filter((x) => !tasks.some((t) => t.id === x.id))]
             .filter((t) => (moved[t.id] ?? columnOf(t, sessions)) === c.id)

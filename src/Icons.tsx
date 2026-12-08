@@ -158,6 +158,13 @@ const PATHS = {
       <path d="M8 7v7M12 7v4M16 7v9" />
     </>
   ),
+  /** Kanban als Balken (Spalten liegen untereinander) */
+  kanbanRows: (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M7 8h7M7 12h4M7 16h9" />
+    </>
+  ),
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
   sun: (
     <>
