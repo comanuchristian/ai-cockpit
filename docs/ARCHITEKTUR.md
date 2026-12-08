@@ -196,7 +196,13 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
 - **Nicht auf dem Haupt-Thread:** Alle Kanban-Befehle mit Git-Aufrufen sind `async` und laufen über `off_main`
   (`tauri::async_runtime::spawn_blocking`). Synchrone Tauri-Befehle laufen sonst auf dem Haupt-Thread und frieren
   das Fenster ein, solange Git arbeitet (Windows: „Keine Rückmeldung“). `TASK_OPS` (Mutex) serialisiert Starten
-  und Löschen; `start` selbst nimmt es nicht (kein Deadlock).
+  und Löschen; `start` selbst nimmt es nicht (kein Deadlock). Auch `create_task`, `update_task`, `set_task_state`
+  und `close_session` laufen im Hintergrund (Dateischreiben bzw. Schließen der ConPTY kann unter Windows dauern).
+  `list_tasks` prüft `has_changes` (zwei Git-Aufrufe je Aufgabe mit Worktree) parallel in bis zu 8 Threads.
+- **Rückmeldung im Board:** `KanbanBoard.run` markiert die Karte sofort als beschäftigt (Kreisel, Buttons gesperrt,
+  `kanban-card.busy`) und stellt sie vorläufig in die Zielspalte (`moved`; neu angelegte Aufgaben über `created`).
+  Das endet erst mit der nächsten Aufgaben- bzw. Sitzungsliste (spätestens nach 15 s). `App.tsx` übernimmt bei
+  `tasks-changed` nur die Antwort der jüngsten `list_tasks`-Anfrage, damit Karten nicht zurückspringen.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber

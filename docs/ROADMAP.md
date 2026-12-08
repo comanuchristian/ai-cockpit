@@ -63,6 +63,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Zusatzordnern. Zu frühe Tasten verwirft Claude, daher 800 ms Wartezeit. Die Frage zum Startordner bleibt bewusst
       eine Rückfrage (einmalig je Ordner, Sicherheitsentscheidung). Hängt von Claudes Bildschirmtext ab: Ändert Claude
       ihn, erscheint die Frage wieder als Rückfrage (kein Fehlverhalten, nur nicht mehr automatisch).
+- [x] Kanban reagiert sofort, auch unter Windows (08.12.): Nach einem Klick passierte lange nichts, weil das Board
+      erst nach dem Neuladen der Aufgaben umsprang und der Kern dabei je Aufgabe nacheinander zwei Git-Aufrufe machte
+      (unter Windows langsam). Jetzt: Git-Prüfungen parallel, restliche Kanban-Befehle und „Sitzung schließen“ nicht
+      mehr auf dem Haupt-Thread, sofortige Rückmeldung auf der Karte (Kreisel, gesperrte Buttons, Karte steht schon in
+      der Zielspalte, Druckeffekt), überholte Listen werden verworfen. Offen: auf echtem Windows ausprobieren
+      (geprüft nur mit Typprüfung, Build und `cargo test` auf dem Mac).
 - [x] Kanban zeigt alle Sitzungen (07.12.): Sitzungen ohne Aufgabe erscheinen als eigene Karten (Terminal-Symbol)
       in der Spalte ihres Status (arbeitet → In Arbeit, Rückfrage, fertig → Prüfen, beendet → Erledigt), im Projekt-
       und im Gesamt-Board („Alle Aufgaben und Sitzungen“). Klick öffnet das Terminal rechts, ✕ beendet/entfernt.
