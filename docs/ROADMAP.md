@@ -356,8 +356,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       könnte veränderten Code ausliefern – deshalb selbst betreiben, siehe `relay/README.md`); kein Push aufs Handy.
       Mögliche nächste Schritte: Rückfragen per Auswahl vom Handy beantworten, Web-Push bei Rückfrage/fertig,
       Aufgaben abschließen/zusammenführen vom Handy, Bilder anhängen.
-- [ ] Relay als Dienst mit Store-Apps (07.12., in Arbeit): Standard-Relay `relay.comanu.de` (leer = Standard, eigener
-      Relay weiter möglich), native Apps `mobile/ios` + `mobile/android` (Schnittstelle `mobile/PROTOKOLL.md`,
+- [ ] Relay als Dienst mit Store-Apps (07.12., in Arbeit): fester Relay `relay.comanu.de` (seit 08.12. nicht
+      mehr einstellbar, keine Adress-Eingabe im Cockpit), native Apps `mobile/ios` + `mobile/android` (Schnittstelle `mobile/PROTOKOLL.md`,
       Testvektoren aus der Referenz), verschlüsselte Push-Mitteilungen (Rückfrage / fertig) über APNs/FCM,
       Tarife beim Relay (kostenlos: 1 Gerät ohne Push; Pro: 5 Geräte + Push) mit Paddle-Abo je Postfach.
       Entscheidungen: **nativ wie die anderen Apps des Betreibers** (Plattform-Krypto, keine fremde Bibliothek);

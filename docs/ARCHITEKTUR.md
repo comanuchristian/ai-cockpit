@@ -47,7 +47,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
-| `src/RemoteSettings.tsx` | Abschnitt „Smartphone“ in den Einstellungen: Relay-Adresse, Koppeln, Geräte |
+| `src/RemoteSettings.tsx` | Abschnitt „Smartphone“ in den Einstellungen: Ein/Aus, Tarif, Koppeln, Geräte (Relay fest) |
 | `relay/` | Relay-Server (`server.mjs`, Node ohne Abhängigkeiten), Web-App fürs Handy (`public/`, Krypto in `public/crypto.js`), Tests, Docker; Betrieb und Sicherheitsmodell in `relay/README.md` |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
 | `src-tauri/src/logo.rs` / `src/ProjectIcon.tsx` | Projektlogo: Suche in den Ordnern bzw. eigenes Bild, Befehl `project_logo` liefert eine Data-URL (max. 512 KB, nur Bildendungen, im Hintergrund-Thread; freie Suche bis Tiefe 3 und höchstens 3000 Einträge, ohne Symlink-Ordner) / Anzeige mit Zwischenspeicher, sonst Monogramm |
@@ -76,7 +76,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
 | `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
-| `remote.json` | Fernsteuerung: an/aus, Relay-Adresse (leer = Standard-Relay), **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
+| `remote.json` | Fernsteuerung: an/aus, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
 | `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
@@ -366,7 +366,9 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
   aus der Claude-Verlaufsdatei – nur das Dateiende, zwischengespeichert nach Dateigröße –, Aufgaben, Ergebnisse
   der letzten Aufträge dieses Geräts) und je Gerät hochgeladen, wenn er sich geändert hat (sonst spätestens jede Minute).
 - **HTTP** per `curl` wie in `usage.rs`: Token über stdin, Rumpf über eine Temp-Datei (0600). Bei Fehlern 20 s Pause.
-- **Relay:** leer = Standard `DEFAULT_RELAY` (`https://relay.comanu.de`, betrieben von comanu), sonst eigene Adresse.
+- **Relay:** fest `DEFAULT_RELAY` (`https://relay.comanu.de`, betrieben von comanu), nicht einstellbar. Nur
+  Entwicklungsversionen (Debug-Build) lassen sich per `AI_COCKPIT_RELAY=http://127.0.0.1:8787` auf einen lokalen Relay
+  umlenken. Ein früher eingetragenes `relayUrl` in `remote.json` wird ignoriert.
 - **Push:** `PushWatch` vergleicht im Upload-Takt die Status der Claude-Sitzungen (nicht temporäre): → `needs_input`
   = „Rückfrage“, `working` → `waiting` = „fertig“. `send_push` verschlüsselt `{kind, title, body, sessionId}` je
   Gerät mit `push` (`to-phone`) und schickt es an `POST /api/push/…`; der Relay stellt über APNs/FCM zu
