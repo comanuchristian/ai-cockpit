@@ -70,6 +70,13 @@ entschlüsselt sie selbst (`CockpitMessagingService`) und zeigt sie im Kanal „
   (`keytool -list -v -keystore ~/.android/debug.keystore -storepass android`).
 - Ohne bestätigten App Link funktionieren QR-Scan in der App und „Link einfügen“ weiterhin.
 
+**Veröffentlichen:** App „AI-Cockpit Remote“ in der Play Console, Play App Signing aktiv (Google signiert, wir laden
+mit dem Upload-Schlüssel hoch). Für ein Update `versionCode` (und ggf. `versionName`) in `app/build.gradle.kts`
+erhöhen, `./gradlew bundleRelease`, das Bundle `app/build/outputs/bundle/release/app-release.aab` unter
+*Testen → Interner Test → Neuen Release erstellen* hochladen. Interne Tester stehen in einer Testerliste
+(E-Mail-Adressen von Google-Konten) und installieren über den Test-Link aus der Play Console – sofort, ohne
+Prüfung. Für den öffentlichen Store fehlen noch Store-Eintrag, Datensicherheit und Inhaltsbewertung.
+
 ## Datenschutz und Sicherheit
 
 - Schlüsselpaar einmal je Installation; der private Schlüssel liegt nur verschlüsselt auf dem Gerät
