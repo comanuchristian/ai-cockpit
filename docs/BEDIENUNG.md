@@ -159,6 +159,11 @@ Ein Klick auf den Namen der Sitzung zeigt sie rechts im Terminalbereich, damit d
 
 Jedes Projekt hat oben links (vor dem Titel) den Umschalter **☰ / ▦** (Liste / Kanban; nur Symbole, der Name steht im Tooltip, daneben die Zahl offener Aufgaben). Er steht in beiden Ansichten an derselben Stelle, man kann also ohne Mausweg hin- und herschalten. Die Wahl merkt sich die App je Projekt.
 
+**Säulen oder Balken:** Im Kanban steht daneben ein zweiter Umschalter. *Säulen* zeigt die Spalten (Offen, In Arbeit,
+Rückfrage, Prüfen, Erledigt) wie gewohnt nebeneinander. *Balken* legt sie untereinander, die Karten einer Spalte stehen
+dann nebeneinander und brechen bei Bedarf um – praktisch bei schmalem Fenster oder geöffnetem Chat rechts. Die Wahl
+gilt für alle Boards und bleibt gespeichert.
+
 **Gesamtübersicht als Kanban:** Auch die Übersicht „Alle Sitzungen“ hat diesen Umschalter. Im Kanban stehen dann
 die Aufgaben **aller** Projekte in einem Board, jede Karte zeigt ihr Projekt (z. B. „Kunde A / Webshop“). Ein Klick
 darauf öffnet das Projekt. Wer hier „+ Aufgabe“ wählt, sucht zuerst das Projekt aus (vorgeschlagen wird das zuletzt

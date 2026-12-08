@@ -24,7 +24,7 @@ import { SettingsDialog } from "./SettingsDialog";
 import { onStatusChange, rememberStatuses } from "./notify";
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivePanel } from "./ArchivePanel";
-import { KanbanBoard } from "./KanbanBoard";
+import { KanbanBoard, KanbanLayout, loadKanbanLayout, saveKanbanLayout } from "./KanbanBoard";
 import { SessionTitle } from "./SessionTitle";
 import { UpdateDialog } from "./UpdateDialog";
 import { useUpdate } from "./update";
@@ -102,6 +102,12 @@ export default function App() {
   /** Projekte mit Ordnern auf externen Laufwerken (siehe drives.rs) */
   const [drives, setDrives] = useState<Record<string, ProjectDrive>>({});
   const [views, setViews] = useState<Record<string, ViewMode>>(loadViews);
+  /** Kanban als Säulen (nebeneinander) oder Balken (untereinander) – gilt für alle Boards */
+  const [kanbanLayout, setKanbanLayoutState] = useState<KanbanLayout>(loadKanbanLayout);
+  const setKanbanLayout = (l: KanbanLayout) => {
+    setKanbanLayoutState(l);
+    saveKanbanLayout(l);
+  };
   const setView = (projectId: string, v: ViewMode) => {
     const next = { ...views, [projectId]: v };
     setViews(next);
@@ -624,6 +630,28 @@ export default function App() {
     );
   };
 
+  /** Umschalter Säulen/Balken, nur in der Kanban-Ansicht */
+  const layoutToggle = (
+    <div className="segmented small-seg">
+      <button
+        className={kanbanLayout === "columns" ? "on" : ""}
+        title="Säulen (Spalten nebeneinander)"
+        aria-label="Säulen"
+        onClick={() => setKanbanLayout("columns")}
+      >
+        <Icon name="kanban" />
+      </button>
+      <button
+        className={kanbanLayout === "rows" ? "on" : ""}
+        title="Balken (Spalten untereinander, Karten nebeneinander)"
+        aria-label="Balken"
+        onClick={() => setKanbanLayout("rows")}
+      >
+        <Icon name="kanbanRows" />
+      </button>
+    </div>
+  );
+
   /** Farbstreifen links an Sitzungs-/Archivzeilen, wenn das Projekt eine Farbe hat. */
   const colorStyle = (projectId: string) => {
     const c = effectiveColor(nodes, projectId);
@@ -803,8 +831,10 @@ export default function App() {
           <div className="kanban-top">
             <h2>Alle Aufgaben und Sitzungen</h2>
             {viewToggle(null)}
+            {layoutToggle}
           </div>
           <KanbanBoard
+            layout={kanbanLayout}
             project={null}
             tasks={tasks}
             sessions={sessions}
@@ -821,8 +851,10 @@ export default function App() {
               <span className="h-text">{nodePath(nodes, selected.id)}</span>
             </h2>
             {viewToggle(selected)}
+            {layoutToggle}
           </div>
           <KanbanBoard
+            layout={kanbanLayout}
             project={selected}
             tasks={tasks.filter((t) => t.projectId === selected.id)}
             sessions={sessions}
