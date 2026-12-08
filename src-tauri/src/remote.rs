@@ -170,8 +170,6 @@ struct Pairing {
 struct Config {
     #[serde(default)]
     enabled: bool,
-    #[serde(default)]
-    relay_url: String,
     /// Privater Schlüssel des Cockpits (32 Byte, base64url)
     #[serde(default)]
     secret_key: String,
@@ -204,6 +202,9 @@ struct CmdResult {
 
 pub struct Remote {
     cfg: Config,
+    /// Relay-Adresse: fest der AI-Cockpit Relay (comanu), nicht einstellbar.
+    /// Nur Entwicklungsversionen dürfen per `AI_COCKPIT_RELAY` auf einen lokalen Relay umlenken.
+    relay: String,
     path: PathBuf,
     last_contact: u64,
     last_error: Option<String>,
@@ -254,6 +255,7 @@ impl Remote {
         }
         let r = Remote {
             cfg,
+            relay: relay_address(),
             path,
             last_contact: 0,
             last_error: None,
@@ -297,10 +299,9 @@ impl Remote {
         self.cfg.enabled && (!self.cfg.devices.is_empty() || self.pairing_valid())
     }
 
-    /// Eingetragene Adresse, sonst der AI-Cockpit Relay.
+    /// Adresse des Relays (ohne Schrägstrich am Ende).
     fn base_url(&self) -> String {
-        let u = self.cfg.relay_url.trim().trim_end_matches('/');
-        if u.is_empty() { DEFAULT_RELAY.to_string() } else { u.to_string() }
+        self.relay.clone()
     }
 
     /// Weitere Geräte erlaubt? (Grenze des Tarifs beim Relay)
@@ -367,7 +368,8 @@ fn computer_name() -> String {
 #[serde(rename_all = "camelCase")]
 pub struct RemoteInfo {
     enabled: bool,
-    relay_url: String,
+    /// Relay (nur zur Anzeige, z. B. „relay.comanu.de“)
+    relay: String,
     devices: Vec<Device>,
     last_contact: u64,
     last_error: Option<String>,
@@ -375,8 +377,6 @@ pub struct RemoteInfo {
     pair_url: Option<String>,
     pair_svg: Option<String>,
     pair_expires: Option<u64>,
-    /// Standard-Relay, falls `relay_url` leer ist
-    default_relay: &'static str,
     plan: Option<Plan>,
 }
 
@@ -384,14 +384,13 @@ fn info(r: &Remote) -> RemoteInfo {
     let link = r.pair_link();
     RemoteInfo {
         enabled: r.cfg.enabled,
-        relay_url: r.cfg.relay_url.clone(),
+        relay: r.relay.trim_start_matches("https://").trim_start_matches("http://").to_string(),
         devices: r.cfg.devices.clone(),
         last_contact: r.last_contact,
         last_error: r.last_error.clone(),
         pair_svg: link.as_ref().and_then(|(url, _)| qr_svg(url)),
         pair_url: link.as_ref().map(|(url, _)| url.clone()),
         pair_expires: link.map(|(_, e)| e),
-        default_relay: DEFAULT_RELAY,
         plan: r.plan.clone(),
     }
 }
@@ -415,8 +414,22 @@ pub fn remote_state(state: State<RemoteState>) -> RemoteInfo {
     info(&state.0.lock().unwrap())
 }
 
+/// Relay-Adresse: immer der AI-Cockpit Relay. Entwicklungsversionen (nicht die ausgelieferte App)
+/// lassen sich zum Testen per Umgebungsvariable `AI_COCKPIT_RELAY` auf einen lokalen Relay umlenken.
+fn relay_address() -> String {
+    #[cfg(debug_assertions)]
+    if let Ok(u) = std::env::var("AI_COCKPIT_RELAY") {
+        let u = u.trim().trim_end_matches('/');
+        if url_allowed(u) {
+            return u.to_string();
+        }
+    }
+    DEFAULT_RELAY.to_string()
+}
+
 /// Nur HTTPS; unverschlüsselt allein für Tests auf diesem Rechner (genau `localhost`/`127.0.0.1`,
 /// nicht etwa `localhost.example.com`).
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
 fn url_allowed(url: &str) -> bool {
     if url.starts_with("https://") {
         return true;
@@ -427,22 +440,11 @@ fn url_allowed(url: &str) -> bool {
     host == "localhost" || host == "127.0.0.1"
 }
 
-/// Relay-Adresse und Ein/Aus speichern.
+/// Aufträge vom Smartphone annehmen: ein/aus.
 #[tauri::command]
-pub fn remote_configure(app: AppHandle, state: State<RemoteState>, enabled: bool, relay_url: String) -> Result<RemoteInfo, String> {
-    let url = relay_url.trim().trim_end_matches('/').to_string();
-    if !url.is_empty() && !url_allowed(&url) {
-        return Err("Die Relay-Adresse muss mit https:// beginnen.".into());
-    }
+pub fn remote_configure(app: AppHandle, state: State<RemoteState>, enabled: bool) -> Result<RemoteInfo, String> {
     let mut r = state.0.lock().unwrap();
-    if r.cfg.relay_url != url {
-        r.last_error = None;
-        r.uploaded.clear();
-        r.plan = None;
-        r.plan_at = 0;
-    }
     r.cfg.enabled = enabled;
-    r.cfg.relay_url = url;
     r.save()?;
     let i = info(&r);
     drop(r);
@@ -1334,9 +1336,8 @@ mod tests {
     #[test]
     fn standard_relay_und_tarif() {
         let (mut r, ..) = remote_mit_kopplung();
-        r.cfg.relay_url = String::new();
-        assert_eq!(r.base_url(), DEFAULT_RELAY);
-        r.cfg.relay_url = "https://eigenes.example/".into();
+        assert_eq!(relay_address(), DEFAULT_RELAY);
+        r.relay = "https://eigenes.example".into();
         assert_eq!(r.base_url(), "https://eigenes.example");
         // Kopplungs-Link unter /pair (Universal/App Links der Handy-Apps)
         r.cfg.pairing = Some(Pairing { token: "x".into(), expires: now() + 60 });
@@ -1391,7 +1392,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("aic-remote-{}", uuid::Uuid::new_v4()));
         let mut r = Remote::load(dir.join("remote.json"));
         r.cfg.enabled = true;
-        r.cfg.relay_url = "https://relay.example".into();
+        r.relay = "https://relay.example".into();
         r.cfg.pairing = Some(Pairing { token: "code".into(), expires: now() + 60 });
         let phone = SecretKey::random(&mut OsRng);
         let phone_pub = phone.public_key().to_encoded_point(false).as_bytes().to_vec();
@@ -1446,7 +1447,7 @@ mod tests {
     fn relay_ende_zu_ende() {
         let base = std::env::var("AIC_RELAY").unwrap_or("http://127.0.0.1:8787".into());
         let (mut r, phone, phone_pub, dev) = remote_mit_kopplung();
-        r.cfg.relay_url = base.clone();
+        r.relay = base.clone();
         let (mailbox, token) = (r.mailbox(), r.cfg.token.clone());
         // Unbekanntes Postfach nimmt nichts an; das Cockpit legt es mit dem ersten Abholen an
         let (code, _) = http(&base, "POST", &format!("/api/inbox/{mailbox}"), None, Some(b"{}"), 10).unwrap();

@@ -192,7 +192,8 @@ export interface RemotePlan {
 
 export interface RemoteInfo {
   enabled: boolean;
-  relayUrl: string;
+  /** Relay (fest, nur zur Anzeige), z. B. „relay.comanu.de“ */
+  relay: string;
   devices: RemoteDevice[];
   lastContact: number;
   lastError: string | null;
@@ -200,8 +201,6 @@ export interface RemoteInfo {
   pairUrl: string | null;
   pairSvg: string | null;
   pairExpires: number | null;
-  /** Standard-Relay, wenn `relayUrl` leer ist */
-  defaultRelay: string;
   plan: RemotePlan | null;
 }
 
@@ -261,8 +260,7 @@ export const api = {
   startUpdate: () => invoke<void>("start_update"),
   installUpdate: () => invoke<void>("install_update"),
   remoteState: () => invoke<RemoteInfo>("remote_state"),
-  remoteConfigure: (enabled: boolean, relayUrl: string) =>
-    invoke<RemoteInfo>("remote_configure", { enabled, relayUrl }),
+  remoteConfigure: (enabled: boolean) => invoke<RemoteInfo>("remote_configure", { enabled }),
   remotePair: () => invoke<RemoteInfo>("remote_pair"),
   remoteCancelPair: () => invoke<RemoteInfo>("remote_cancel_pair"),
   remoteRemoveDevice: (id: string) => invoke<RemoteInfo>("remote_remove_device", { id }),
