@@ -193,7 +193,14 @@ export default function App() {
     const refreshArchive = () => api.listArchive().then(setArchive).catch(() => {});
     refreshArchive();
     const u4 = listen("archive-changed", refreshArchive);
-    const refreshTasks = () => api.listTasks().then(setTasks).catch(() => {});
+    // Antworten können sich überholen (mehrere „tasks-changed“ kurz hintereinander, Git braucht
+    // unterschiedlich lange): nur die Antwort der jüngsten Anfrage übernehmen, sonst springt eine
+    // Karte nach einem Klick zurück.
+    let tasksSeq = 0;
+    const refreshTasks = () => {
+      const seq = ++tasksSeq;
+      api.listTasks().then((t) => seq === tasksSeq && setTasks(t)).catch(() => {});
+    };
     refreshTasks();
     const u6 = listen("tasks-changed", refreshTasks);
     // Ändert sich, welche Laufwerke fehlen, Logos neu suchen: Bei getrenntem Laufwerk war keins zu finden.

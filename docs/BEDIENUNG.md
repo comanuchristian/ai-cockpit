@@ -172,6 +172,10 @@ Alles andere – Starten, Rückfragen, Erledigt – funktioniert wie im Projekt-
 Aufgaben der Spalte. Ein Klick öffnet die Sitzung rechts im Board; ✕ beendet sie (mit Rückfrage) bzw. entfernt eine
 beendete. Temporäre Terminals erscheinen nicht.
 
+**Rückmeldung beim Klicken:** Nach einem Klick auf einen Button einer Karte (Starten, Erledigt, Löschen …) dreht
+auf der Karte sofort ein kleiner Kreisel, ihr Rahmen wird farbig und die Buttons sind gesperrt, bis die Aktion fertig
+ist. Die Karte steht dabei schon in der Spalte, in die sie gehört. Ein zweiter Klick löst nichts doppelt aus.
+
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
 „Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.
 
