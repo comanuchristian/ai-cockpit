@@ -677,7 +677,7 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
             if app.state::<AppState>().store.lock().unwrap().project(&project_id).is_none() {
                 return Err("Projekt nicht gefunden".into());
             }
-            let t = crate::tasks::create_task(app.clone(), app.state(), project_id, title, description)?;
+            let t = crate::tasks::create_blocking(app, project_id, title, description)?;
             notify(app, "Aufgabe vom Smartphone", &short(&t.title, 120));
             if start {
                 crate::tasks::start_blocking(app, &t.id)?;
