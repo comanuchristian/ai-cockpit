@@ -8,7 +8,7 @@ Gilt für die Web-App (`relay/public/`), die nativen Apps (`mobile/ios`, `mobile
 
 | Begriff | Bedeutung |
 |---|---|
-| Relay | Briefkasten-Server, z. B. `https://relay.comanu.de` (Standard) oder selbst betrieben |
+| Relay | Briefkasten-Server, z. B. `https://relay.comanu.de` (das Cockpit nutzt nur diesen) |
 | Postfach (`box`) | base64url(SHA-256(Token des Cockpits)), 43 Zeichen. Nur das Cockpit kennt das Token |
 | Gerät (`dev`) | base64url(erste 16 Byte von SHA-256(öffentlicher Schlüssel des Handys, roh 65 Byte)), 22 Zeichen |
 | base64url | ohne `=`-Auffüllung |

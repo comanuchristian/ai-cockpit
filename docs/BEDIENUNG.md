@@ -279,8 +279,8 @@ Das Cockpit holt die Aufträge selbst ab, es muss also nicht aus dem Internet er
 
 Einrichten:
 1. Auf dem Handy die App **AI-Cockpit** installieren (App Store / Google Play). Ohne App geht es auch im Browser.
-2. *Einstellungen → Smartphone:* **Smartphone koppeln**. Standard ist der AI-Cockpit Relay; wer selbst einen
-   betreibt (siehe [relay/README.md](../relay/README.md)), wählt „Eigener Relay-Server“ und trägt die Adresse ein.
+2. *Einstellungen → Smartphone:* **Smartphone koppeln**. Die Aufträge laufen immer über den AI-Cockpit Relay
+   (`relay.comanu.de`, betrieben von comanu); eine eigene Relay-Adresse lässt sich nicht eintragen.
 3. Den QR-Code mit der Handykamera scannen: Die App öffnet sich (sonst die Web-App), **Koppeln** tippen.
    Der Code gilt 10 Minuten und nur einmal.
 4. Ohne App: im Browser über *Teilen → Zum Home-Bildschirm* ablegen.
@@ -288,7 +288,7 @@ Einrichten:
 **Tarif beim AI-Cockpit Relay:** kostenlos mit einem Gerät. **Pro** (Abo, monatlich kündbar) erlaubt bis zu 5 Geräte
 und **Mitteilungen aufs Handy**, wenn Claude eine Rückfrage hat oder fertig ist – ebenfalls Ende-zu-Ende
 verschlüsselt, Apple und Google sehen nur Chiffretext. Kaufen über *Pro freischalten*, kündigen und Rechnungen
-über *Abo verwalten*. Ein eigener Relay hat keine Tarife.
+über *Abo verwalten*.
 
 Auf dem Handy:
 - **Sitzungen:** Rückfragen oben, dann fertige, dann arbeitende. Lange Antworten zeigen ihr Ende; antippen klappt
