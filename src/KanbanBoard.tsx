@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, nodePath, Question, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
 import { TerminalView } from "./TerminalView";
@@ -84,7 +84,35 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     if (id) setSelectedTask(null);
   };
   const [adding, setAdding] = useState(false);
+  // Rückmeldung nach einem Klick: Unter Windows dauert es, bis der Kern fertig ist und die Liste neu geladen
+  // hat (Git je Aufgabe). Bis dahin dreht auf der Karte ein Kreisel, ihre Buttons sind gesperrt, und die Karte
+  // steht schon in der Spalte, in die sie gehört (`moved`). Beides endet erst mit den neuen Daten.
   const [busy, setBusy] = useState<string | null>(null);
+  const [moved, setMoved] = useState<Record<string, Column | "gone">>({});
+  const [created, setCreated] = useState<Task[]>([]);
+  const awaiting = useRef<{ id: string; on: "tasks" | "sessions"; timer: number } | null>(null);
+  // Zählt neue Aufgaben- bzw. Sitzungslisten: Kam die neue Liste schon, während die Aktion noch lief
+  // (der Kern meldet „geändert“ vor seiner Antwort), wird nicht mehr lange gewartet.
+  const versions = useRef({ tasks: 0, sessions: 0 });
+  const settle = () => {
+    if (awaiting.current) window.clearTimeout(awaiting.current.timer);
+    awaiting.current = null;
+    setBusy(null);
+    setMoved({});
+  };
+  useEffect(() => {
+    versions.current.tasks++;
+    if (awaiting.current?.on === "tasks") settle();
+    // Neu angelegte Aufgaben, die jetzt in der Liste stehen, nicht mehr zusätzlich zeigen
+    setCreated((c) => (c.length ? c.filter((x) => !tasks.some((t) => t.id === x.id)) : c));
+  }, [tasks]);
+  useEffect(() => {
+    versions.current.sessions++;
+    if (awaiting.current?.on === "sessions") settle();
+  }, [sessions]);
+  useEffect(() => () => {
+    if (awaiting.current) window.clearTimeout(awaiting.current.timer);
+  }, []);
 
   // Sitzungen aus der Liste, die zu keiner Aufgabe gehören (ohne temporäre Terminals), damit man im Board sieht,
   // wo alle Sitzungen stehen. Im Projekt-Board nur die des Projekts.
@@ -102,21 +130,37 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     tasks.filter((t) => t.sessionId && t.state !== "open").map((t) => t.sessionId!)
   );
 
-  const run = async (id: string, fn: () => Promise<unknown>) => {
+  /**
+   * Führt eine Aktion einer Karte aus. `fn` gibt `false` zurück, wenn nichts geschehen ist (Rückfrage
+   * abgebrochen). Sonst bleibt die Karte „beschäftigt“, bis die neuen Aufgaben bzw. Sitzungen da sind
+   * (höchstens 15 s), damit kein Moment ohne Rückmeldung entsteht.
+   */
+  const run = async (
+    id: string,
+    fn: () => Promise<unknown>,
+    opts: { on?: "tasks" | "sessions"; to?: Column | "gone" } = {}
+  ) => {
+    if (busy) return; // Doppelklick oder zweite Aktion, solange die erste läuft
+    const on = opts.on ?? "tasks";
+    const before = versions.current[on];
     setBusy(id);
+    if (opts.to) setMoved({ [id]: opts.to });
     try {
-      return await fn();
+      if ((await fn()) === false) return settle();
+      const arrived = versions.current[on] !== before;
+      const timer = window.setTimeout(settle, arrived ? 1500 : 15000);
+      awaiting.current = { id, on, timer };
     } catch (e) {
+      settle();
       await message(String(e), { title: "Hinweis", kind: "warning" });
-    } finally {
-      setBusy(null);
     }
   };
 
   const start = (t: Task) =>
     run(t.id, async () => {
       // Nur beim ersten Start prüfen, ob das Projekt beschreibt, wie Aufgaben abgeschlossen werden.
-      if (t.state === "open" && !(await workflowOk(t.projectId))) return;
+      if (t.state === "open" && !(await workflowOk(t.projectId))) return false;
+      setMoved({ [t.id]: "working" });
       await api.startTask(t.id);
       setSelected(t.id);
     });
@@ -130,10 +174,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             (t.worktree && !t.merged ? "\n\nWorktree und Branch bleiben erhalten – nichts wird verworfen." : ""),
           { title: "Sitzung schließen", kind: "warning", okLabel: "Beenden", cancelLabel: "Abbrechen" }
         );
-        if (!ok) return;
+        if (!ok) return false;
       }
       await api.closeSession(s.id);
-    });
+    }, { on: "sessions" });
 
   const remove = (t: Task) =>
     run(t.id, async () => {
@@ -148,7 +192,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             : ""),
         { title: "Löschen", kind: "warning" }
       );
-      if (!ok) return;
+      if (!ok) return false;
+      setMoved({ [t.id]: "gone" });
       for (const p of left) await api.stopSessionProcess(t.sessionId!, p.pid).catch(() => {});
       await api.deleteTask(t.id);
       if (selected === t.id) setSelected(null);
@@ -158,11 +203,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     run(s.id, async () => {
       if (s.status !== "exited") {
         const ok = await ask(`Sitzung „${s.title}“ beenden?`, { title: "Beenden", kind: "warning" });
-        if (!ok) return;
+        if (!ok) return false;
       }
       await api.closeSession(s.id);
       if (selectedSession === s.id) selectSession(null);
-    });
+    }, { on: "sessions" });
 
   /** Projektzuordnung auf einer Karte (nur Gesamtübersicht), Klick öffnet das Projekt. */
   const projectLine = (projectId: string) =>
@@ -191,7 +236,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   const sessionCard = (s: SessionInfo, col: Column) => (
     <div
       key={s.id}
-      className={"kanban-card session-card" + (selectedSession === s.id ? " active" : "")}
+      className={"kanban-card session-card" + (selectedSession === s.id ? " active" : "") + (busy === s.id ? " busy" : "")}
       onClick={() => selectSession(s.id)}
       title="Sitzung ohne Aufgabe (aus der Liste)"
     >
@@ -207,13 +252,13 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         </span>
       </div>
       <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
-        {busy === s.id && <span className="muted small">…</span>}
+        {busy === s.id && <Spinner />}
         {s.status !== "exited" && (
           <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(s.id, s.title)}>
             <Icon name="window" />
           </button>
         )}
-        <button className="danger" title={s.status === "exited" ? "Entfernen" : "Beenden"} onClick={() => endSession(s)}>
+        <button className="danger" disabled={!!busy} title={s.status === "exited" ? "Entfernen" : "Beenden"} onClick={() => endSession(s)}>
           <Icon name="x" />
         </button>
       </div>
@@ -225,7 +270,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     return (
       <div
         key={t.id}
-        className={"kanban-card" + (selected === t.id ? " active" : "")}
+        className={"kanban-card" + (selected === t.id ? " active" : "") + (busy === t.id ? " busy" : "")}
         onClick={() => setSelected(t.id)}
       >
         <div className="kanban-card-title">
@@ -248,30 +293,38 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         </div>
         <ProcessChips list={t.sessionId ? procs[t.sessionId] : undefined} />
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
-          {busy === t.id && <span className="muted small">…</span>}
+          {busy === t.id && <Spinner />}
           {col === "open" && (
-            <button className="primary" onClick={() => start(t)}>
+            <button className="primary" disabled={!!busy} onClick={() => start(t)}>
               <Icon name="play" /> Starten
             </button>
           )}
-          {col === "review" && !s && t.state === "started" && <button onClick={() => start(t)}><Icon name="play" /> Weiter</button>}
+          {col === "review" && !s && t.state === "started" && <button disabled={!!busy} onClick={() => start(t)}><Icon name="play" /> Weiter</button>}
           {col === "review" && (
-            <button title="Als erledigt markieren" onClick={() => run(t.id, () => api.setTaskState(t.id, "done"))}>
+            <button title="Als erledigt markieren" disabled={!!busy} onClick={() => run(t.id, () => api.setTaskState(t.id, "done"), { to: "done" })}>
               <Icon name="check" /> Erledigt
             </button>
           )}
           {col === "done" && s && (
-            <button title="Sitzung schließen (Worktree und Branch bleiben erhalten)" onClick={() => closeTaskSession(t, s)}>
+            <button title="Sitzung schließen (Worktree und Branch bleiben erhalten)" disabled={!!busy} onClick={() => closeTaskSession(t, s)}>
               <Icon name="terminal" /> Sitzung schließen
             </button>
           )}
           {col === "done" && (
-            <button title="Wieder öffnen" onClick={() => run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"))}>
+            <button
+              title="Wieder öffnen"
+              disabled={!!busy}
+              onClick={() =>
+                run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"), {
+                  to: t.sessionId ? columnOf({ ...t, state: "started" }, sessions) : "open",
+                })
+              }
+            >
               <Icon name="undo" />
             </button>
           )}
           {col !== "working" && col !== "question" && (
-            <button className="danger" title="Löschen" onClick={() => remove(t)}>
+            <button className="danger" title="Löschen" disabled={!!busy} onClick={() => remove(t)}>
               <Icon name="x" />
             </button>
           )}
@@ -284,8 +337,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     <div className={"kanban" + (task || looseSession ? " with-detail" : "")}>
       <div className="kanban-columns">
         {COLUMNS.map((c) => {
-          const list = tasks
-            .filter((t) => columnOf(t, sessions) === c.id)
+          const list = [...tasks, ...created.filter((x) => !tasks.some((t) => t.id === x.id))]
+            .filter((t) => (moved[t.id] ?? columnOf(t, sessions)) === c.id)
             .sort((a, b) => a.createdAt - b.createdAt);
           // Sitzungen ohne Aufgabe nach den Aufgaben, die zuletzt aktive zuerst
           const loose = looseSessions
@@ -308,7 +361,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
                         message(String(e), { kind: "warning" });
                         return null;
                       });
-                      if (t && startNow) start(t);
+                      if (!t) return;
+                      // Sofort zeigen, nicht erst, wenn die Liste neu geladen ist
+                      setCreated((c) => (tasks.some((x) => x.id === t.id) ? c : [...c, t]));
+                      if (startNow) start(t);
                     }}
                   />
                 ) : (
@@ -371,7 +427,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               </button>
             )}
             {session && task.state === "done" && (
-              <button title="Sitzung schließen (Worktree und Branch bleiben erhalten)" onClick={() => closeTaskSession(task, session)}>
+              <button title="Sitzung schließen (Worktree und Branch bleiben erhalten)" disabled={!!busy} onClick={() => closeTaskSession(task, session)}>
                 <Icon name="terminal" /> Sitzung schließen
               </button>
             )}
@@ -599,7 +655,7 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
         </button>
         {task.state !== "done" && (
           <button className="primary" disabled={busy} onClick={onStart}>
-            <Icon name="play" /> {task.state === "open" ? "Starten" : "Sitzung fortsetzen"}
+            {busy ? <Spinner /> : <Icon name="play" />} {task.state === "open" ? "Starten" : "Sitzung fortsetzen"}
           </button>
         )}
       </div>
@@ -613,4 +669,9 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
       )}
     </div>
   );
+}
+
+/** Kleiner Kreisel: Die Aktion läuft (Klick angekommen). */
+function Spinner() {
+  return <span className="spinner" role="status" aria-label="Wird ausgeführt" />;
 }
