@@ -186,6 +186,13 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Enthält alles seit 0.1.4 (u. a. Fernsteuerung, Projektlogos, externe Laufwerke, Dev-Server im Kanban).
       Damit ist auch „Aktualisieren per Button“ unter Windows (ab 0.1.2) erstmals von einer älteren Version aus testbar.
       `package-lock.json` bewusst nicht angefasst (Wurzel-Version dort egal für `npm ci`).
+- [x] Release **0.1.6** (08.12.): Version angehoben, Tag `v0.1.6` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
+      danach `scripts/release.sh --upload` für comanu.de. Enthält u. a. Kanban als Balken, sofortige Rückmeldung im
+      Kanban (Windows), Relay fest auf relay.comanu.de, automatische Zusatzordner-Frage.
+- [x] Kanban als Säulen oder Balken (08.12.): Zweiter Umschalter in der Kanban-Kopfzeile. *Balken* legt die Spalten
+      untereinander, Karten darin nebeneinander (umbrechend, mind. 200 px). Entscheidung: eine Einstellung für alle
+      Boards (nicht je Projekt), gespeichert in localStorage wie die Liste/Kanban-Wahl. Offen: nur per Typprüfung/Build
+      geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
       (Roadmap, Bedienung, Technik, Entscheidungen, offene Punkte) und zu committen; danach führt das Cockpit zusammen
