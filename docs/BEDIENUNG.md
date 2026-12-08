@@ -303,6 +303,12 @@ Auf dem Handy:
 - **Neu:** Kanban-Aufgabe (mit „Gleich starten“: eigener Worktree und Sitzung) oder neue Sitzung.
 - **Mehr:** Ergebnisse der letzten Aufträge, gekoppelte Rechner (auch mehrere), Kopplung löschen.
 
+**Mehrere Rechner:** Ein Handy kann mit mehreren Cockpits gekoppelt sein (z. B. Büro-Mac und Laptop). Am weiteren
+Rechner ebenfalls *Smartphone koppeln* und den QR-Code scannen (oder in der App *Mehr → Rechner hinzufügen*).
+Gewechselt wird oben rechts über das Rechner-Symbol oder unter *Mehr*; angezeigt wird immer ein Rechner.
+Mitteilungen kommen von allen gekoppelten Rechnern, ein Tipp öffnet die Sitzung auf dem richtigen. Der Tarif gilt
+je Rechner: Das Handy zählt auf jedem als ein Gerät, Mitteilungen braucht Pro auf dem jeweiligen Rechner.
+
 Jeder Auftrag erscheint am Rechner als Mitteilung. Ein verlorenes Handy unter *Einstellungen → Smartphone*
 **entfernen** – danach nimmt das Cockpit von ihm nichts mehr an. „Aufträge vom Smartphone annehmen“ schaltet die
 Fernsteuerung ganz ab.
