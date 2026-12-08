@@ -374,10 +374,19 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       geprüft), Paddle-Sandbox (Produkt, 9,99 €/Monat, Webhook mit Signaturprüfung, Default payment link),
       Kaufseite `comanu.de/ai-cockpit/abo.html` im Stil der AI-Cockpit-Seite mit eigener CSP, Datenschutztext.
       **Testkauf in der Sandbox durchgespielt** (Cockpit → Kaufseite → Paddle → Webhook → Pro).
-      Offen: Paddle live (Konto, Domain-Freigabe, Live-Preis/-Token), eingeschränkter API-Schlüssel nur für das
-      Kundenportal, Firebase-App + Dienstkonto für FCM, Apple-App-IDs (App + Notify-Extension), App-Store-/Play-
-      Einträge, Test mit echten Geräten, rechtliche Prüfung der Abo-Bedingungen. Bekannte Grenze: Abo gilt je
-      Rechner (neues Postfach = neues Abo).
+      Erledigt (08.12.): Relay nutzt einen eingeschränkten Paddle-Schlüssel (nur Kundenportal); Firebase-Projekt
+      mit Android-App, FCM-Dienstkonto auf dem Relay (Anmeldung geprüft); Apple-App-IDs (App + Notify-Extension)
+      mit Push/Associated Domains/App Groups; App „AI-Cockpit Remote“ in App Store Connect, Build 1.0.0 (1) in
+      TestFlight (interne Gruppe; externe Testgruppe, Build in Apples Beta-Prüfung); App „AI-Cockpit Remote“ in der
+      Play Console mit internem Test (Testerliste), App Links über Play-Signatur + Upload-Schlüssel im Relay;
+      Relay-Adresse im Cockpit fest (keine Eingabe mehr). Mehrere Rechner pro Handy gehen schon (Wechsel oben
+      rechts bzw. unter *Mehr*, Push von allen Rechnern).
+      Offen: Test mit echten Geräten (Koppeln, Push bei Rückfrage/fertig, Universal/App Link), Paddle live
+      (Verifizierung, dann Live-Preis/-Token/-Schlüssel und `PADDLE_ENV=live`), Store-Einträge (Beschreibung,
+      Screenshots, App-Datenschutz/Datensicherheit) und Freigabe für alle, rechtliche Prüfung der Abo-Bedingungen.
+      Ideen: Handy-Apps nur Kopplungs-Links von `relay.comanu.de` annehmen lassen (heute warnt nur iOS bei
+      fremdem Relay); gemeinsame Übersicht aller gekoppelten Rechner statt Umschalten. Bekannte Grenze: Abo gilt
+      je Rechner (neues Postfach = neues Abo).
 - [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
       per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
       Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte
