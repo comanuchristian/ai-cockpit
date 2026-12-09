@@ -394,6 +394,18 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Ideen: Handy-Apps nur Kopplungs-Links von `relay.comanu.de` annehmen lassen (heute warnt nur iOS bei
       fremdem Relay); gemeinsame Übersicht aller gekoppelten Rechner statt Umschalten. Bekannte Grenze: Abo gilt
       je Rechner (neues Postfach = neues Abo).
+- [x] iPhone-App übersichtlicher (09.12.): Tabs *Jetzt* (nur Rückfrage / fertig / arbeitet, kompakte Zeilen, Suche),
+      *Projekte* (aktive oben, nach Ordnern gruppiert, Zähler, Projektseite mit Sitzungen + Aufgaben), *Aufgaben*
+      (Projektfilter, Erledigte ausgelagert), Sitzung als eigene Seite mit Antwortfeld unten, „Neu“ als +-Knopf mit
+      vorausgewähltem Projekt. Erledigtes verschwindet aus der Übersicht: beendet, Aufgabe erledigt/zusammengeführt,
+      über 24 h „fertig“ ohne Reaktion, oder am Handy per Wischen ausgeblendet (kommt bei neuer Aktivität zurück).
+      Fix: Aufgabe ohne Sitzung stand dauerhaft in „In Arbeit“, jetzt wie am Rechner „Prüfen“.
+      Entscheidungen: alles nur in der App, kein Protokoll-Umbau; Ausblenden nur lokal (Archivieren vom Handy wäre ein
+      neuer Auftragstyp). Getestet: `xcodebuild test` (neue Tests für Einordnung, Gruppierung, Suche), alle Ansichten
+      im Simulator gegen lokales Relay + `relay/test/fake-cockpit.mjs` (Beispieldaten um Erledigtes ergänzt);
+      Build 1.0.0 (2) zu TestFlight hochgeladen.
+      Offen: gleiche Struktur für Android und Web-App; Archivieren/Abschließen vom Handy; Rückfragen per Auswahl
+      beantworten; auf echtem iPhone durchspielen.
 - [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
       per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
       Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte

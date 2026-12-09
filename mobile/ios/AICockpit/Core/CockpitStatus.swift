@@ -109,6 +109,9 @@ struct CockpitStatus {
         (v as? [Any])?.compactMap { $0 as? [String: Any] } ?? []
     }
 
+    func project(_ id: String) -> Project? { projects.first { $0.id == id } }
+    func session(_ id: String) -> Session? { sessions.first { $0.id == id } }
+
     func projectPath(_ id: String) -> String {
         projects.first { $0.id == id }?.path ?? "(Projekt gelöscht)"
     }
@@ -121,11 +124,12 @@ struct CockpitStatus {
         }
     }
 
-    /// Spalte einer Aufgabe wie im Kanban der Web-App.
+    /// Spalte einer Aufgabe wie im Kanban am Rechner (`columnOf` in KanbanBoard.tsx).
+    /// Gestartet, aber Sitzung nicht mehr da → „Prüfen“ (nicht „In Arbeit“, sonst bleibt sie dort für immer).
     func column(of t: CockpitTask) -> String {
         if t.state == "done" || t.merged { return "Erledigt" }
         if t.state == "open" { return "Offen" }
-        guard let s = sessions.first(where: { $0.id == t.sessionId }) else { return "In Arbeit" }
+        guard let s = sessions.first(where: { $0.id == t.sessionId }) else { return "Prüfen" }
         switch s.status {
         case "needs_input": return "Rückfrage"
         case "waiting", "exited": return "Prüfen"

@@ -14,6 +14,7 @@ struct RootView: View {
             switch sheet {
             case .add: AddComputerSheet()
             case .pair(let link): PairSheet(link: link)
+            case .new(let kind, let pid): NewView(initialKind: kind, initialProject: pid)
             }
         }
         .overlay(alignment: .bottom) {
@@ -92,56 +93,55 @@ struct WelcomeView: View {
     }
 }
 
-/// Die vier Bereiche wie in der Web-App.
+/// Vier Bereiche: Jetzt (was braucht mich), Projekte, Aufgaben, Mehr. Neues über „+“ oben rechts.
 struct MainTabs: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        let open = (model.status?.sessions ?? []).filter { $0.status == "needs_input" || $0.status == "waiting" }.count
         TabView(selection: $model.tab) {
-            Screen { SessionsView() }
-                .tabItem { Label("Sitzungen", systemImage: "terminal") }
-                .badge(open)
-                .tag(AppTab.sessions)
-            Screen { TasksView() }
+            Screen(path: $model.nowPath) { NowView() }
+                .tabItem { Label("Jetzt", systemImage: "bolt.horizontal.circle") }
+                .badge(model.board?.needsMeCount ?? 0)
+                .tag(AppTab.now)
+            Screen(path: $model.projectsPath) { ProjectsView() }
+                .tabItem { Label("Projekte", systemImage: "folder") }
+                .tag(AppTab.projects)
+            Screen(path: $model.tasksPath) { TasksView() }
                 .tabItem { Label("Aufgaben", systemImage: "rectangle.split.3x1") }
                 .tag(AppTab.tasks)
-            Screen { NewView() }
-                .tabItem { Label("Neu", systemImage: "plus.circle") }
-                .tag(AppTab.new)
-            Screen { MoreView() }
+            Screen(path: .constant([]), showsNew: false) { MoreView() }
                 .tabItem { Label("Mehr", systemImage: "ellipsis.circle") }
                 .tag(AppTab.more)
         }
     }
 }
 
-/// Navigationsrahmen mit Kopfzeile (Rechner, Stand, Verbindungspunkt).
+/// Navigationsrahmen mit Kopfzeile (Rechner, Stand, Verbindungspunkt), „+“ und allen Zielen.
 struct Screen<Content: View>: View {
     @EnvironmentObject private var model: AppModel
+    @Binding var path: [Route]
+    var showsNew = true
     @ViewBuilder var content: Content
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) { header }
                     if model.computers.count > 1 {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Menu {
-                                ForEach(model.computers) { pc in
-                                    Button {
-                                        model.select(pc.box)
-                                    } label: {
-                                        if pc.box == model.currentBox { Label(pc.name, systemImage: "checkmark") } else { Text(pc.name) }
-                                    }
-                                }
-                            } label: {
-                                Image(systemName: "desktopcomputer")
-                            }
-                            .accessibilityLabel("Rechner wechseln")
-                        }
+                        ToolbarItem(placement: .topBarLeading) { ComputerMenu() }
+                    }
+                    if showsNew {
+                        ToolbarItem(placement: .topBarTrailing) { NewButton(projectId: nil) }
+                    }
+                }
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .session(let id): SessionDetailView(sessionId: id)
+                    case .project(let id): ProjectDetailView(projectId: id)
+                    case .finished(let pid): FinishedSessionsView(projectId: pid)
+                    case .doneTasks(let pid): DoneTasksView(projectId: pid)
                     }
                 }
         }
@@ -162,6 +162,47 @@ struct Screen<Content: View>: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Rechner wechseln (nur bei mehreren gekoppelten Rechnern).
+struct ComputerMenu: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        Menu {
+            ForEach(model.computers) { pc in
+                Button {
+                    model.select(pc.box)
+                } label: {
+                    if pc.box == model.currentBox { Label(pc.name, systemImage: "checkmark") } else { Text(pc.name) }
+                }
+            }
+        } label: {
+            Image(systemName: "desktopcomputer")
+        }
+        .accessibilityLabel("Rechner wechseln")
+    }
+}
+
+/// „+“: neue Aufgabe oder Sitzung, optional im gegebenen Projekt.
+struct NewButton: View {
+    @EnvironmentObject private var model: AppModel
+    let projectId: String?
+
+    var body: some View {
+        Menu {
+            Button { model.sheet = .new(.task, projectId: projectId) } label: {
+                Label("Neue Aufgabe", systemImage: "rectangle.badge.plus")
+            }
+            Button { model.sheet = .new(.session, projectId: projectId) } label: {
+                Label("Neue Sitzung", systemImage: "text.bubble")
+            }
+        } label: {
+            Image(systemName: "plus")
+        }
+        .disabled(model.status?.projects.isEmpty ?? true)
+        .accessibilityLabel("Neu")
     }
 }
 

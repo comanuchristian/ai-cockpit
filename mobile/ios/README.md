@@ -13,7 +13,8 @@ Sitzungen anlegen, Mitteilungen bei Rückfragen. Gleicher Funktionsumfang wie di
 |---|---|
 | `Shared/` | Gemeinsam für App und Extension: Verschlüsselung (`CockpitCrypto`), Schlüssel im Schlüsselbund (`DeviceKey`), gekoppelte Rechner in der App-Gruppe (`Computer`), Push entschlüsseln (`PushDecoder`) |
 | `AICockpit/Core/` | Zustand (`AppModel`: Abfrage alle 4 s im Vordergrund, Aufträge, Push-Token), Relay-Zugriff, Kopplungs-Link, Stand (nachsichtig gelesen) |
-| `AICockpit/Views/` | Sitzungen, Aufgaben, Neu, Mehr, Koppeln (QR-Scanner, Link einfügen) |
+| `AICockpit/Core/Overview.swift` | Ordnen für die Übersicht: Sitzung → Rückfrage/fertig/arbeitet/ruht/erledigt, Projekte nach Ordnern, Suche |
+| `AICockpit/Views/` | Jetzt + Sitzung (`SessionsView`), Projekte, Aufgaben, Neu (Blatt über „+“), Mehr, Koppeln (QR-Scanner, Link einfügen) |
 | `NotifyExtension/` | Notification Service Extension: ersetzt „Neue Mitteilung“ durch den entschlüsselten Text |
 | `AICockpitTests/` | Abgleich mit `../testvektoren.json` (Referenz `relay/public/crypto.js`), Kopplungs-Link, Stand |
 | `app-icon-ios.svg` | Quelle des App-Symbols (randlos, ohne Transparenz); PNG mit `qlmanage -t -s 1024` erzeugt |
