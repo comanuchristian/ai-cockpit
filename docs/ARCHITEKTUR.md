@@ -120,6 +120,8 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht und
   Sitzung (z. B. Worktree), sonst des Projekts. `list()` und `save()` lassen temporäre Sitzungen aus, daher erscheinen
   sie weder in Übersicht/Menüleiste noch in `sessions.json`. Die Oberfläche hält die ID selbst (`App.tsx`, `temp`)
   und schließt den Bereich bei `session-status` = `exited`. `keep_session` macht daraus eine normale Sitzung.
+  Im Kanban öffnet `TerminalPopup.tsx` denselben Befehl als Popup: Mount startet die Shell, Unmount
+  (✕/Klick daneben/`exited`) ruft `close_session`; eine Antwort, die erst nach dem Schließen kommt, wird sofort beendet.
 - **Umbenennen** (`rename_session` → `Sessions::rename`): bereinigt den Namen (`clean_title`: Steuerzeichen zu
   Leerzeichen, höchstens `MAX_TITLE_CHARS` = 120 Zeichen, leer = Fehler), setzt `title`, speichert `sessions.json`, sendet
   `sessions-changed` und frischt die Menüleiste auf; ein offenes Sitzungsfenster (`session-<id[..8]>`) bekommt den

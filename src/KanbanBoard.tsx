@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, nodePath, Question, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
 import { TerminalView } from "./TerminalView";
+import { TerminalPopup } from "./TerminalPopup";
 import { modKey, shortcut } from "./platform";
 import { ProjectIcon } from "./ProjectIcon";
 import { Icon } from "./Icons";
@@ -106,6 +107,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     if (id) setSelectedTask(null);
   };
   const [adding, setAdding] = useState(false);
+  /** Offenes Terminal-Popup (temporäre Shell im Ordner dieser Sitzung) */
+  const [termFor, setTermFor] = useState<{ sessionId: string; projectId: string; where: string } | null>(null);
   // Rückmeldung nach einem Klick: Unter Windows dauert es, bis der Kern fertig ist und die Liste neu geladen
   // hat (Git je Aufgabe). Bis dahin dreht auf der Karte ein Kreisel, ihre Buttons sind gesperrt, und die Karte
   // steht schon in der Spalte, in die sie gehört (`moved`). Beides endet erst mit den neuen Daten.
@@ -411,6 +414,12 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               {overview && <> · {projectIcon(looseSession.projectId)} {projectName(looseSession.projectId)}</>}
             </span>
             <span style={{ flex: 1 }} />
+            <button
+              title="Temporäres Terminal im Ordner dieser Sitzung (Popup, Schließen beendet die Shell)"
+              onClick={() => setTermFor({ sessionId: looseSession.id, projectId: looseSession.projectId, where: looseSession.title })}
+            >
+              <Icon name="terminal" /> Terminal
+            </button>
             {looseSession.status !== "exited" && (
               <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(looseSession.id, looseSession.title)}>
                 <Icon name="window" />
@@ -443,6 +452,14 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               {overview && <> · {projectIcon(task.projectId)} {projectName(task.projectId)}</>}
             </span>
             <span style={{ flex: 1 }} />
+            {session && (
+              <button
+                title="Temporäres Terminal im Ordner der Aufgabe (Popup, Schließen beendet die Shell)"
+                onClick={() => setTermFor({ sessionId: session.id, projectId: task.projectId, where: task.title })}
+              >
+                <Icon name="terminal" /> Terminal
+              </button>
+            )}
             {session && running && (
               <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(session.id, session.title)}>
                 <Icon name="window" />
@@ -477,6 +494,16 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             />
           )}
         </div>
+      )}
+
+      {termFor && (
+        <TerminalPopup
+          key={termFor.sessionId}
+          sessionId={termFor.sessionId}
+          projectId={termFor.projectId}
+          where={termFor.where}
+          onClose={() => setTermFor(null)}
+        />
       )}
     </div>
   );
