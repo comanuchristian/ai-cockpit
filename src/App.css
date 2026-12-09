@@ -151,6 +151,10 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .temp-term-bar .spacer { flex: 1; }
 .temp-term-bar button { padding: 2px 8px; }
 .temp-term-body { position: relative; height: 38vh; min-height: 140px; border-top: 1px solid var(--line); }
+/* Terminal-Popup im Kanban (TerminalPopup.tsx) */
+.modal.terminal-popup { width: 900px; height: 70vh; overflow: hidden; }
+.terminal-popup .temp-term-bar { border-bottom: 1px solid var(--line); }
+.terminal-popup-body { flex: 1; min-height: 0; position: relative; padding: 4px; background: var(--bg); }
 .terminals { flex: 1; min-height: 0; position: relative; }
 .terminal { position: absolute; inset: 0; padding: 6px 0 0 8px; }
 .session-window { height: 100%; position: relative; }
