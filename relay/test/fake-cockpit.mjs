@@ -24,6 +24,8 @@ const snapshot = () => ({
   projects: [
     { id: "p1", path: "Kunde A / Webshop" },
     { id: "p2", path: "Verein / Website" },
+    { id: "p3", path: "Kunde A / App" },
+    { id: "p4", path: "Privat" },
   ],
   sessions: [
     { id: "s1", projectId: "p1", title: "Webshop Sitzung 1", agent: "claude", status: "waiting", lastActivity: t0 - 120, questions: [],
@@ -32,10 +34,17 @@ const snapshot = () => ({
       questions: [{ question: "Welche Farbe soll der Kopf bekommen?", header: "Farbe", multiSelect: false,
         options: [{ label: "Blau", description: "wie bisher" }, { label: "Grün", description: "" }] }], reply: null },
     { id: "s3", projectId: "p1", title: "Webshop Sitzung 2", agent: "claude", status: "working", lastActivity: t0, questions: [], reply: "Ich schaue mir die Tests an …" },
+    // Erledigtes und Ruhendes: steht in den Apps hinter „Erledigt & ruhend“
+    { id: "s4", projectId: "p3", title: "App Sitzung 1", agent: "claude", status: "exited", lastActivity: t0 - 86400 * 3, questions: [], reply: "Erledigt." },
+    { id: "s5", projectId: "p3", title: "☰ Anmeldung umbauen", agent: "claude", status: "waiting", lastActivity: t0 - 3600, questions: [], reply: "Die Anmeldung ist umgebaut und zusammengeführt." },
+    { id: "s6", projectId: "p4", title: "Privat Sitzung 1", agent: "claude", status: "waiting", lastActivity: t0 - 86400 * 2, questions: [], reply: "Die Liste ist sortiert." },
+    { id: "s7", projectId: "p4", title: "Terminal", agent: "shell", status: "working", lastActivity: t0 - 300, questions: [], reply: null },
   ],
   tasks: [
     { id: "t1", projectId: "p2", title: "Startseite überarbeiten", state: "started", sessionId: "s2", merged: false },
     { id: "t2", projectId: "p1", title: "Rechnungs-PDF prüfen", state: "open", sessionId: null, merged: false },
+    { id: "t3", projectId: "p3", title: "Anmeldung umbauen", state: "done", sessionId: "s5", merged: true },
+    { id: "t4", projectId: "p1", title: "Versandkosten anpassen", state: "started", sessionId: null, merged: false },
   ],
   results: results.slice(-30),
 });
