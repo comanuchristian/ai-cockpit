@@ -87,6 +87,65 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(s.pushEnabled, true)
     }
 
+    private func session(_ id: String, _ status: String, at: Double, agent: String = "claude", project: String = "p1") -> [String: Any] {
+        ["id": id, "projectId": project, "title": id, "agent": agent, "status": status, "lastActivity": at]
+    }
+
+    func testBucketsHideFinishedSessions() {
+        let now = 1_765_100_000.0
+        let s = CockpitStatus(json: [
+            "projects": [["id": "p1", "path": "Kunde A / Webshop"], ["id": "p2", "path": "Verein"]],
+            "sessions": [
+                session("frage", "needs_input", at: now - 5 * 86_400),
+                session("fertig", "waiting", at: now - 600),
+                session("alt", "waiting", at: now - 3 * 86_400),
+                session("laeuft", "working", at: now - 60, project: "p2"),
+                session("beendet", "exited", at: now),
+                session("aufgabeErledigt", "waiting", at: now - 60),
+                session("zusammengefuehrt", "waiting", at: now - 60),
+                session("shell", "working", at: now, agent: "shell"),
+                session("ausgeblendet", "waiting", at: now - 100),
+                session("wiederAktiv", "waiting", at: now - 10),
+            ],
+            "tasks": [
+                ["id": "t1", "projectId": "p1", "title": "A", "state": "done", "sessionId": "aufgabeErledigt"],
+                ["id": "t2", "projectId": "p1", "title": "B", "state": "started", "sessionId": "zusammengefuehrt", "merged": true],
+                ["id": "t3", "projectId": "p1", "title": "C", "state": "started", "sessionId": "gibtsNichtMehr"],
+            ],
+        ])
+        let board = Board(status: s, dismissed: ["ausgeblendet": now - 100, "wiederAktiv": now - 500], now: now)
+        let b = Dictionary(uniqueKeysWithValues: s.sessions.map { ($0.id, board.bucket($0)) })
+        XCTAssertEqual(b["frage"], .question) // Rückfrage bleibt sichtbar, auch wenn alt
+        XCTAssertEqual(b["fertig"], .review)
+        XCTAssertEqual(b["alt"], .idle)
+        XCTAssertEqual(b["laeuft"], .working)
+        XCTAssertEqual(b["beendet"], .done)
+        XCTAssertEqual(b["aufgabeErledigt"], .done)
+        XCTAssertEqual(b["zusammengefuehrt"], .done)
+        XCTAssertEqual(b["shell"], .idle)
+        XCTAssertEqual(b["ausgeblendet"], .done)
+        XCTAssertEqual(b["wiederAktiv"], .review) // nach dem Ausblenden etwas passiert
+        XCTAssertEqual(board.needsMeCount, 3)
+        XCTAssertEqual(board.sessions(in: [.question, .review, .working]).map(\.id), ["frage", "wiederAktiv", "fertig", "laeuft"])
+        XCTAssertEqual(board.activeProjects.map(\.id), ["p1", "p2"])
+        // Aufgabe ohne Sitzung steht wie am Rechner in „Prüfen“, nicht dauerhaft „In Arbeit“
+        XCTAssertEqual(s.column(of: s.tasks[2]), "Prüfen")
+    }
+
+    func testProjectGroupingAndSearch() {
+        let projects = [Project(id: "1", path: "Kunde B / Shop"), Project(id: "2", path: "Privat"),
+                        Project(id: "3", path: "Kunde A / Webshop"), Project(id: "4", path: "Kunde A / App")]
+        let g = Overview.grouped(projects)
+        XCTAssertEqual(g.map(\.folder), ["", "Kunde A", "Kunde B"])
+        XCTAssertEqual(g[1].projects.map(\.id), ["4", "3"])
+        XCTAssertEqual(Overview.name(of: "Kunde A / Webshop"), "Webshop")
+        XCTAssertEqual(Overview.folder(of: "Privat"), "")
+        XCTAssertTrue(Overview.matches("kunde web", ["Kunde A / Webshop"]))
+        XCTAssertTrue(Overview.matches("ubersicht", ["Übersicht"]))
+        XCTAssertFalse(Overview.matches("kunde shopx", ["Kunde A / Webshop"]))
+        XCTAssertTrue(Overview.matches("  ", ["x"]))
+    }
+
     func testEmptyStatus() {
         let s = CockpitStatus(json: [:])
         XCTAssertTrue(s.sessions.isEmpty && s.tasks.isEmpty && s.projects.isEmpty && s.results.isEmpty)

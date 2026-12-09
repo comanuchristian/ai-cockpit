@@ -295,17 +295,25 @@ und **Mitteilungen aufs Handy**, wenn Claude eine Rückfrage hat oder fertig ist
 verschlüsselt, Apple und Google sehen nur Chiffretext. Kaufen über *Pro freischalten*, kündigen und Rechnungen
 über *Abo verwalten*.
 
-Auf dem Handy:
-- **Sitzungen:** Rückfragen oben, dann fertige, dann arbeitende. Lange Antworten zeigen ihr Ende; antippen klappt
-  sie ganz auf. Nachrichten an eine Sitzung, die gerade arbeitet, gehen raus, sobald Claude fertig ist.
-  Rückfragen mit Auswahl (z. B. Erlaubnis) bitte am Rechner beantworten.
-- **Aufgaben:** Kanban-Stand aller Projekte.
-- **Neu:** Kanban-Aufgabe (mit „Gleich starten“: eigener Worktree und Sitzung) oder neue Sitzung.
+Auf dem Handy (iPhone-App; Android und Web-App zeigen noch die frühere, einfache Liste):
+- **Jetzt:** nur, was gerade zählt – **Rückfrage**, **Fertig – ansehen**, **Arbeitet** – als kurze Zeilen mit
+  Projekt und letzter Zeile der Antwort. Antippen öffnet die Sitzung: ganze Antwort, Rückfrage, Antwortfeld unten.
+  Nachrichten an eine Sitzung, die gerade arbeitet, gehen raus, sobald Claude fertig ist. Rückfragen mit Auswahl
+  (z. B. Erlaubnis) bitte am Rechner beantworten. Die Suche oben findet Sitzungen (auch erledigte) und Projekte.
+- **Erledigt & ruhend:** Beendete Sitzungen, Sitzungen erledigter oder zusammengeführter Aufgaben und solche, die
+  über einen Tag „fertig“ ohne Reaktion stehen, rutschen aus *Jetzt* in diese Zeile. Eine Sitzung nach links
+  wischen (oder *Erledigt* oben in der Sitzung) blendet sie auf dem Handy aus – am Rechner ändert sich nichts. Tut
+  sich in ihr wieder etwas, erscheint sie von selbst wieder. Rückfragen werden nie ausgeblendet.
+- **Projekte:** oben die aktiven (zuletzt aktiv zuerst), darunter alle nach Ordnern, mit Suche. Zähler zeigen
+  Rückfragen (orange), fertige (grün), laufende (blau) und offene Aufgaben. Ein Projekt zeigt seine Sitzungen und
+  Aufgaben; dort angelegte Aufgaben/Sitzungen landen direkt in diesem Projekt.
+- **Aufgaben:** Kanban-Stand, filterbar nach Projekt; Erledigte stehen hinter einer eigenen Zeile.
+- **+ oben rechts:** neue Aufgabe (mit „Gleich starten“: eigener Worktree und Sitzung) oder neue Sitzung.
 - **Mehr:** Ergebnisse der letzten Aufträge, gekoppelte Rechner (auch mehrere), Kopplung löschen.
 
 **Mehrere Rechner:** Ein Handy kann mit mehreren Cockpits gekoppelt sein (z. B. Büro-Mac und Laptop). Am weiteren
 Rechner ebenfalls *Smartphone koppeln* und den QR-Code scannen (oder in der App *Mehr → Rechner hinzufügen*).
-Gewechselt wird oben rechts über das Rechner-Symbol oder unter *Mehr*; angezeigt wird immer ein Rechner.
+Gewechselt wird oben links über das Rechner-Symbol oder unter *Mehr*; angezeigt wird immer ein Rechner.
 Mitteilungen kommen von allen gekoppelten Rechnern, ein Tipp öffnet die Sitzung auf dem richtigen. Der Tarif gilt
 je Rechner: Das Handy zählt auf jedem als ein Gerät, Mitteilungen braucht Pro auf dem jeweiligen Rechner.
 

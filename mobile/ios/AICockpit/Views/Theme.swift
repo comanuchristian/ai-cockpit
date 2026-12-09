@@ -17,6 +17,34 @@ enum Theme {
         default: return nil
         }
     }
+
+    static func bucketColor(_ b: Bucket) -> Color {
+        switch b {
+        case .question: return orange
+        case .review: return green
+        case .working: return blue
+        case .idle, .done: return Color.secondary
+        }
+    }
+
+    static func columnColor(_ column: String) -> Color {
+        switch column {
+        case "Rückfrage": return orange
+        case "Prüfen": return green
+        case "In Arbeit": return blue
+        default: return Color.secondary
+        }
+    }
+
+    static func bucketSymbol(_ b: Bucket, session: Session) -> String {
+        switch b {
+        case .question: return "questionmark.bubble.fill"
+        case .review: return "checkmark.bubble.fill"
+        case .working: return "ellipsis.bubble.fill"
+        case .idle: return session.agent == "shell" ? "terminal" : "moon.zzz"
+        case .done: return "checkmark.circle"
+        }
+    }
 }
 
 extension Color {
@@ -70,5 +98,16 @@ enum TimeText {
         if s < 3600 { return "vor \(Int((Double(s) / 60).rounded())) min" }
         if s < 86_400 { return "vor \(Int((Double(s) / 3600).rounded())) h" }
         return Date(timeIntervalSince1970: ts).formatted(date: .numeric, time: .omitted)
+    }
+
+    /// Kurz für Listen: „jetzt“, „5 min“, „2 h“, „3 T“, sonst Datum.
+    static func short(_ ts: Double) -> String {
+        guard ts > 0 else { return "" }
+        let s = max(0, Int((Date().timeIntervalSince1970 - ts).rounded()))
+        if s < 60 { return "jetzt" }
+        if s < 3600 { return "\(s / 60) min" }
+        if s < 86_400 { return "\(s / 3600) h" }
+        if s < 7 * 86_400 { return "\(s / 86_400) T" }
+        return Date(timeIntervalSince1970: ts).formatted(.dateTime.day().month(.twoDigits))
     }
 }
