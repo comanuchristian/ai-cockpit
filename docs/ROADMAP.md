@@ -120,6 +120,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
       Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
       macht es dauerhaft.
+- [x] Terminal-Button im Kanban (09.12.): Im Kopf einer Aufgabe/Sitzung im Board öffnet „Terminal“ ein temporäres
+      Terminal als Popup (Ordner der Sitzung bzw. Worktree); Schließen (✕, Klick daneben, `exit`) beendet die Shell.
+      Entscheidung: Escape schließt nicht (braucht das Terminal), nicht minimierbar/behaltbar – bewusst einfach.
+      Offen: nur per Typprüfung/Build geprüft, in der Dev-App noch nicht ausprobiert.
 - [x] Rechtsklick auf einen Ordner (03.12.): „Neuer Unterordner“ (klappt den Ordner auf, Namensfeld sofort aktiv) und
       „Neues Projekt hier …“ (Assistent mit diesem Ordner vorausgewählt). Nur bei Ordnern, nicht bei Projekten.
       Technik: `onAdd` gibt bei Ordnern die neue Id zurück, damit die Seitenleiste direkt ins Umbenennen springt.

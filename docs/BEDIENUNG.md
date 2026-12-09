@@ -177,6 +177,12 @@ Alles andere – Starten, Rückfragen, Erledigt – funktioniert wie im Projekt-
 Aufgaben der Spalte. Ein Klick öffnet die Sitzung rechts im Board; ✕ beendet sie (mit Rückfrage) bzw. entfernt eine
 beendete. Temporäre Terminals erscheinen nicht.
 
+**Terminal-Popup:** Im Kopf einer geöffneten Aufgabe (sobald sie eine Sitzung hat) bzw. Sitzung steht der Button
+**„Terminal“**. Er öffnet ein temporäres Terminal als Fenster über dem Board – im Ordner der Sitzung, bei Aufgaben
+also in deren Worktree. ✕ oben rechts, ein Klick neben das Fenster oder `exit` schließt es und beendet die Shell.
+Escape schließt bewusst nicht, weil Programme im Terminal die Taste brauchen. Das Terminal wird nicht gespeichert und
+erscheint nirgends in der Übersicht.
+
 **Rückmeldung beim Klicken:** Nach einem Klick auf einen Button einer Karte (Starten, Erledigt, Löschen …) dreht
 auf der Karte sofort ein kleiner Kreisel, ihr Rahmen wird farbig und die Buttons sind gesperrt, bis die Aktion fertig
 ist. Die Karte steht dabei schon in der Spalte, in die sie gehört. Ein zweiter Klick löst nichts doppelt aus.
