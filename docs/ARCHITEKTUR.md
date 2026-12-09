@@ -384,6 +384,9 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
   Bezahlt wird über Paddle auf `comanu.de/ai-cockpit/abo.html?box=…` (`website/`); Paddle meldet per Webhook an den Relay.
 - **Handy-Apps:** nativ in `mobile/ios` (SwiftUI) und `mobile/android` (Compose); verbindlich ist `mobile/PROTOKOLL.md`,
   Testdaten beider Richtungen in `mobile/testvektoren.json` (`relay/test/testvektoren.mjs`).
+  iOS ordnet den Stand nur auf dem Gerät (`Core/Overview.swift`: Sitzung → Rückfrage/fertig/arbeitet/ruht/erledigt,
+  Projekte nach Ordnern aus dem Pfad „A / B“); Ausblenden merkt sich `dismissed.v1` (UserDefaults, je Rechner
+  Sitzungs-id → `lastActivity`, Reste verworfener Sitzungen werden beim Abfragen entfernt). Kein Protokoll-Umbau.
 - Läuft nur bei eingeschalteter Fernsteuerung und (gekoppeltem Gerät oder offener Kopplung).
 
 ## Ereignisse (Kern → Fenster)
