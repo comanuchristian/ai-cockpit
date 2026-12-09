@@ -38,6 +38,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
 | `src-tauri/src/remote.rs` | Fernsteuerung vom Smartphone: Schlüssel, Koppeln (QR-Code als SVG), Abholen beim Relay (Long-Polling per `curl`), Prüfen/Entschlüsseln/Ausführen der Aufträge, verschlüsselter Status je Gerät (siehe „Fernsteuerung“) |
+| `src-tauri/src/projectfacts.rs` / `src/ProjectfactsSettings.tsx` / `src/TicketPicker.tsx` | projectfacts-Tickets als Vorlage für Aufgaben (siehe „projectfacts“): Befehle `pf_state`, `pf_configure`, `pf_forget`, `pf_my_tickets(query, force)`, `pf_ticket(id)` / Abschnitt in den Einstellungen / Auswahl im Formular „+ Aufgabe“ (`NewTask` in `KanbanBoard.tsx`) |
 | `src-tauri/src/usage.rs` | Nutzung des Claude-Abos: Anmeldedaten von Claude Code lesen, `api/oauth/usage` per `curl` abfragen, 60 s Zwischenspeicher |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
@@ -77,6 +78,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
 | `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
 | `remote.json` | Fernsteuerung: an/aus, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
+| `projectfacts.json` | projectfacts-Zugang: Adresse, Gerätebenutzer, **Gerätepasswort**, Id und Name des zugehörigen Benutzers. Nur für den eigenen Benutzer lesbar (0600). Das Passwort geht nie an die Oberfläche |
 | `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
@@ -242,6 +244,24 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   **Beenden** prüft die Zugehörigkeit neu und schickt `SIGTERM` an die ganze Prozessgruppe, wenn alle ihre Mitglieder
   zur Sitzung gehören oder keine lesbare Umgebung haben (zsh überschreibt sie) und weder Claude noch das Cockpit
   darin sind; sonst nur an den Prozess. Windows: liefert noch nichts (Umgebung fremder Prozesse ist dort nicht einfach lesbar).
+
+## projectfacts
+
+`projectfacts.rs` spricht die REST-API einer projectfacts-Instanz an (`<adresse>/api/…`, OpenAPI unter
+`/api/openapi.json`). HTTP per `curl` wie `usage.rs`: HTTP Basic mit Gerätebenutzer und -passwort, die Kopfzeilen
+gehen über stdin (nicht in der Prozessliste), `-g` wegen `;`, `!` und `*` in den Adressen, Antworten max. 8 MB.
+
+- **Prüfen beim Speichern:** `GET /api/device/<gerätebenutzer>` liefert `user` (Id + Name) – das ist „ich“.
+- **Offene Status:** `GET /api/ticketstate` + je Status die Details; offen = `responsibility` ≠ `NONE`
+  (geschlossene Status haben „niemand“). 1 h zwischengespeichert.
+- **Eigene Tickets:** je offenem Status `GET /api/ticket;limit=60;sort=!changedate?owner=<ich>&state=<s>`
+  (die API kennt nur einen Status je Abfrage), mit Suchtext zusätzlich `&search*=<text>` („enthält“). Zusammenführen,
+  nach letzter Änderung sortieren, die 60 neuesten behalten, Details (`/api/ticket/<id>`) parallel laden (8 zugleich).
+  Liste 60 s zwischengespeichert (je Suchtext).
+- **Nur eigene Tickets:** `pf_ticket` liefert Details nur für Ids, die zuvor in einer eigenen Liste standen (Menge im
+  Speicher, gedeckelt). Text der Anfrage aus dem ersten Ticketprozess (`firstProcess` → `content`, HTML → Text,
+  max. 4000 Zeichen).
+- Echttest von Hand: `PF_HOST=… PF_USER=… PF_PASSWORD=… cargo test pf_echt -- --ignored --nocapture`.
 
 ## Anzeige außerhalb des Fensters
 

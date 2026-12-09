@@ -6,6 +6,7 @@ import { UpdateInfo } from "./api";
 import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 import { RemoteSettings } from "./RemoteSettings";
+import { ProjectfactsSettings } from "./ProjectfactsSettings";
 
 /** Download-Seite der fertigen Pakete (vom Workflow `.github/workflows/release.yml` erzeugt). */
 const RELEASES_URL = "https://github.com/comanuchristian/ai-cockpit/releases/latest";
@@ -104,6 +105,8 @@ export function SettingsDialog({
           </p>
 
           <RemoteSettings />
+
+          <ProjectfactsSettings />
 
           <h3>Externe Laufwerke</h3>
           <label className="check">
