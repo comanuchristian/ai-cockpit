@@ -336,7 +336,7 @@ fn secret_from(b64: &str) -> Option<SecretKey> {
 }
 
 /// Datei nur für den eigenen Benutzer lesbar anlegen (enthält den privaten Schlüssel).
-fn write_private(path: &PathBuf, data: &[u8]) -> Result<(), String> {
+pub(crate) fn write_private(path: &PathBuf, data: &[u8]) -> Result<(), String> {
     let mut opts = fs::OpenOptions::new();
     opts.write(true).create(true).truncate(true);
     #[cfg(unix)]
