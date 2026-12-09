@@ -5,6 +5,7 @@ import { TerminalView } from "./TerminalView";
 import { TerminalPopup } from "./TerminalPopup";
 import { modKey, shortcut } from "./platform";
 import { ProjectIcon } from "./ProjectIcon";
+import { TicketPicker, ticketDescription, ticketTitle } from "./TicketPicker";
 import { Icon } from "./Icons";
 import { ProcessBar, ProcessChips, processLabel, useSessionProcesses } from "./SessionProcesses";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
@@ -604,6 +605,12 @@ function NewTask(p: {
 }) {
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
+  // projectfacts-Ticket als Vorlage: nur sichtbar, wenn der Gerätezugang eingerichtet ist
+  const [pfReady, setPfReady] = useState(false);
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    api.pfState().then((i) => setPfReady(i.configured)).catch(() => {});
+  }, []);
   // Zuletzt gewähltes Projekt vorschlagen – nur Bequemlichkeit, daher localStorage.
   const [projectId, setProjectId] = useState(() => {
     if (!p.projects) return "";
@@ -643,8 +650,18 @@ function NewTask(p: {
           ))}
         </select>
       )}
+      {picking && (
+        <TicketPicker
+          onClose={() => setPicking(false)}
+          onPick={(t) => {
+            setTitle(ticketTitle(t));
+            setDesc((d) => ticketDescription(t, d));
+            setPicking(false);
+          }}
+        />
+      )}
       <input
-        autoFocus
+        autoFocus={!picking}
         placeholder="Was soll erledigt werden?"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
@@ -671,6 +688,11 @@ function NewTask(p: {
           <Icon name="play" /> Anlegen &amp; starten
         </button>
         <button onClick={p.onCancel}>Abbrechen</button>
+        {pfReady && !picking && (
+          <button title="Eines deiner offenen projectfacts-Tickets übernehmen" onClick={() => setPicking(true)}>
+            <Icon name="ticket" /> Ticket
+          </button>
+        )}
       </div>
     </div>
   );

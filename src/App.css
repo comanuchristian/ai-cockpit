@@ -290,6 +290,18 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-add { width: 100%; border-style: dashed; background: transparent; color: var(--muted); }
 .kanban-new { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--accent); border-radius: 6px; padding: 8px; }
 .kanban-new input, .kanban-new textarea, .kanban-new select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; resize: vertical; }
+.pf-picker { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 5px; padding: 6px; background: var(--bg); }
+.pf-picker-head { display: flex; gap: 4px; }
+.pf-picker-head input { flex: 1; min-width: 0; }
+.pf-picker-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+.pf-ticket { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px 6px; color: var(--text); cursor: pointer; font: inherit; }
+.pf-ticket:hover:not(:disabled) { border-color: var(--select-line); background: var(--panel); }
+.pf-ticket-no { font-family: Menlo, monospace; font-size: 11px; color: var(--accent); padding-top: 2px; }
+.pf-ticket-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-ticket-meta { grid-column: 2; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.pf-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.pf-form input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; min-width: 0; }
 .kanban-detail { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; background: var(--bg); }
 .kanban-detail .workspace-header { border-radius: 0; }
 .kanban-detail-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
