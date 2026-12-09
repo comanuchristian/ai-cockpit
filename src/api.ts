@@ -165,6 +165,33 @@ export interface ArchiveSuggestion {
   pruefung?: string | null;
 }
 
+/** projectfacts-Anbindung (Kern: `projectfacts.rs`); das Passwort kommt nie zurück */
+export interface PfInfo {
+  configured: boolean;
+  host: string;
+  username: string;
+  hasPassword: boolean;
+  /** projectfacts-Benutzer, dem der Gerätezugang gehört */
+  userName: string | null;
+}
+
+export interface PfTicket {
+  id: number;
+  /** z. B. „IN20-4845“ */
+  number: string;
+  subject: string;
+  state: string;
+  organization: string | null;
+  changed: string | null;
+}
+
+export interface PfTicketDetail extends PfTicket {
+  contact: string | null;
+  project: string | null;
+  /** Text der ersten Anfrage (gekürzt) */
+  content: string;
+}
+
 /** Fernsteuerung vom Smartphone (Kern: `remote.rs`) */
 export interface RemoteDevice {
   id: string;
@@ -266,6 +293,15 @@ export const api = {
   remoteRemoveDevice: (id: string) => invoke<RemoteInfo>("remote_remove_device", { id }),
   remoteRefreshPlan: () => invoke<RemoteInfo>("remote_refresh_plan"),
   remotePortalUrl: () => invoke<string>("remote_portal_url"),
+  pfState: () => invoke<PfInfo>("pf_state"),
+  /** Leeres Passwort = gespeichertes behalten. Prüft den Zugang. */
+  pfConfigure: (host: string, username: string, password: string) =>
+    invoke<PfInfo>("pf_configure", { host, username, password }),
+  pfForget: () => invoke<PfInfo>("pf_forget"),
+  /** Eigene offene Tickets (Verantwortlicher = Benutzer des Gerätezugangs) */
+  /** `query` sucht in projectfacts (Nummer, Betreff); leer = die zuletzt geänderten */
+  pfMyTickets: (query = "", force = false) => invoke<PfTicket[]>("pf_my_tickets", { force, query }),
+  pfTicket: (id: number) => invoke<PfTicketDetail>("pf_ticket", { id }),
   getSettings: () => invoke<unknown>("get_settings"),
   saveSettings: (settings: unknown) => invoke<void>("save_settings", { settings }),
 };

@@ -4,6 +4,7 @@ mod indicators;
 mod logo;
 mod paste;
 mod processes;
+mod projectfacts;
 pub mod platform;
 mod reminders;
 mod remote;
@@ -392,7 +393,12 @@ pub fn run() {
             remote::remote_cancel_pair,
             remote::remote_remove_device,
             remote::remote_refresh_plan,
-            remote::remote_portal_url
+            remote::remote_portal_url,
+            projectfacts::pf_state,
+            projectfacts::pf_configure,
+            projectfacts::pf_forget,
+            projectfacts::pf_my_tickets,
+            projectfacts::pf_ticket
         ])
         .build(tauri::generate_context!())
         .expect("Fehler beim Starten von AI-Cockpit")

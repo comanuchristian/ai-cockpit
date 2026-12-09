@@ -124,6 +124,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Terminal als Popup (Ordner der Sitzung bzw. Worktree); Schließen (✕, Klick daneben, `exit`) beendet die Shell.
       Entscheidung: Escape schließt nicht (braucht das Terminal), nicht minimierbar/behaltbar – bewusst einfach.
       Offen: nur per Typprüfung/Build geprüft, in der Dev-App noch nicht ausprobiert.
+- [x] projectfacts-Ticket als Aufgabe (09.12.): In den Einstellungen Adresse, Gerätebenutzer und Gerätepasswort
+      eines projectfacts-Gerätezugangs hinterlegen (wird beim Speichern geprüft, `projectfacts.json`, 0600). Danach
+      zeigt „+ Aufgabe“ den Button „Ticket“: Auswahl der **eigenen** offenen Tickets (Verantwortlicher = Benutzer des
+      Gerätezugangs, Status mit Zuständigkeit ≠ „niemand“), die 60 zuletzt geänderten, Suche in projectfacts
+      (`search*=`). Die Wahl füllt Titel `[Nummer] Betreff` und Beschreibung (Kunde, Kontakt, Projekt, Status, Text der
+      ersten Anfrage, max. 4000 Zeichen). Entscheidungen: Zugang in einer Datei statt Schlüsselbund (läuft auch unter
+      Windows, wie `remote.json`); Details nur für Tickets aus der eigenen Liste; Knopf nur sichtbar, wenn eingerichtet;
+      nur lesend, am Ticket ändert das Cockpit nichts. Geprüft: Kern per Echttest (`cargo test pf_echt -- --ignored`)
+      gegen eine echte Instanz, Typprüfung, Build. Offen: Oberfläche in der Dev-App ausprobieren; Ticket-Nummer als
+      eigenes Feld der Aufgabe (z. B. Link zurück ins Ticket) und Rückmeldung ans Ticket wären mögliche nächste Schritte.
 - [x] Rechtsklick auf einen Ordner (03.12.): „Neuer Unterordner“ (klappt den Ordner auf, Namensfeld sofort aktiv) und
       „Neues Projekt hier …“ (Assistent mit diesem Ordner vorausgewählt). Nur bei Ordnern, nicht bei Projekten.
       Technik: `onAdd` gibt bei Ordnern die neue Id zurück, damit die Seitenleiste direkt ins Umbenennen springt.

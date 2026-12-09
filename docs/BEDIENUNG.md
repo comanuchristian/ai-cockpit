@@ -267,6 +267,13 @@ Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repositor
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**. Gibt es noch
   Änderungen, die nicht im Haupt-Repository sind, warnt die Rückfrage ausdrücklich davor.
 
+**projectfacts-Ticket übernehmen:** Ist in den Einstellungen ein projectfacts-Zugang hinterlegt (siehe unten), steht
+bei „+ Aufgabe“ zusätzlich der Button **„Ticket“**. Er zeigt deine offenen Tickets – nur die, bei denen du in
+projectfacts verantwortlich bist, die zuletzt geänderten zuerst. Das Suchfeld sucht nach Nummer oder Betreff direkt in
+projectfacts, findet also auch ältere Tickets. Ein Klick übernimmt das Ticket: Der Titel wird `[Nummer] Betreff`, die
+Beschreibung enthält Kunde, Kontakt, Projekt, Status und den Text der ersten Anfrage (bereits Geschriebenes bleibt
+darunter erhalten). Danach lässt sich alles wie gewohnt anpassen. Am Ticket selbst ändert das Cockpit nichts.
+
 ## 6. Einstellungen
 
 Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in allen Fenstern.
@@ -274,6 +281,7 @@ Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in al
 - **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS bzw. Windows), *Hell* oder *Dunkel*.
 - **Mitteilungen:** bei Rückfrage / wenn eine Sitzung fertig ist.
 - **Smartphone:** Fernsteuerung vom Handy (siehe unten).
+- **projectfacts:** Gerätezugang für die Ticketauswahl bei neuen Aufgaben (siehe unten).
 - **Farbschema:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One,
   Dracula. Jedes hat eine helle und eine dunkle Variante, auch für die Terminalfarben. Welche gilt, entscheidet das
   Erscheinungsbild.
@@ -326,6 +334,20 @@ je Rechner: Das Handy zählt auf jedem als ein Gerät, Mitteilungen braucht Pro 
 Jeder Auftrag erscheint am Rechner als Mitteilung. Ein verlorenes Handy unter *Einstellungen → Smartphone*
 **entfernen** – danach nimmt das Cockpit von ihm nichts mehr an. „Aufträge vom Smartphone annehmen“ schaltet die
 Fernsteuerung ganz ab.
+
+### projectfacts (Tickets als Aufgaben)
+
+Wer mit dem Ticketsystem projectfacts arbeitet, kann eigene Tickets als Vorlage für Aufgaben nutzen (Abschnitt 5).
+Dafür einmal einen **Gerätezugang** anlegen: in projectfacts unter Gerätepasswörter ein neues Gerät erstellen, das
+liefert Benutzername und Passwort. In den Einstellungen unter **projectfacts** dann eintragen:
+
+- **Adresse** der eigenen Instanz, z. B. `https://firma.projectfacts.de`
+- **Gerätebenutzer** und **Gerätepasswort**
+
+**„Prüfen & speichern“** meldet sich einmal an und zeigt „Verbunden als …“ mit deinem Namen aus projectfacts. Das
+Passwort liegt nur auf diesem Rechner (App-Datenordner, nur für deinen Benutzer lesbar) und wird nicht wieder
+angezeigt; zum Ändern einfach ein neues eingeben. „Entfernen“ löscht den Zugang. Es erscheinen immer nur Tickets, bei
+denen der Besitzer des Gerätezugangs verantwortlich ist.
 
 ### Claude-Nutzung (Abo)
 
