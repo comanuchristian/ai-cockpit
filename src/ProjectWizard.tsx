@@ -76,11 +76,18 @@ export function ProjectWizard({ nodes, defaultParentId, onCancel, onFinish }: Pr
     <div className="modal-backdrop" onMouseDown={onCancel}>
       <div className="modal" onMouseDown={(e) => e.stopPropagation()}>
         <div className="wizard-steps">
-          {STEPS.map((s, i) => (
-            <span key={s} className={i === step ? "current" : i < step ? "done" : ""}>
-              {i < step ? <Icon name="check" size={13} /> : i + 1} {s}
-            </span>
-          ))}
+          {STEPS.map((s, i) =>
+            i < step ? (
+              // Erledigte Schritte sind anklickbar: direkt dorthin zurückspringen.
+              <button key={s} type="button" className="done" title={`Zurück zu „${s}“`} onClick={() => setStep(i)}>
+                <Icon name="check" size={13} /> {s}
+              </button>
+            ) : (
+              <span key={s} className={i === step ? "current" : ""}>
+                {i + 1} {s}
+              </span>
+            )
+          )}
         </div>
 
         {step === 0 && (
