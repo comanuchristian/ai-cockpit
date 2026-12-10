@@ -16,7 +16,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 ## 2. Projekte anlegen und ordnen
 
 - **Erstes Projekt:** Bei leerem Cockpit startet der Assistent „Neues Projekt“ (Bereich → Name → Ordner →
-  Zusammenfassung). Am Ende kann Claude direkt gestartet werden.
+  Zusammenfassung). Am Ende kann Claude direkt gestartet werden. Zurück geht es mit „Zurück“ unten oder per Klick
+  auf einen erledigten Schritt (✓) in der Schrittleiste oben.
 - **Weitere:** unten links „+ Ordner“ bzw. „+ Projekt“. Neues landet im gerade gewählten Ordner.
   Oder **Rechtsklick auf einen Ordner** → „Neuer Unterordner“ (wird angelegt und kann gleich benannt werden) bzw.
   „Neues Projekt hier …“ (öffnet den Assistenten mit diesem Ordner als Bereich).
