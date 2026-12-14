@@ -378,6 +378,7 @@ pub fn run() {
             tasks::create_task,
             tasks::update_task,
             tasks::set_task_state,
+            tasks::set_tasks_archived,
             tasks::start_task,
             workflow::check_workflow,
             tasks::delete_task,

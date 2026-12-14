@@ -66,6 +66,10 @@ pub struct Task {
     /// Nur ältere Aufgaben: vom früheren „Abschließen“/„Nur zusammenführen“ des Cockpits zusammengeführt (Anzeige)
     #[serde(default)]
     pub merged: bool,
+    /// Erledigte Aufgabe archiviert: im Kanban ausgeblendet, außer der Filter „Archiv“ ist an.
+    /// Gilt nur zusammen mit `Done`; „Wieder öffnen“ hebt es auf.
+    #[serde(default)]
+    pub archived: bool,
     /// Nur für die Oberfläche, beim Auflisten berechnet: Gibt es im Worktree etwas zu übernehmen
     /// (neue Commits auf dem Branch oder noch nicht committete Änderungen)?
     #[serde(default, skip_deserializing)]
@@ -370,6 +374,7 @@ fn create(app: &AppHandle, state: &AppState, project_id: String, title: String, 
         branch: None,
         base_branch: None,
         merged: false,
+        archived: false,
         has_changes: false,
     };
     state.tasks.lock().unwrap().put(t.clone())?;
@@ -400,9 +405,37 @@ pub async fn set_task_state(app: AppHandle, id: String, task_state: TaskState) -
         let mut store = state.tasks.lock().unwrap();
         let mut t = store.get(&id)?;
         t.state = task_state;
+        if task_state != TaskState::Done {
+            t.archived = false;
+        }
         store.put(t)?;
         drop(store);
         changed(app);
+        Ok(())
+    })
+    .await
+}
+
+/// Erledigte Aufgaben archivieren bzw. zurückholen (mehrere auf einmal, z. B. „Alle archivieren“).
+/// Nicht erledigte Aufgaben werden übersprungen: Archiviert wird nur, was fertig ist.
+#[tauri::command]
+pub async fn set_tasks_archived(app: AppHandle, ids: Vec<String>, archived: bool) -> Result<(), String> {
+    off_main(app, move |app, state| {
+        let mut store = state.tasks.lock().unwrap();
+        let mut any = false;
+        for t in store.tasks.iter_mut() {
+            if ids.contains(&t.id) && t.state == TaskState::Done && t.archived != archived {
+                t.archived = archived;
+                any = true;
+            }
+        }
+        if any {
+            store.save()?;
+        }
+        drop(store);
+        if any {
+            changed(app);
+        }
         Ok(())
     })
     .await
@@ -490,6 +523,7 @@ fn start(app: &AppHandle, state: &AppState, id: &str) -> Result<SessionInfo, Str
     t.session_id = Some(info.id.clone());
     t.claude_id = state.sessions.meta(&info.id).and_then(|(_, c)| c);
     t.state = TaskState::Started;
+    t.archived = false;
     state.tasks.lock().unwrap().put(t)?;
     changed(app);
     Ok(info)
@@ -543,7 +577,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false,
+            base_branch: None, merged: false, archived: false,
             has_changes: false,
         };
         let (repo, wt, branch, _base, cwd) =
@@ -586,7 +620,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Rest".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false,
+            base_branch: None, merged: false, archived: false,
             has_changes: false,
         };
         // Übrig vom gescheiterten Versuch: Branch und halber Worktree-Ordner
@@ -610,7 +644,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, has_changes: false,
+            base_branch: None, merged: false, archived: false, has_changes: false,
         };
         let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
         assert_ne!(base, "HEAD");
@@ -619,6 +653,21 @@ mod tests {
         assert_eq!(git(&repo, &["status", "--porcelain"]).unwrap(), "");
         git(&repo, &["worktree", "remove", &wt]).unwrap();
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn archiviert_fehlt_in_alten_daten() {
+        // tasks.json aus Versionen ohne Archiv lädt weiter, Aufgaben gelten als nicht archiviert
+        let t: Task = serde_json::from_str(
+            r#"{"id":"a","projectId":"p","title":"T","createdAt":0,"state":"done"}"#,
+        )
+        .unwrap();
+        assert!(!t.archived);
+        let t: Task = serde_json::from_str(
+            r#"{"id":"a","projectId":"p","title":"T","createdAt":0,"state":"done","archived":true}"#,
+        )
+        .unwrap();
+        assert!(t.archived);
     }
 
     #[test]

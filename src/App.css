@@ -242,12 +242,16 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 /* Umschalter Liste/Kanban immer zuerst (links): in beiden Ansichten an derselben Stelle, obwohl die Spalte unterschiedlich breit ist */
 .kanban-top .segmented { order: -1; flex-shrink: 0; }
 .small-seg button { padding: 3px 10px; font-size: 12px; }
+/* Filter „Archiv“ im Kanban-Kopf */
+.small-toggle { padding: 3px 10px; font-size: 12px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
+.small-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .kanban-area { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 14px 0; background: var(--panel); }
 .kanban { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .kanban.with-detail { grid-template-columns: minmax(0, 1.25fr) minmax(420px, 1fr); }
 .kanban-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(125px, 1fr); gap: 8px; overflow-x: auto; min-height: 0; padding-bottom: 14px; }
 .kanban-col { background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .kanban-col-head { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 2px 2px 4px; }
+.kanban-col-action { float: right; padding: 0 6px; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; display: inline-flex; align-items: center; gap: 3px; }
 /* Balken: Spalten untereinander, Karten darin nebeneinander (umbrechend) */
 .kanban-rows { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: max-content; overflow-x: hidden; overflow-y: auto; align-content: start; }
 .kanban-rows .kanban-col { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-items: start; overflow: visible; min-height: 0; }
@@ -259,6 +263,9 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; cursor: pointer; }
 .kanban-card:hover { border-color: var(--select-line); }
 .kanban-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* Archivierte Aufgabe (nur mit Filter „Archiv“ sichtbar): zurückgenommen */
+.kanban-card.archived { opacity: .6; border-style: dashed; }
+.kanban-card.archived:hover, .kanban-card.archived.active { opacity: 1; }
 .col-question .kanban-card { border-left: 3px solid var(--orange); }
 .kanban-card-title { font-weight: 600; display: flex; align-items: center; gap: 6px; word-break: break-word; }
 .kanban-card-desc { font-size: 12px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }

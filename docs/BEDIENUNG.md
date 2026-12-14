@@ -265,6 +265,11 @@ Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repositor
 - **Sitzung schließen** (bei erledigten Aufgaben, auf der Karte und oben in der Detailansicht): beendet die Sitzung.
   Worktree und Branch bleiben erhalten; über **↺** lässt sich das Gespräch fortsetzen. Läuft Claude noch, fragt das
   Cockpit vorher nach.
+- **Archivieren** (Archiv-Symbol, bei erledigten Aufgaben; oben in der Spalte „Erledigt“ auch **Alle archivieren**):
+  blendet die Aufgabe aus dem Board aus. Läuft ihre Sitzung noch, wird sie nach Rückfrage beendet; Worktree und
+  Branch bleiben erhalten. Der Filter **Archiv** oben rechts im Board (mit der Zahl archivierter Aufgaben) zeigt sie
+  wieder an – gestrichelt und blasser, mit **Zurückholen**. **↺** (Wieder öffnen) holt eine Aufgabe ebenfalls aus
+  dem Archiv. Der Filter gilt für alle Boards und bleibt gemerkt. Aufs Handy gehen archivierte Aufgaben nicht.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**. Gibt es noch
   Änderungen, die nicht im Haupt-Repository sind, warnt die Rückfrage ausdrücklich davor.
 

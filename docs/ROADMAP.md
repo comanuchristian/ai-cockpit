@@ -340,6 +340,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       nicht die laufende Ansicht wegreißt; Einträge gelöschter Projekte werden beim nächsten Speichern entfernt
       (Speicher bleibt begrenzt). Sitzungs-IDs überstehen den Neustart, die Auswahl also auch. **Noch in der
       Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).
+- [x] Erledigte Aufgaben archivieren (14.12.): Archiv-Button auf erledigten Karten und „Alle archivieren“ in der
+      Spalte „Erledigt“; archivierte Aufgaben sind ausgeblendet, der Filter „Archiv“ im Board-Kopf zeigt sie wieder
+      (mit „Zurückholen“). Entscheidungen: eigenes Feld `archived` statt neuem Zustand, damit „Erledigt“ und
+      „Wieder öffnen“ unverändert bleiben; Worktree/Branch bleiben (entfernt erst Löschen); laufende Sitzungen werden
+      beim Archivieren nach Rückfrage beendet (Speicher); Filter global für alle Boards. Archivierte Aufgaben gehen
+      nicht ans Handy. **Noch in der Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`, `cargo test`).
 - [x] Onboarding zurück (10.12.): im Assistenten „Neues Projekt“ sind die erledigten Schritte oben (✓) jetzt
       Buttons und springen zu diesem Schritt zurück (Eingaben bleiben erhalten), zusätzlich zu „Zurück“ unten.
       **Noch in der Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).
