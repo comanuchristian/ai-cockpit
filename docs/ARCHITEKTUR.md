@@ -31,6 +31,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
 | `src-tauri/src/drives.rs` | Externe Laufwerke: Erkennung am Pfad (`volume_of`), `usable_folders` (Fehler bei getrenntem Arbeitsverzeichnis, weitere Ordner werden weggelassen), Befehl `drive_status`, Wächter alle 3 s (nur Einhängepunkte) → `drives-changed`, setzt wartende Sitzungen fort |
 | `src-tauri/src/processes.rs` / `src/SessionProcesses.tsx` | Hintergrundprozesse einer Sitzung (Dev-Server mit Port, Browser): Befehle `session_processes(ids)` und `stop_session_process(sessionId, pid)` / Abfrage alle 5 s, Marken auf der Karte, Zeile „Läuft nebenher“ in der Aufgabe |
+| `src-tauri/src/browser.rs` | Cockpit-Browser: Fenster `browser-<sitzung>` je Sitzung mit externer Adresse und eigenem Profil (`profile_identifier` = erste 16 Byte von SHA-256 über die Sitzungs-Id). Befehle `open_session_browser(sessionId, sessionTitle, url)`, `session_browsers()`, `forget_session_browser(sessionId)`; Ereignis `browsers-changed` |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Sitzung mit Aufgabe als Startnachricht, Verwerfen (kein Zusammenführen mehr) |
 | `src-tauri/src/workflow.rs` | Abschluss-Workflow eines Projekts erkennen (`check_workflow`): Vorgabedateien lesen, Commit/Zusammenführen/Push per Stichwort prüfen |
@@ -251,6 +252,15 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   **Beenden** prüft die Zugehörigkeit neu und schickt `SIGTERM` an die ganze Prozessgruppe, wenn alle ihre Mitglieder
   zur Sitzung gehören oder keine lesbare Umgebung haben (zsh überschreibt sie) und weder Claude noch das Cockpit
   darin sind; sonst nur an den Prozess. Windows: liefert noch nichts (Umgebung fremder Prozesse ist dort nicht einfach lesbar).
+- **Cockpit-Browser** (`browser.rs`): `WebviewWindowBuilder` mit `WebviewUrl::External`, nur `http`/`https`. Je Sitzung
+  ein Fenster (Kennung `browser-<id>`, erneutes Öffnen navigiert und holt nach vorn). Profil per
+  `profile_identifier(sha256("ai-cockpit-browser:"+id)[..16])`: WKWebsiteDataStore unter macOS ≥ 14 (darunter fällt wry
+  still auf das Standardprofil zurück), WebView2-Profil unter Windows. Das Profil bleibt nach dem Schließen erhalten
+  und wird von `forget` gelöscht (`remove_profile`, nach 500 ms, wenn das Fenster weg ist) – aufgerufen von
+  `delete_task` und vom Papierkorb in der Oberfläche. Offene Fenster stehen in einer Tabelle im Kern (Adresse nach
+  `PageLoadEvent::Finished`, Seitentitel aus `on_document_title_changed`, entfernt bei `Destroyed`), jede Änderung sendet
+  `browsers-changed`. Sicherheit: Die Fenster laden fremde Seiten und fallen bewusst nicht unter die Capability
+  (`main`, `session-*`), haben also keinen Zugriff auf Kernbefehle. Ein kleines Init-Skript ergänzt ⌘R/⌘[/⌘].
 
 ## projectfacts
 

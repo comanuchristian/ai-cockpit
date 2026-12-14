@@ -296,6 +296,18 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Windows-Ressourcen-Compiler) – Umgebungsproblem, der neue Code ist plattformneutral; Windows-Build über GitHub prüfen.
       Bekannte Grenze: Wörter wie „keine“/„nicht“ im selben Absatz machen einen Schritt zur Einschränkung, auch wenn sie
       sich auf etwas anderes beziehen („keine Rückfrage, einfach pushen“).
+- [x] Cockpit-Browser je Sitzung (14.12.): Klick auf eine Server-Marke einer Kanban-Karte bzw. einen Port in „Läuft
+      nebenher“ öffnet `http://localhost:<port>` in einem Fenster des Cockpits statt im Standardbrowser (Pfeil daneben:
+      weiterhin Standardbrowser). Je Sitzung ein Fenster mit **eigenem Profil** (Cookies, Anmeldungen, Cache), das
+      Schließen und Neustarts übersteht und mit der Aufgabe bzw. per Papierkorb gelöscht wird. Fenstertitel
+      „Aufgabe · Seitentitel“, offene Fenster als Marke auf der Karte (Klick holt nach vorn). Entscheidungen: eigenes
+      Fenster statt in die Kanban-Ansicht eingebettet (eingebettete Webviews sind in Tauri noch `unstable`, und ein
+      eigenes Fenster lässt sich auf einen zweiten Monitor legen); Profil aus der Sitzungs-Id abgeleitet statt
+      gespeichert (keine zusätzliche Datei); keine Kernrechte für die Fenster. Geprüft: `cargo test` (`browser::tests`),
+      `tsc`, `vite build`. **Offen:** in der Dev-App ausprobieren (Fenster, Profiltrennung, Löschen); Windows-Kern auf dem
+      Mac nicht prüfbar (`tauri-winres` braucht `llvm-rc`); Adresszeile/Zurück-Knöpfe; Claude kann den Cockpit-Browser
+      nicht selbst steuern (chrome-devtools nutzt weiter Chrome) – mögliche Erweiterung: Bildschirmfoto/Konsole der
+      Seite an die Sitzung geben; Profile nur beendeter Sitzungen ohne Aufgabe bleiben liegen.
 - [x] Projektlogo als Symbol (03.12.): Projekte zeigen im Baum, im Kopf der Projekt-/Kanban-Ansicht und auf den
       Kanban-Karten ihr Logo statt des Würfelsymbols. Der Kern (`logo.rs`) sucht in den verknüpften Ordnern an üblichen
       Orten (`logo.*`, `public/logo.*`, `assets/logo.*`, Favicons, `src-tauri/icons/icon.png` …), dann frei bis Tiefe 3

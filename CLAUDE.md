@@ -48,6 +48,7 @@ committete Änderungen liegen, die das Zusammenführen berühren, oder der Push 
 | `src-tauri/src/drives.rs` | Externe Laufwerke: am Pfad erkennen, getrennte Projekte ausblenden, wartende Sitzungen beim Anschließen fortsetzen (Wächter alle 3 s) |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |
 | `src-tauri/src/processes.rs`, `src/SessionProcesses.tsx` | Dev-Server/Browser einer Sitzung (über `AI_COCKPIT_SESSION` in der Umgebung, Ports per `lsof`) auf den Kanban-Karten, beenden per ✕ |
+| `src-tauri/src/browser.rs` | Cockpit-Browser: ein Fenster je Sitzung (Dev-Server), eigenes Profil (Cookies/Cache) je Sitzung, gelöscht mit der Aufgabe; Anzeige in `src/SessionProcesses.tsx` |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage (⌘V im Terminal) als Temp-Datei ablegen, Pfad wird eingefügt (`TerminalView.tsx`) |
 | `src-tauri/src/remote.rs`, `src/RemoteSettings.tsx` | Fernsteuerung vom Smartphone: Koppeln per QR, Aufträge beim Relay abholen, Ende-zu-Ende-verschlüsselt (Krypto-Gegenstück `relay/public/crypto.js`) |
 | `relay/` | Relay-Server (Node, keine Abhängigkeiten) + Web-App fürs Handy; Push (`push.mjs`), Tarife/Paddle (`plans.mjs`); Betrieb/Sicherheit: `relay/README.md` |

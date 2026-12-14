@@ -240,12 +240,24 @@ Zahl, dann Enter); danach verschwindet die Liste.
 **Was nebenher läuft (Dev-Server, Browser):** Startet Claude in einer Aufgabe einen Dev-Server (z. B. `npm run dev`,
 `dotnet run`, Python) oder öffnet ein MCP-Server einen Browser (z. B. Chrome über chrome-devtools), zeigt die Karte
 das als kleine Marke, etwa „node vite :5173“ oder „Google Chrome“. Geöffnet steht oben in der Aufgabe die Zeile
-**„Läuft nebenher“**: Klick auf einen Port öffnet `http://localhost:<port>` im Browser, **✕** beendet den Prozess
+**„Läuft nebenher“**: Klick auf einen Port öffnet `http://localhost:<port>` im Cockpit-Browser (siehe unten), der kleine
+Pfeil daneben im Standardbrowser, **✕** beendet den Prozess
 (nach Rückfrage; ein Server samt dem Befehl, der ihn gestartet hat). Die Anzeige aktualisiert sich alle 5 Sekunden.
 Gezeigt werden nur Prozesse mit offenem Port und Browser – Hilfsprogramme wie MCP-Server ohne Port bleiben
 verborgen. Auch nach „Sitzung schließen“ bleibt sichtbar, was noch weiterläuft; **✕ Löschen** der Aufgabe nennt
 solche Prozesse und beendet sie mit. Erkannt wird alles, was aus der Sitzung heraus gestartet wurde, auch wenn es
 sich von Claude gelöst hat. Vorerst nur unter macOS.
+
+**Cockpit-Browser:** Jede Aufgabe hat ihr eigenes Browserfenster. Es öffnet sich per Klick auf eine Server-Marke der
+Karte (z. B. „node vite :5173“) oder auf einen Port in „Läuft nebenher“. Der Fenstertitel nennt die Aufgabe und die
+Seite („Webshop-Login · Anmeldung“), so sieht man in der Fensterliste, welche Aufgabe gerade welchen Dev-Server zeigt.
+Solange das Fenster offen ist, steht auf der Karte eine Marke mit Seitentitel; Klick darauf holt das Fenster nach vorn.
+Jede Aufgabe hat **eigene Cookies, Anmeldungen und eigenen Cache**: Man bleibt angemeldet, auch nach Schließen des
+Fensters oder Neustart der App, und zwei Aufgaben können sich mit verschiedenen Benutzern am selben Server anmelden.
+Gelöscht werden diese Daten mit der Aufgabe oder per Papierkorb neben der Browser-Marke in „Läuft nebenher“.
+Tastenkürzel im Fenster: ⌘R neu laden, ⌘[ zurück, ⌘] vor. Eine Adresszeile gibt es nicht – andere Ports öffnet man
+über die Marken. Getrennte Profile brauchen macOS 14 (bzw. unter Windows WebView2); auf älteren Systemen teilen sich
+alle Fenster ein Profil.
 
 **Abschließen:** Das Cockpit führt nichts selbst zusammen und pusht nicht. Wie eine Aufgabe abgeschlossen wird
 (Review, Doku, Commit, Zusammenführen, Push), entscheidet jedes Projekt mit seinem eigenen Workflow – beschrieben in
