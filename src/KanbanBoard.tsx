@@ -41,6 +41,25 @@ export function saveKanbanLayout(l: KanbanLayout) {
   }
 }
 
+const ARCHIVED_KEY = "ai-cockpit.kanbanShowArchived";
+
+/** Filter „Archiv“: archivierte Aufgaben zeigen? Bequemlichkeit, daher localStorage (Standard: aus). */
+export function loadShowArchived(): boolean {
+  try {
+    return localStorage.getItem(ARCHIVED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveShowArchived(v: boolean) {
+  try {
+    localStorage.setItem(ARCHIVED_KEY, v ? "1" : "0");
+  } catch {
+    /* egal */
+  }
+}
+
 /** In welcher Spalte steht die Aufgabe? Ergibt sich aus dem Status ihrer Sitzung. */
 function columnOf(t: Task, sessions: SessionInfo[]): Column {
   if (t.state === "done") return "done";
@@ -82,10 +101,12 @@ interface Props {
   /** Nur Gesamtübersicht: Klick auf die Projektzuordnung öffnet das Projekt. */
   onOpenProject?: (projectId: string) => void;
   layout?: KanbanLayout;
+  /** Filter „Archiv“: archivierte (erledigte) Aufgaben mit anzeigen */
+  showArchived?: boolean;
 }
 
 /** Kanban-Ansicht eines Projekts oder aller Projekte: jede Aufgabe löst eine eigene Sitzung (bei Git im eigenen Worktree). */
-export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject, layout = "columns" }: Props) {
+export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject, layout = "columns", showArchived = false }: Props) {
   const overview = !project;
   const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
   // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
@@ -148,7 +169,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   );
   const looseSession = looseSessions.find((s) => s.id === selectedSession) ?? null;
 
-  const task = tasks.find((t) => t.id === selected) ?? null;
+  // Archivierte Aufgaben nur mit Filter „Archiv“. Für die Zuordnung der Sitzungen (taskSessions) zählen sie trotzdem,
+  // sonst tauchte ihre Sitzung als Karte „ohne Aufgabe“ auf.
+  const visibleTasks = showArchived ? tasks : tasks.filter((t) => !t.archived);
+  const task = visibleTasks.find((t) => t.id === selected) ?? null;
   const session = task ? sessions.find((s) => s.id === task.sessionId) ?? null : null;
   const running = !!session && session.status !== "exited";
   // Dev-Server und Browser, die die Sitzungen der Aufgaben gestartet haben (auch nach dem Schließen der Sitzung)
@@ -225,6 +249,31 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
       if (selected === t.id) setSelected(null);
     });
 
+  /**
+   * Erledigte Aufgaben archivieren (eine oder alle der Spalte). Läuft ihre Sitzung noch, wird sie nach Rückfrage
+   * beendet – eine ausgeblendete Sitzung würde sonst unbemerkt weiter Speicher belegen. Worktree und Branch bleiben.
+   */
+  const archive = (list: Task[]) =>
+    run(list.length === 1 ? list[0].id : "archive-all", async () => {
+      const live = list
+        .map((t) => sessions.find((s) => s.id === t.sessionId))
+        .filter((s): s is SessionInfo => !!s && s.status !== "exited");
+      if (live.length) {
+        const ok = await ask(
+          (list.length === 1
+            ? `Aufgabe „${list[0].title}“ archivieren?\n\nIhre Sitzung läuft noch und wird beendet.`
+            : `${list.length} erledigte Aufgaben archivieren?\n\n${live.length} davon haben noch eine laufende Sitzung, sie wird beendet.`) +
+            "\nWorktree und Branch bleiben erhalten.",
+          { title: "Archivieren", kind: "warning", okLabel: "Archivieren", cancelLabel: "Abbrechen" }
+        );
+        if (!ok) return false;
+        for (const s of live) await api.closeSession(s.id).catch(() => {});
+      }
+      if (!showArchived) setMoved(Object.fromEntries(list.map((t) => [t.id, "gone" as const])));
+      await api.setTasksArchived(list.map((t) => t.id), true);
+      if (!showArchived && list.some((t) => t.id === selected)) setSelected(null);
+    });
+
   const endSession = (s: SessionInfo) =>
     run(s.id, async () => {
       if (s.status !== "exited") {
@@ -296,7 +345,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     return (
       <div
         key={t.id}
-        className={"kanban-card" + (selected === t.id ? " active" : "") + (busy === t.id ? " busy" : "")}
+        className={"kanban-card" + (selected === t.id ? " active" : "") + (busy === t.id ? " busy" : "") + (t.archived ? " archived" : "")}
         onClick={() => setSelected(t.id)}
       >
         <div className="kanban-card-title">
@@ -312,6 +361,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         <div className="kanban-card-meta">
           {t.branch && !t.merged && <span className="with-icon" title={t.worktree ?? ""}><Icon name="branch" /> {t.branch.replace("ai-cockpit/", "")}</span>}
           {t.merged && <span className="with-icon"><Icon name="merge" /> zusammengeführt</span>}
+          {t.archived && <span className="with-icon"><Icon name="archive" /> archiviert</span>}
           {t.state !== "open" && !t.branch && !t.merged && <span>ohne Worktree</span>}
           {t.state !== "open" && t.worktree && !t.merged && !t.hasChanges && (
             <span title="Keine neuen Commits gegenüber dem Haupt-Repository und nichts Offenes im Worktree">keine offenen Änderungen</span>
@@ -334,6 +384,16 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
           {col === "done" && s && (
             <button title="Sitzung schließen (Worktree und Branch bleiben erhalten)" disabled={!!busy} onClick={() => closeTaskSession(t, s)}>
               <Icon name="terminal" /> Sitzung schließen
+            </button>
+          )}
+          {col === "done" && !t.archived && (
+            <button title="Archivieren (ausblenden; sichtbar über den Filter „Archiv“)" disabled={!!busy} onClick={() => archive([t])}>
+              <Icon name="archive" />
+            </button>
+          )}
+          {col === "done" && t.archived && (
+            <button title="Aus dem Archiv zurückholen" disabled={!!busy} onClick={() => run(t.id, () => api.setTasksArchived([t.id], false))}>
+              <Icon name="archive" /> Zurückholen
             </button>
           )}
           {col === "done" && (
@@ -363,7 +423,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     <div className={"kanban" + (task || looseSession ? " with-detail" : "")}>
       <div className={layout === "rows" ? "kanban-columns kanban-rows" : "kanban-columns"}>
         {COLUMNS.map((c) => {
-          const list = [...tasks, ...created.filter((x) => !tasks.some((t) => t.id === x.id))]
+          const list = [...visibleTasks, ...created.filter((x) => !tasks.some((t) => t.id === x.id))]
             .filter((t) => (moved[t.id] ?? columnOf(t, sessions)) === c.id)
             .sort((a, b) => a.createdAt - b.createdAt);
           // Sitzungen ohne Aufgabe nach den Aufgaben, die zuletzt aktive zuerst
@@ -374,6 +434,16 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             <div key={c.id} className={`kanban-col col-${c.id}`}>
               <div className="kanban-col-head" title={c.hint}>
                 {c.label} <span className="muted">{list.length + loose.length || ""}</span>
+                {c.id === "done" && list.filter((t) => !t.archived).length > 1 && (
+                  <button
+                    className="kanban-col-action"
+                    title="Alle erledigten Aufgaben dieser Spalte archivieren"
+                    disabled={!!busy}
+                    onClick={() => archive(list.filter((t) => !t.archived))}
+                  >
+                    <Icon name="archive" /> Alle archivieren
+                  </button>
+                )}
               </div>
               {c.id === "open" &&
                 (adding ? (

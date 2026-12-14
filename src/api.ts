@@ -91,6 +91,8 @@ export interface Task {
   baseBranch: string | null;
   /** Nur ältere Aufgaben: früher vom Cockpit zusammengeführt */
   merged: boolean;
+  /** Erledigt und archiviert: im Kanban nur sichtbar, wenn der Filter „Archiv“ an ist */
+  archived: boolean;
   /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
   hasChanges: boolean;
 }
@@ -276,6 +278,8 @@ export const api = {
   updateTask: (id: string, title: string, description: string) =>
     invoke<void>("update_task", { id, title, description }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
+  /** Erledigte Aufgaben archivieren bzw. zurückholen (nicht erledigte überspringt der Kern) */
+  setTasksArchived: (ids: string[], archived: boolean) => invoke<void>("set_tasks_archived", { ids, archived }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
   /** Beschreiben die Vorgaben des Projekts (CLAUDE.md …), wie Aufgaben abgeschlossen werden? */
   checkWorkflow: (projectId: string) => invoke<WorkflowCheck>("check_workflow", { projectId }),

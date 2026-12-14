@@ -208,6 +208,13 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   Das endet erst mit der nächsten Aufgaben- bzw. Sitzungsliste (spätestens nach 15 s). `App.tsx` übernimmt bei
   `tasks-changed` nur die Antwort der jüngsten `list_tasks`-Anfrage, damit Karten nicht zurückspringen.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
+- **Archiv** (`archived` in `tasks.json`, fehlt in alten Daten = `false`): nur für erledigte Aufgaben.
+  `set_tasks_archived(ids, archived)` setzt es für mehrere auf einmal und überspringt nicht erledigte;
+  `set_task_state` mit anderem Zustand als `done` und `start` heben es auf. Die Oberfläche blendet archivierte
+  Aufgaben aus (`KanbanBoard`: `visibleTasks`), außer der Filter „Archiv“ ist an (`showArchived`, `localStorage`
+  `ai-cockpit.kanbanShowArchived`). Für die Zuordnung der Sitzungen zählen sie weiter, sonst erschiene ihre Sitzung
+  als Karte „ohne Aufgabe“. Beim Archivieren beendet die Oberfläche noch laufende Sitzungen (nach Rückfrage), damit
+  nichts unsichtbar weiterläuft. `remote.rs` schickt archivierte Aufgaben nicht ans Handy.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
   `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Ohne Änderungen
