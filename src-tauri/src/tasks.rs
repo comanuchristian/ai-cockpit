@@ -543,6 +543,7 @@ fn delete(app: &AppHandle, state: &AppState, id: &str) -> Result<(), String> {
     let t = state.tasks.lock().unwrap().get(id)?;
     if let Some(sid) = &t.session_id {
         let _ = state.sessions.close(app, sid);
+        crate::browser::forget(app, sid);
     }
     if let (Some(repo), Some(wt)) = (&t.repo, &t.worktree) {
         let _ = git(repo, &["worktree", "remove", "--force", wt]);

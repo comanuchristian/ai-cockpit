@@ -7,7 +7,7 @@ import { modKey, shortcut } from "./platform";
 import { ProjectIcon } from "./ProjectIcon";
 import { TicketPicker, ticketDescription, ticketTitle } from "./TicketPicker";
 import { Icon } from "./Icons";
-import { ProcessBar, ProcessChips, processLabel, useSessionProcesses } from "./SessionProcesses";
+import { ProcessBar, ProcessChips, processLabel, useSessionBrowsers, useSessionProcesses } from "./SessionProcesses";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 
 type Column = "open" | "working" | "question" | "review" | "done";
@@ -179,6 +179,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   const { procs, reload: reloadProcs } = useSessionProcesses(
     tasks.filter((t) => t.sessionId && t.state !== "open").map((t) => t.sessionId!)
   );
+  // Offene Cockpit-Browserfenster je Sitzung (Kern: browser.rs)
+  const browsers = useSessionBrowsers();
 
   /**
    * Führt eine Aktion einer Karte aus. `fn` gibt `false` zurück, wenn nichts geschehen ist (Rückfrage
@@ -367,7 +369,12 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             <span title="Keine neuen Commits gegenüber dem Haupt-Repository und nichts Offenes im Worktree">keine offenen Änderungen</span>
           )}
         </div>
-        <ProcessChips list={t.sessionId ? procs[t.sessionId] : undefined} />
+        <ProcessChips
+          list={t.sessionId ? procs[t.sessionId] : undefined}
+          sessionId={t.sessionId ?? undefined}
+          title={t.title}
+          browser={t.sessionId ? browsers[t.sessionId] : undefined}
+        />
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === t.id && <Spinner />}
           {col === "open" && (
@@ -545,7 +552,15 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               <Icon name="x" />
             </button>
           </div>
-          {task.sessionId && <ProcessBar sessionId={task.sessionId} list={procs[task.sessionId]} onChanged={reloadProcs} />}
+          {task.sessionId && (
+            <ProcessBar
+              sessionId={task.sessionId}
+              title={task.title}
+              list={procs[task.sessionId]}
+              browser={browsers[task.sessionId]}
+              onChanged={reloadProcs}
+            />
+          )}
           {running && session!.questions?.length > 0 && (
             <div className="kanban-questions">
               <QuestionList questions={session!.questions} />

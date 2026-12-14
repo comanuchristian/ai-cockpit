@@ -1,4 +1,5 @@
 mod archive;
+mod browser;
 mod drives;
 mod indicators;
 mod logo;
@@ -388,6 +389,9 @@ pub fn run() {
             usage::subscription_usage,
             processes::session_processes,
             processes::stop_session_process,
+            browser::open_session_browser,
+            browser::session_browsers,
+            browser::forget_session_browser,
             remote::remote_state,
             remote::remote_configure,
             remote::remote_pair,

@@ -98,6 +98,15 @@ export interface Task {
 }
 
 /** Hintergrundprozess einer Sitzung: Dev-Server mit Port oder Browser (siehe src-tauri/src/processes.rs) */
+/** Offenes Cockpit-Browserfenster einer Sitzung (Kern: browser.rs) */
+export interface SessionBrowser {
+  sessionId: string;
+  /** Zuletzt geladene Adresse */
+  url: string;
+  /** Titel der Seite, leer solange unbekannt */
+  pageTitle: string;
+}
+
 export interface SessionProcess {
   pid: number;
   kind: "server" | "browser";
@@ -287,6 +296,10 @@ export const api = {
   /** Dev-Server und Browser, die die Sitzungen gestartet haben (nur Sitzungen mit Treffern im Ergebnis) */
   sessionProcesses: (ids: string[]) => invoke<Record<string, SessionProcess[]>>("session_processes", { ids }),
   stopSessionProcess: (sessionId: string, pid: number) => invoke<void>("stop_session_process", { sessionId, pid }),
+  openSessionBrowser: (sessionId: string, sessionTitle: string, url: string) =>
+    invoke<void>("open_session_browser", { sessionId, sessionTitle, url }),
+  sessionBrowsers: () => invoke<Record<string, SessionBrowser>>("session_browsers"),
+  forgetSessionBrowser: (sessionId: string) => invoke<void>("forget_session_browser", { sessionId }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   startUpdate: () => invoke<void>("start_update"),
   installUpdate: () => invoke<void>("install_update"),
