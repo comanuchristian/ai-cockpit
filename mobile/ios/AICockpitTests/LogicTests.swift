@@ -132,6 +132,17 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(s.column(of: s.tasks[2]), "Prüfen")
     }
 
+    func testArchivedTasksHiddenButStillCloseSessions() {
+        let s = CockpitStatus(json: [
+            "sessions": [session("s", "waiting", at: Date().timeIntervalSince1970)],
+            "tasks": [["id": "t", "projectId": "p1", "title": "A", "state": "done", "sessionId": "s", "archived": true],
+                      ["id": "u", "projectId": "p1", "title": "B", "state": "open"]],
+        ])
+        XCTAssertEqual(s.tasks.map(\.id), ["u"])
+        XCTAssertEqual(s.allTasks.count, 2)
+        XCTAssertEqual(Board(status: s, dismissed: [:]).bucket(s.sessions[0]), .done)
+    }
+
     func testProjectGroupingAndSearch() {
         let projects = [Project(id: "1", path: "Kunde B / Shop"), Project(id: "2", path: "Privat"),
                         Project(id: "3", path: "Kunde A / Webshop"), Project(id: "4", path: "Kunde A / App")]

@@ -466,8 +466,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       neuer Auftragstyp). Getestet: `xcodebuild test` (neue Tests für Einordnung, Gruppierung, Suche), alle Ansichten
       im Simulator gegen lokales Relay + `relay/test/fake-cockpit.mjs` (Beispieldaten um Erledigtes ergänzt);
       Build 1.0.0 (2) zu TestFlight hochgeladen.
-      Offen: gleiche Struktur für Android und Web-App; Archivieren/Abschließen vom Handy; Rückfragen per Auswahl
-      beantworten; auf echtem iPhone durchspielen.
+      15.12. erledigt: gleiche Struktur für Android und Web-App; neue Aufträge `archive` (Sitzung am Rechner
+      archivieren), `taskDone` (Aufgabe erledigt), `answer` (Rückfrage mit Auswahl vom Handy beantworten – Tastenfolge
+      live gegen Claude Code 2.1.347 geprüft: eine/mehrere Fragen, Einfach-/Mehrfachauswahl); im Kanban archivierte
+      Aufgaben werden am Handy ausgeblendet. iOS-Build 1.0.0 (3) in TestFlight.
+      Entscheidung (ändert die vom 03.12.): Rückfragen mit Auswahl doch vom Handy, weil Claude Code Ziffern direkt
+      annimmt; abgesichert durch Abgleich der Fragetexte. Freitext und Erlaubnisfragen bleiben am Rechner.
+      Offen: auf echten Geräten durchspielen (Antwort/Archivieren über das echte Cockpit, bisher nur Unit-Tests und
+      Simulator/Schein-Cockpit); Android-Build in die Play Console laden; ab April 2027 iOS-Builds mit Xcode 27.
+      Hängt an Claude Codes Bildschirmbedienung: Ändert sich die Tastenbelegung der Rückfrage, `answer_keys` anpassen.
 - [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
       per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
       Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte

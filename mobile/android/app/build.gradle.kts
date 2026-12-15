@@ -12,7 +12,7 @@ android {
         applicationId = "de.comanu.aicockpit"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0.0"
         // Firebase (Push über FCM): Werte aus dem Firebase-Projekt, z. B. in ~/.gradle/gradle.properties.
         // Fehlen sie, baut die App trotzdem – Mitteilungen sind dann aus.

@@ -41,6 +41,10 @@ struct CockpitTask: Identifiable, Hashable {
     var state: String
     var sessionId: String?
     var merged: Bool
+    /// Im Kanban weggeräumt (nur erledigte) – wird nirgends angezeigt
+    var archived: Bool = false
+
+    var isDone: Bool { state == "done" || merged }
 }
 
 struct OrderResult: Identifiable, Hashable {
@@ -55,7 +59,10 @@ struct CockpitStatus {
     var computer: String?
     var projects: [Project]
     var sessions: [Session]
+    /// Sichtbare Aufgaben (ohne archivierte)
     var tasks: [CockpitTask]
+    /// Alle Aufgaben, auch archivierte (um Sitzungen erledigter Aufgaben zu erkennen)
+    var allTasks: [CockpitTask]
     var results: [OrderResult]
     var pushEnabled: Bool?
     var pushAllowed: Bool?
@@ -86,15 +93,17 @@ struct CockpitStatus {
                            questions: questions,
                            reply: (s["reply"] as? String).flatMap { $0.isEmpty ? nil : $0 })
         }
-        tasks = Self.list(d["tasks"]).compactMap { t in
+        allTasks = Self.list(d["tasks"]).compactMap { t in
             guard let id = JSONValue.string(t["id"]) else { return nil }
             return CockpitTask(id: id,
                                projectId: JSONValue.string(t["projectId"]) ?? "",
                                title: (t["title"] as? String) ?? "Aufgabe",
                                state: (t["state"] as? String) ?? "",
                                sessionId: JSONValue.string(t["sessionId"]),
-                               merged: JSONValue.bool(t["merged"]) ?? false)
+                               merged: JSONValue.bool(t["merged"]) ?? false,
+                               archived: JSONValue.bool(t["archived"]) ?? false)
         }
+        tasks = allTasks.filter { !$0.archived }
         results = Self.list(d["results"]).compactMap { r in
             guard let id = JSONValue.string(r["id"]) else { return nil }
             return OrderResult(id: id, ok: JSONValue.bool(r["ok"]) ?? false,

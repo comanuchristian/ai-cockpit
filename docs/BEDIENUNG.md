@@ -334,11 +334,17 @@ und **Mitteilungen aufs Handy**, wenn Claude eine Rückfrage hat oder fertig ist
 verschlüsselt, Apple und Google sehen nur Chiffretext. Kaufen über *Pro freischalten*, kündigen und Rechnungen
 über *Abo verwalten*.
 
-Auf dem Handy (iPhone-App; Android und Web-App zeigen noch die frühere, einfache Liste):
+Auf dem Handy (iPhone, Android und Web-App gleich aufgebaut):
 - **Jetzt:** nur, was gerade zählt – **Rückfrage**, **Fertig – ansehen**, **Arbeitet** – als kurze Zeilen mit
   Projekt und letzter Zeile der Antwort. Antippen öffnet die Sitzung: ganze Antwort, Rückfrage, Antwortfeld unten.
-  Nachrichten an eine Sitzung, die gerade arbeitet, gehen raus, sobald Claude fertig ist. Rückfragen mit Auswahl
-  (z. B. Erlaubnis) bitte am Rechner beantworten. Die Suche oben findet Sitzungen (auch erledigte) und Projekte.
+  Nachrichten an eine Sitzung, die gerade arbeitet, gehen raus, sobald Claude fertig ist. Die Suche oben findet
+  Sitzungen (auch erledigte) und Projekte.
+- **Rückfragen beantworten:** Fragt Claude mit Auswahl (z. B. „Welche Datenbank?“), Optionen in der Sitzung antippen
+  und *Antwort senden* – das Cockpit tippt die Auswahl ins Terminal. Hat sich die Frage inzwischen geändert, tippt es
+  nichts. Freitext („Type something else“) und Erlaubnisfragen weiter am Rechner.
+- **Aktionen in der Sitzung** (Menü oben rechts): *Am Rechner archivieren* (Prozess endet, Gespräch bleibt im Archiv
+  des Cockpits), *Aufgabe erledigt* (Kanban), *Auf dem Handy ausblenden*. Aufgaben lassen sich auch in der Liste
+  per Wischen als erledigt markieren. Im Kanban archivierte Aufgaben erscheinen am Handy nicht.
 - **Erledigt & ruhend:** Beendete Sitzungen, Sitzungen erledigter oder zusammengeführter Aufgaben und solche, die
   über einen Tag „fertig“ ohne Reaktion stehen, rutschen aus *Jetzt* in diese Zeile. Eine Sitzung nach links
   wischen (oder *Erledigt* oben in der Sitzung) blendet sie auf dem Handy aus – am Rechner ändert sich nichts. Tut

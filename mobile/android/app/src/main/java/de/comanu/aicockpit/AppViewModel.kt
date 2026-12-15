@@ -4,12 +4,12 @@ import android.app.Application
 import android.content.Intent
 import android.os.Build
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.comanu.aicockpit.core.Board
 import de.comanu.aicockpit.core.Computer
 import de.comanu.aicockpit.core.DeviceKey
 import de.comanu.aicockpit.core.Logic
@@ -18,7 +18,10 @@ import de.comanu.aicockpit.core.Push
 import de.comanu.aicockpit.core.Relay
 import de.comanu.aicockpit.core.RelayException
 import de.comanu.aicockpit.core.Status
+import de.comanu.aicockpit.core.SessionInfo
 import de.comanu.aicockpit.core.Store
+import de.comanu.aicockpit.core.TaskInfo
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -26,7 +29,18 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Tab(val label: String) { SESSIONS("Sitzungen"), TASKS("Aufgaben"), NEW("Neu"), MORE("Mehr") }
+/** Vier Bereiche unten. Neues gibt es über „+“ in der Kopfzeile. */
+enum class Tab(val label: String) { NOW("Jetzt"), PROJECTS("Projekte"), TASKS("Aufgaben"), MORE("Mehr") }
+
+/** Ziele innerhalb eines Bereichs (eigener Verlauf je Bereich, Zurück-Taste geht eins zurück). */
+sealed interface Route {
+    data class Session(val id: String) : Route
+    data class ProjectPage(val id: String) : Route
+    /** Ruhende und erledigte Sitzungen (null = alle Projekte) */
+    data class Finished(val projectId: String?) : Route
+    /** Erledigte Aufgaben (null = alle Projekte) */
+    data class DoneTasks(val projectId: String?) : Route
+}
 
 /** Kurze Meldung unten am Bildschirm (Snackbar). */
 data class Toast(val text: String, val error: Boolean = false)
@@ -58,15 +72,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var lastFetch by mutableStateOf(0L)
         private set
-    var tab by mutableStateOf(Tab.SESSIONS)
+    var tab by mutableStateOf(Tab.NOW)
     var pairLink by mutableStateOf<PairLink?>(null)
-    var focusSession by mutableStateOf<String?>(null)
     var form by mutableStateOf(NewForm())
+    /** Blatt „Neu“ (Aufgabe/Sitzung) offen? */
+    var showNew by mutableStateOf(false)
+    /** Verlauf je Bereich */
+    val paths = mutableStateMapOf<Tab, List<Route>>()
+    /** Am Gerät ausgeblendete Sitzungen je Rechner (box → id → lastActivity) */
+    var dismissedByBox by mutableStateOf(store.dismissed)
+        private set
+    var taskFilter by mutableStateOf(store.taskFilter)
+        private set
     var busy by mutableStateOf(false)
         private set
 
     val drafts = mutableStateMapOf<String, String>()
-    val openReplies = mutableStateListOf<String>()
 
     private val toastChannel = Channel<Toast>(Channel.BUFFERED)
     val toasts = toastChannel.receiveAsFlow()
@@ -103,6 +124,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             lastFetch = System.currentTimeMillis()
             if (!c.confirmed) saveComputer(c.copy(confirmed = true))
             reportResults(s)
+            pruneDismissed(s, c.box)
         } catch (e: RelayException) {
             if (current?.key != c.key) return
             statusError = when (e.status) {
@@ -133,6 +155,68 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val pendingForCurrent get() = store.pending.filter { it.box == current?.box }
 
+    // ---------- Navigation ----------
+
+    /** Stand samt Ausblendungen des gewählten Rechners (null, solange kein Stand da ist). */
+    val board: Board? get() = status?.let { Board(it, dismissedByBox[current?.box].orEmpty()) }
+
+    val path: List<Route> get() = paths[tab].orEmpty()
+
+    fun open(route: Route) {
+        if (tab == Tab.MORE) {
+            tab = Tab.NOW
+            paths[Tab.NOW] = listOf(route)
+        } else {
+            paths[tab] = path + route
+        }
+    }
+
+    fun back() {
+        if (path.isNotEmpty()) paths[tab] = path.dropLast(1)
+    }
+
+    /** Tippen auf den aktiven Bereich führt zu dessen Anfang zurück. */
+    fun selectTab(t: Tab) {
+        if (t == tab) paths[t] = emptyList() else tab = t
+    }
+
+    fun openNew(isTask: Boolean, projectId: String? = null) {
+        form = form.copy(isTask = isTask, projectId = projectId ?: form.projectId)
+        showNew = true
+    }
+
+    fun chooseTaskFilter(projectId: String) {
+        taskFilter = projectId
+        store.taskFilter = projectId
+    }
+
+    // ---------- Ausblenden („Erledigt“ nur am Gerät) ----------
+
+    /** Sitzung aus der Übersicht nehmen, bis sich in ihr wieder etwas tut. Am Rechner ändert sich nichts. */
+    fun dismiss(s: SessionInfo) {
+        val box = current?.box ?: return
+        if (s.status == "needs_input") return // Rückfragen nie ausblenden
+        setDismissed(box, dismissedByBox[box].orEmpty() + (s.id to s.lastActivity))
+    }
+
+    fun restore(s: SessionInfo) {
+        val box = current?.box ?: return
+        setDismissed(box, dismissedByBox[box].orEmpty() - s.id)
+    }
+
+    /** Einträge zu Sitzungen, die es nicht mehr gibt, verwerfen (Speicher bleibt klein). */
+    private fun pruneDismissed(s: Status, box: String) {
+        val map = dismissedByBox[box] ?: return
+        val ids = s.sessions.map { it.id }.toSet()
+        val kept = map.filterKeys { it in ids }
+        if (kept.size != map.size) setDismissed(box, kept)
+    }
+
+    private fun setDismissed(box: String, map: Map<String, Long>) {
+        dismissedByBox = if (map.isEmpty()) dismissedByBox - box else dismissedByBox + (box to map)
+        store.dismissed = dismissedByBox
+    }
+
     // ---------- Rechner ----------
 
     private fun saveComputer(c: Computer) {
@@ -147,6 +231,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.currentKey = c.key
         status = null
         statusError = null
+        paths.clear() // Ziele des anderen Rechners gelten hier nicht
         viewModelScope.launch { refresh() }
     }
 
@@ -154,7 +239,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Push.unregisterAsync(getApplication(), c)
         store.computers = store.computers.filter { it.key != c.key }
         computers = store.computers
+        store.pending = store.pending.filter { it.box != c.box }
+        if (computers.none { it.box == c.box }) setDismissed(c.box, emptyMap())
         if (current?.key == c.key) {
+            paths.clear()
             current = computers.firstOrNull()
             store.currentKey = current?.key
             status = null
@@ -188,7 +276,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 status = null
                 statusError = null
                 pairLink = null
-                tab = Tab.SESSIONS
+                tab = Tab.NOW
+                paths.clear()
                 toast("Kopplung geschickt – der Rechner bestätigt gleich.")
                 Push.syncAsync(getApplication())
                 refresh()
@@ -202,15 +291,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Aufträge ----------
 
-    fun sendReply(sessionId: String, label: String) {
+    /** Auftrag verschlüsselt an den gewählten Rechner; erscheint bis zur Rückmeldung unter „Unterwegs“. */
+    private fun sendOrder(order: JsonObject, label: String, onSent: () -> Unit = {}) {
         val c = current ?: return
-        val text = drafts[sessionId]?.trim().orEmpty()
-        if (text.isEmpty() || busy) return
+        if (busy) return
         busy = true
         viewModelScope.launch {
             try {
-                relay.send(c, Logic.order("send", mapOf("sessionId" to sessionId, "text" to text)), label)
-                drafts.remove(sessionId)
+                relay.send(c, order, label)
+                onSent()
                 toast("Verschlüsselt verschickt.")
             } catch (e: Exception) {
                 toast("Senden fehlgeschlagen: ${e.message}", true)
@@ -218,6 +307,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 busy = false
             }
         }
+    }
+
+    fun sendReply(sessionId: String, label: String) {
+        val text = drafts[sessionId]?.trim().orEmpty()
+        if (text.isEmpty()) return
+        sendOrder(Logic.order("send", mapOf("sessionId" to sessionId, "text" to text)), label) { drafts.remove(sessionId) }
+    }
+
+    /** Sitzung am Rechner archivieren. */
+    fun archive(s: SessionInfo) = sendOrder(Logic.archiveOrder(s.id), "Archivieren: ${s.title}")
+
+    /** Kanban-Aufgabe am Rechner als erledigt markieren. */
+    fun markDone(t: TaskInfo) = sendOrder(Logic.taskDoneOrder(t.id), "Erledigt: ${t.title}")
+
+    /** Rückfrage beantworten (Auswahl je Frage). */
+    fun answer(s: SessionInfo, selection: List<Set<Int>>, onSent: () -> Unit = {}) {
+        if (!Logic.answerComplete(s.questions, selection)) return
+        sendOrder(Logic.answerOrder(s, selection), "Antwort: ${s.title}", onSent)
     }
 
     fun submitNew() {
@@ -237,8 +344,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     relay.send(c, Logic.order("session", mapOf("projectId" to f.projectId, "text" to text)), "Neue Sitzung")
                 }
                 form = f.copy(title = "", text = "")
+                showNew = false
                 toast("Verschlüsselt verschickt.")
-                tab = if (f.isTask) Tab.TASKS else Tab.SESSIONS
             } catch (e: Exception) {
                 toast("Senden fehlgeschlagen: ${e.message}", true)
             } finally {
@@ -257,8 +364,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val box = intent.getStringExtra(Push.EXTRA_BOX) ?: return
         computers.find { it.box == box }?.let { select(it) }
-        tab = Tab.SESSIONS
-        focusSession = intent.getStringExtra(Push.EXTRA_SESSION)
-        focusSession?.let { if (it !in openReplies) openReplies.add(it) }
+        showNew = false
+        tab = Tab.NOW
+        paths[Tab.NOW] = intent.getStringExtra(Push.EXTRA_SESSION)?.let { listOf(Route.Session(it)) } ?: emptyList()
     }
 }

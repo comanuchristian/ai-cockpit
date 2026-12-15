@@ -77,6 +77,8 @@ data class TaskInfo(
     val state: String = "",
     val sessionId: String? = null,
     val merged: Boolean = false,
+    /** Im Kanban weggeräumt (nur erledigte): in der App nicht anzeigen. */
+    val archived: Boolean = false,
 )
 
 @Serializable

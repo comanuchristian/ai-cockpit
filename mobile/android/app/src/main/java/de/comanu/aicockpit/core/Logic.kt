@@ -1,5 +1,8 @@
 package de.comanu.aicockpit.core
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -58,19 +61,67 @@ object Logic {
 
     fun newOrderId(): String = Crypto.b64u(Crypto.randomBytes(12))
 
-    /** Klartext eines Auftrags: `{"id", "ts", "type", …}`. Texte werden auf 20 000 Zeichen gekürzt. */
+    /** Klartext eines Auftrags: `{"id", "ts", "type", …}`. Texte werden auf 20 000 Zeichen gekürzt, Listen als JSON-Arrays. */
     fun order(type: String, fields: Map<String, Any?>, id: String = newOrderId(), ts: Long = nowSeconds()): JsonObject = buildJsonObject {
         put("id", JsonPrimitive(id))
         put("ts", JsonPrimitive(ts))
         put("type", JsonPrimitive(type))
-        for ((k, v) in fields) when (v) {
-            null -> {}
-            is String -> put(k, JsonPrimitive(v.take(20_000)))
-            is Boolean -> put(k, JsonPrimitive(v))
-            is Number -> put(k, JsonPrimitive(v))
-            else -> put(k, JsonPrimitive(v.toString()))
-        }
+        for ((k, v) in fields) if (v != null) put(k, jsonValue(v))
     }
+
+    private fun jsonValue(v: Any?): JsonElement = when (v) {
+        null -> JsonNull
+        is String -> JsonPrimitive(v.take(20_000))
+        is Boolean -> JsonPrimitive(v)
+        is Number -> JsonPrimitive(v)
+        is Iterable<*> -> JsonArray(v.map { jsonValue(it) })
+        else -> JsonPrimitive(v.toString())
+    }
+
+    /** Sitzung am Rechner archivieren (Prozess endet, Gespräch bleibt im Archiv des Cockpits). */
+    fun archiveOrder(sessionId: String, id: String = newOrderId(), ts: Long = nowSeconds()) =
+        order("archive", mapOf("sessionId" to sessionId), id, ts)
+
+    /** Kanban-Aufgabe als erledigt markieren. */
+    fun taskDoneOrder(taskId: String, id: String = newOrderId(), ts: Long = nowSeconds()) =
+        order("taskDone", mapOf("taskId" to taskId), id, ts)
+
+    /**
+     * Rückfrage beantworten: Fragetexte genau wie im Stand, je Frage die gewählten Options-Indizes (aufsteigend).
+     * Passen die Fragen am Rechner nicht mehr, tippt das Cockpit nichts.
+     */
+    fun answerOrder(s: SessionInfo, selection: List<Set<Int>>, id: String = newOrderId(), ts: Long = nowSeconds()) =
+        order(
+            "answer",
+            mapOf(
+                "sessionId" to s.id,
+                "questions" to s.questions.map { it.question },
+                "answers" to s.questions.indices.map { i -> selection.getOrNull(i).orEmpty().sorted() },
+            ),
+            id, ts,
+        )
+
+    /** Kann die Rückfrage in der App beantwortet werden? Nur Auswahlfragen mit Optionen. */
+    fun canAnswer(s: SessionInfo) = s.status == "needs_input" && s.questions.isNotEmpty() && s.questions.all { it.options.isNotEmpty() }
+
+    /** Jede Frage beantwortet: Einfachauswahl genau eine, Mehrfachauswahl mindestens eine gültige Option. */
+    fun answerComplete(questions: List<Question>, selection: List<Set<Int>>): Boolean =
+        questions.isNotEmpty() && questions.indices.all { i ->
+            val q = questions[i]
+            val sel = selection.getOrNull(i).orEmpty()
+            sel.all { it in q.options.indices } && if (q.multiSelect) sel.isNotEmpty() else sel.size == 1
+        }
+
+    /** Auswahl ändern: Einfachauswahl ersetzt, Mehrfachauswahl schaltet um. */
+    fun toggleAnswer(questions: List<Question>, selection: List<Set<Int>>, question: Int, option: Int): List<Set<Int>> =
+        questions.indices.map { i ->
+            val sel = selection.getOrNull(i).orEmpty()
+            when {
+                i != question -> sel
+                questions[i].multiSelect -> if (option in sel) sel - option else sel + option
+                else -> setOf(option)
+            }
+        }
 
     fun nowSeconds() = System.currentTimeMillis() / 1000
 
@@ -94,14 +145,13 @@ object Logic {
 
     fun canSend(s: SessionInfo) = s.agent == "claude" && s.status != "exited" && s.status != "needs_input"
 
-    fun attentionCount(st: Status) = st.sessions.count { it.status == "needs_input" || it.status == "waiting" }
-
     val taskColumns = listOf("Rückfrage", "Prüfen", "In Arbeit", "Offen", "Erledigt")
 
     fun taskColumn(t: TaskInfo, sessions: List<SessionInfo>): String {
         if (t.state == "done" || t.merged) return "Erledigt"
         if (t.state == "open") return "Offen"
-        val s = sessions.find { it.id == t.sessionId } ?: return "In Arbeit"
+        // Gestartet, aber keine Sitzung mehr: „Prüfen“ (sonst bliebe sie für immer „In Arbeit“)
+        val s = sessions.find { it.id == t.sessionId } ?: return "Prüfen"
         return when (s.status) {
             "needs_input" -> "Rückfrage"
             "waiting", "exited" -> "Prüfen"
@@ -117,6 +167,18 @@ object Logic {
         if (reply.length <= max) return reply
         val tail = reply.takeLast(max)
         return "… " + tail.replaceFirst(Regex("^\\S*\\s"), "")
+    }
+
+    /** Kurze Zeitangabe für Listenzeilen. */
+    fun shortAgo(ts: Long, now: Long = nowSeconds()): String {
+        val s = maxOf(0, now - ts)
+        return when {
+            s < 60 -> "jetzt"
+            s < 3600 -> "${s / 60} min"
+            s < 86400 -> "${s / 3600} h"
+            s < 7 * 86400 -> "${s / 86400} T"
+            else -> SimpleDateFormat("dd.MM.", Locale.GERMANY).format(Date(ts * 1000))
+        }
     }
 
     fun ago(ts: Long, now: Long = nowSeconds()): String {

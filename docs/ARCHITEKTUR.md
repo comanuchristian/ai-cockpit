@@ -439,7 +439,12 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
   Testdaten beider Richtungen in `mobile/testvektoren.json` (`relay/test/testvektoren.mjs`).
   iOS ordnet den Stand nur auf dem Gerät (`Core/Overview.swift`: Sitzung → Rückfrage/fertig/arbeitet/ruht/erledigt,
   Projekte nach Ordnern aus dem Pfad „A / B“); Ausblenden merkt sich `dismissed.v1` (UserDefaults, je Rechner
-  Sitzungs-id → `lastActivity`, Reste verworfener Sitzungen werden beim Abfragen entfernt). Kein Protokoll-Umbau.
+  Sitzungs-id → `lastActivity`, Reste verworfener Sitzungen werden beim Abfragen entfernt). Android und Web-App
+  (`relay/public/overview.js`) folgen derselben Regel (`mobile/PROTOKOLL.md`, „Ordnen in den Apps“).
+- Aufträge `archive` (→ `reminders::archive_session` ohne Plan), `taskDone` (→ `tasks::set_state_blocking`),
+  `answer` (→ `answer_keys`: Fragetexte müssen zu `SessionInfo.questions` passen, dann Tasten einzeln mit 400 ms
+  Pause: Ziffer je Option, bei Mehrfachauswahl `→` nach der Frage, am Ende Enter auf „Submit answers“ außer bei
+  genau einer Einfachauswahl-Frage; mit Claude Code 2.1.347 im PTY geprüft). Stand: `tasks[].archived`.
 - Läuft nur bei eingeschalteter Fernsteuerung und (gekoppeltem Gerät oder offener Kopplung).
 
 ## Ereignisse (Kern → Fenster)

@@ -69,8 +69,9 @@ struct TasksView: View {
     }
 }
 
-/// Aufgabenzeile; mit Sitzung führt sie dorthin.
+/// Aufgabenzeile; mit Sitzung führt sie dorthin. Wischen: als erledigt markieren.
 struct TaskRow: View {
+    @EnvironmentObject private var model: AppModel
     let task: CockpitTask
     let status: CockpitStatus
     var showsProject = true
@@ -88,10 +89,27 @@ struct TaskRow: View {
                 Text(sub.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
-        if let session {
-            NavigationLink(value: Route.session(session.id)) { label }
-        } else {
-            label
+        Group {
+            if let session {
+                NavigationLink(value: Route.session(session.id)) { label }
+            } else {
+                label
+            }
+        }
+        .swipeActions(edge: .trailing) {
+            if !task.isDone {
+                Button { Task { _ = await model.markDone(task) } } label: {
+                    Label("Erledigt", systemImage: "checkmark")
+                }
+                .tint(Theme.green)
+            }
+        }
+        .contextMenu {
+            if !task.isDone {
+                Button { Task { _ = await model.markDone(task) } } label: {
+                    Label("Aufgabe erledigt", systemImage: "checkmark.circle")
+                }
+            }
         }
     }
 }
