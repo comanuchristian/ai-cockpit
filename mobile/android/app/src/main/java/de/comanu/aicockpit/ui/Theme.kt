@@ -9,7 +9,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/** Farben wie in der Web-App (relay/public/style.css): Akzent #F0B328, helles und dunkles Schema. */
+/** Farben wie in der Web-App (style.css der Web-App): Akzent #F0B328, helles und dunkles Schema. */
 val Accent = Color(0xFFF0B328)
 val OnAccent = Color(0xFF1C1C1A)
 

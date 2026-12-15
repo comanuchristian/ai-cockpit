@@ -219,7 +219,7 @@ export interface RemoteDevice {
   push: boolean;
 }
 
-/** Tarif beim Relay (relay/plans.mjs); `plans: false` = Relay ohne Tarife, alles frei */
+/** Tarif beim Relay (plans.mjs des Relays); `plans: false` = Relay ohne Tarife, alles frei */
 export interface RemotePlan {
   plans: boolean;
   pro: boolean;

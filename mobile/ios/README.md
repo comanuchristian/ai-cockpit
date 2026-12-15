@@ -2,7 +2,7 @@
 
 Native Fernsteuerung für das AI-Cockpit: Sitzungen ansehen und beantworten, Kanban-Aufgaben und neue
 Sitzungen anlegen, Mitteilungen bei Rückfragen. Gleicher Funktionsumfang wie die Web-App
-(`relay/public/`). Protokoll und Verschlüsselung: [`../PROTOKOLL.md`](../PROTOKOLL.md) – verbindlich.
+(`Web-App`). Protokoll und Verschlüsselung: [`../PROTOKOLL.md`](../PROTOKOLL.md) – verbindlich.
 
 - iOS 17+, nur Apple-Frameworks (CryptoKit, AVFoundation, UserNotifications), **keine** Fremdpakete.
 - Projekt per [XcodeGen](https://github.com/yonaskolb/XcodeGen) aus `project.yml`; `AICockpit.xcodeproj` wird nicht eingecheckt.
@@ -16,7 +16,7 @@ Sitzungen anlegen, Mitteilungen bei Rückfragen. Gleicher Funktionsumfang wie di
 | `AICockpit/Core/Overview.swift` | Ordnen für die Übersicht: Sitzung → Rückfrage/fertig/arbeitet/ruht/erledigt, Projekte nach Ordnern, Suche |
 | `AICockpit/Views/` | Jetzt + Sitzung (`SessionsView`), Projekte, Aufgaben, Neu (Blatt über „+“), Mehr, Koppeln (QR-Scanner, Link einfügen) |
 | `NotifyExtension/` | Notification Service Extension: ersetzt „Neue Mitteilung“ durch den entschlüsselten Text |
-| `AICockpitTests/` | Abgleich mit `../testvektoren.json` (Referenz `relay/public/crypto.js`), Kopplungs-Link, Stand |
+| `AICockpitTests/` | Abgleich mit `../testvektoren.json` (Referenz `crypto.js der Web-App`), Kopplungs-Link, Stand |
 | `app-icon-ios.svg` | Quelle des App-Symbols (randlos, ohne Transparenz); PNG mit `qlmanage -t -s 1024` erzeugt |
 
 ## Bauen und testen

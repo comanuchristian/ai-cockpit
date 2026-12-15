@@ -32,9 +32,10 @@ GITHUB_REPO="${AI_COCKPIT_GITHUB_REPO:-comanuchristian/ai-cockpit}"
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 OUT="$ROOT/release/download"
-# Ziel auf dem Server: wird im Container comanu-website unter /ai-cockpit/download/ ausgeliefert
-# (siehe website/README.md, Abschnitt „Server“).
-REMOTE="${AI_COCKPIT_REMOTE:-<server>:<pfad>/}"
+# Ziel auf dem Webserver (scp-Ziel, z. B. host:/pfad/): aus AI_COCKPIT_REMOTE oder der nicht eingecheckten
+# Datei .release.local im Repo (Zeile AI_COCKPIT_REMOTE=…). Betriebsdetails: privates Repo ai-cockpit-relay.
+[ -z "${AI_COCKPIT_REMOTE:-}" ] && [ -f "$ROOT/.release.local" ] && source "$ROOT/.release.local"
+REMOTE="${AI_COCKPIT_REMOTE:-}"
 
 [ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
 
@@ -96,6 +97,7 @@ fi
 echo "✓ $OUT/latest.txt (SHA256 $SHA)"
 
 if [ "$UPLOAD" = 1 ]; then
+  [ -n "$REMOTE" ] || { echo "Kein Upload-Ziel: AI_COCKPIT_REMOTE setzen oder .release.local anlegen." >&2; exit 1; }
   echo "◆ Lade hoch nach $REMOTE …"
   # Erst die Pakete, dann latest.txt: So zeigt latest.txt nie auf eine Datei, die noch fehlt.
   scp "$OUT/$FILE" "$REMOTE"

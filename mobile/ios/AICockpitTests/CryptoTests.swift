@@ -1,4 +1,4 @@
-// Abgleich mit der Referenz-Umsetzung (relay/public/crypto.js) über mobile/testvektoren.json.
+// Abgleich mit der Referenz-Umsetzung (crypto.js der Web-App) über mobile/testvektoren.json.
 
 import CryptoKit
 import XCTest

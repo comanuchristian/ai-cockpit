@@ -1,5 +1,5 @@
 {
-  "hinweis": "Testdaten, keine echten Schlüssel. Erzeugt mit relay/test/testvektoren.mjs",
+  "hinweis": "Testdaten, keine echten Schlüssel. Erzeugt mit testvektoren.mjs (Relay-Repo)",
   "token": "testtoken-nicht-geheim",
   "box": "jJNSesrxZCB8hCkiVvk3IHbCpfJTrGrxTKxPrsoW58g",
   "mac": {

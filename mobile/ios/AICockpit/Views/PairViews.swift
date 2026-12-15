@@ -26,7 +26,7 @@ struct PairSheet: View {
                     LabeledContent("Relay", value: URL(string: link.relay)?.host ?? link.relay)
                 } footer: {
                     if !link.relay.lowercased().hasPrefix("https://relay.comanu.de") {
-                        Text("Selbst betriebenes Relay – nur koppeln, wenn du diese Adresse kennst.")
+                        Text("Fremdes Relay – nur koppeln, wenn du diese Adresse kennst.")
                     }
                 }
                 Section {

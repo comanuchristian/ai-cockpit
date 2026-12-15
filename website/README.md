@@ -65,55 +65,10 @@ fertige Windows-Teil (~8 Min.): `gh run download <Lauf-ID> -n Windows -D <Ordner
 Neue Version statt Nachreichen zur alten: Mac- und Windows-Paket kommen so aus demselben Quellstand
 (`latest.txt` hat zwar getrennte `WIN_VERSION`, aber gleiche Versionen sind übersichtlicher).
 
-## Einmalig: in comanu.de einbauen
+## Einbau in die Website und Server
 
-**Erledigt am 02.12.2026** (Website-Commit `377b8a2`, Volume auf dem Server eingehängt, Release 0.1.0 hochgeladen; 0.1.1 mit Windows-Installer am selben Tag, Website-Commit `ccd740d`).
-Nach Änderungen an Seite, Stilen oder Skript: Schritt 1 wiederholen, im Website-Repo committen und pushen.
-Zur Nachvollziehbarkeit hier die Schritte:
-
-Im Website-Repo (`~/Documents/Business/comanu/comanu/Website/comanu`). Achtung: Ein Push auf
-`main` ist dort nach etwa 5 Minuten live.
-
-1. **Dateien kopieren** (aus diesem Repo):
-   ```bash
-   W=~/Documents/Business/comanu/comanu/Website/comanu
-   cp website/ai-cockpit.html "$W/"
-   cp website/assets/css/seite-ai-cockpit.css "$W/assets/css/"
-   mkdir -p "$W/ai-cockpit" && cp website/ai-cockpit/install.sh "$W/ai-cockpit/"
-   ```
-2. **Dockerfile**: `ai-cockpit.html` in die COPY-Liste der HTML-Dateien aufnehmen und ergänzen:
-   ```dockerfile
-   COPY ai-cockpit/install.sh /usr/share/nginx/html/ai-cockpit/install.sh
-   ```
-3. **`betrieb/nginx.conf`**, vor `location /`:
-   ```nginx
-   # AI-Cockpit: Skript im Browser lesbar anzeigen, nie zwischenspeichern.
-   location = /ai-cockpit/install.sh {
-       include /etc/nginx/snippets/sicherheit.conf;
-       types { } default_type "text/plain; charset=utf-8";
-       add_header Cache-Control "no-cache, must-revalidate";
-   }
-   # Versionsangabe immer frisch, sonst bekommt das Skript eine alte Version genannt.
-   location = /ai-cockpit/download/latest.txt {
-       include /etc/nginx/snippets/sicherheit.conf;
-       add_header Cache-Control "no-cache, must-revalidate";
-   }
-   ```
-   `/ai-cockpit` selbst funktioniert schon über `try_files $uri $uri.html` → `ai-cockpit.html`.
-4. **`docker-compose.yml`** (auf dem Server unter `<pfad auf dem server>`): Download-Ordner
-   einhängen, damit die ZIP nicht ins Git-Repo und ins Image muss:
-   ```yaml
-       volumes:
-         - ./downloads/ai-cockpit:/usr/share/nginx/html/ai-cockpit/download:ro
-   ```
-   Auf dem Server: `mkdir -p <pfad auf dem server>`, dann
-   `docker compose up -d`.
-5. **`sitemap.xml`**: `https://comanu.de/ai-cockpit` eintragen. **`produkte.html`**: Kachel in
-   `.product-jump` ergänzen (`<a href="ai-cockpit"><b>AI-Cockpit</b><span>Open Source: Cockpit für KI-Agenten</span></a>`;
-   das Raster hat dann 6 Kacheln – ggf. `grid-template-columns` auf 3 Spalten stellen). Optional `llms.txt`.
-6. **Datenschutz**: keine Änderung nötig – keine fremden Quellen, keine Cookies; die Seite lädt
-   `latest.txt` nur vom eigenen Server (CSP `connect-src 'self'`). Der Link zur Claude-Code-Doku
-   ist ein normaler Link.
+Einbau in comanu.de (nginx, Download-Ordner auf dem Server) ist Betriebswissen und steht nicht in diesem
+öffentlichen Repo, sondern in `BETRIEB.md` des privaten Repos `ai-cockpit-relay`.
 
 ## Prüfen
 
@@ -129,7 +84,7 @@ AI_COCKPIT_DEST=/tmp/ai-cockpit-test AI_COCKPIT_OPEN=0 \
 
 Das Cockpit öffnet `https://comanu.de/ai-cockpit/abo.html?box=<Postfach>`; die Seite startet den Bezahl-Dialog
 von Paddle und gibt das Postfach als `customData.box` mit. Paddle meldet das Abo per Webhook an den Relay
-(`relay/plans.mjs`). Die Seite liegt bewusst **nicht** auf dem Relay: Dort hält die Web-App fürs Handy ihre
+(`plans.mjs des Relays`). Die Seite liegt bewusst **nicht** auf dem Relay: Dort hält die Web-App fürs Handy ihre
 Schlüssel, und ein fremdes Skript gehört nicht auf dieselbe Herkunft.
 
 Vor dem Einsatz:

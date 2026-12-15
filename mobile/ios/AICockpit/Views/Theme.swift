@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Farben wie in der Web-App (relay/public/style.css).
+/// Farben wie in der Web-App (style.css der Web-App).
 enum Theme {
     static let accent = Color("AccentColor")
     static let onAccent = Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1A / 255)

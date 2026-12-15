@@ -1,8 +1,8 @@
 # Protokoll Handy ⇄ Relay ⇄ AI-Cockpit (Version 1)
 
-Gilt für die Web-App (`relay/public/`), die nativen Apps (`mobile/ios`, `mobile/android`) und den Kern
-(`src-tauri/src/remote.rs`). Referenz-Umsetzung der Verschlüsselung: `relay/public/crypto.js`
-(Browser) und `remote.rs` (Rust). Testdaten zum Abgleich: `relay/test/crypto-compat.mjs --fixture`.
+Gilt für die Web-App, die nativen Apps (`mobile/ios`, `mobile/android`) und den Kern
+(`src-tauri/src/remote.rs`). Referenz-Umsetzung der Verschlüsselung: `remote.rs` (Rust) und die Web-App (WebCrypto).
+Testdaten zum Abgleich: `mobile/testvektoren.json`.
 
 ## Begriffe
 

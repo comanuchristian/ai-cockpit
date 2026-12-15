@@ -15,7 +15,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Abgleich mit der Referenz-Umsetzung (relay/public/crypto.js): mobile/testvektoren.json enthält feste
+ * Abgleich mit der Referenz-Umsetzung (crypto.js der Web-App): mobile/testvektoren.json enthält feste
  * Schlüssel und je einen Umschlag pro Richtung. Die App muss beide öffnen können.
  */
 class CryptoTest {
