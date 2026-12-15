@@ -246,7 +246,7 @@ Pfeil daneben im Standardbrowser, **✕** beendet den Prozess
 Gezeigt werden nur Prozesse mit offenem Port und Browser – Hilfsprogramme wie MCP-Server ohne Port bleiben
 verborgen. Auch nach „Sitzung schließen“ bleibt sichtbar, was noch weiterläuft; **✕ Löschen** der Aufgabe nennt
 solche Prozesse und beendet sie mit. Erkannt wird alles, was aus der Sitzung heraus gestartet wurde, auch wenn es
-sich von Claude gelöst hat. Vorerst nur unter macOS.
+sich von Claude gelöst hat. Funktioniert unter macOS und Windows.
 
 **Cockpit-Browser:** Jede Aufgabe hat ihr eigenes Browserfenster. Es öffnet sich per Klick auf eine Server-Marke der
 Karte (z. B. „node vite :5173“) oder auf einen Port in „Läuft nebenher“. Der Fenstertitel nennt die Aufgabe und die
@@ -255,7 +255,7 @@ Solange das Fenster offen ist, steht auf der Karte eine Marke mit Seitentitel; K
 Jede Aufgabe hat **eigene Cookies, Anmeldungen und eigenen Cache**: Man bleibt angemeldet, auch nach Schließen des
 Fensters oder Neustart der App, und zwei Aufgaben können sich mit verschiedenen Benutzern am selben Server anmelden.
 Gelöscht werden diese Daten mit der Aufgabe oder per Papierkorb neben der Browser-Marke in „Läuft nebenher“.
-Tastenkürzel im Fenster: ⌘R neu laden, ⌘[ zurück, ⌘] vor. Eine Adresszeile gibt es nicht – andere Ports öffnet man
+Tastenkürzel im Fenster: ⌘R neu laden, ⌘[ zurück, ⌘] vor (unter Windows Strg statt ⌘). Eine Adresszeile gibt es nicht – andere Ports öffnet man
 über die Marken. Getrennte Profile brauchen macOS 14 (bzw. unter Windows WebView2); auf älteren Systemen teilen sich
 alle Fenster ein Profil.
 
