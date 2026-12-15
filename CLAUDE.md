@@ -33,6 +33,13 @@ Ist eine Kanban-Aufgabe im Worktree (`.worktrees/…`, Branch `ai-cockpit/…`) 
 Abbrechen und nachfragen (AskUserQuestion), wenn im Haupt-Repository nicht `main` ausgecheckt ist, dort nicht
 committete Änderungen liegen, die das Zusammenführen berühren, oder der Push abgelehnt wird. Kein `--force`.
 
+## Neue Version veröffentlichen (Release)
+Ablauf (Version hochzählen, Tag `v<Version>`, `scripts/release.sh --upload`): `website/README.md`.
+**Pflicht bei jedem Release:** ein Popup „Neu in Version <X>“, das nach dem Update einmalig erscheint und die neuen
+Funktionen zeigt, je Funktion kurz beschrieben und mit Screenshot. Text und Screenshots gehören zum Release-Commit
+(Screenshots mit neutralen Beispieldaten, keine echten Projekte/Kunden). Ohne dieses Popup kein Release.
+Stand der Umsetzung des Popups: `docs/ROADMAP.md`.
+
 ## Aufbau
 | Pfad | Inhalt |
 |---|---|
