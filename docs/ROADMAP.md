@@ -200,6 +200,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Enthält alles seit 0.1.4 (u. a. Fernsteuerung, Projektlogos, externe Laufwerke, Dev-Server im Kanban).
       Damit ist auch „Aktualisieren per Button“ unter Windows (ab 0.1.2) erstmals von einer älteren Version aus testbar.
       `package-lock.json` bewusst nicht angefasst (Wurzel-Version dort egal für `npm ci`).
+- [ ] Popup „Neu in Version X“ (Vorgabe seit 15.12., gilt für jedes Release, siehe `CLAUDE.md`): erscheint einmalig nach
+      einem Update, zeigt die neuen Funktionen mit kurzem Text und Screenshot. Noch zu bauen: Ablage von Text und
+      Bildern im Repo, Merken der zuletzt gesehenen Version, Anzeige auch nach „Aktualisieren per Button“ und unter
+      Windows. Bis dahin kann kein Release diese Vorgabe erfüllen.
 - [x] Release **0.1.6** (08.12.): Version angehoben, Tag `v0.1.6` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
       danach `scripts/release.sh --upload` für comanu.de. Enthält u. a. Kanban als Balken, sofortige Rückmeldung im
       Kanban (Windows), Relay fest auf relay.comanu.de, automatische Zusatzordner-Frage.
