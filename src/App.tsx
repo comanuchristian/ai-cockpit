@@ -28,6 +28,8 @@ import { KanbanBoard, KanbanLayout, loadKanbanLayout, loadShowArchived, saveKanb
 import { SessionTitle } from "./SessionTitle";
 import { UpdateDialog } from "./UpdateDialog";
 import { useUpdate } from "./update";
+import { WhatsNewDialog } from "./WhatsNewDialog";
+import { RELEASES, releasesBetween, WhatsNewRelease } from "./whatsnew";
 
 type ViewMode = "list" | "kanban";
 const VIEW_KEY = "ai-cockpit.views";
@@ -97,6 +99,24 @@ export default function App() {
   const [updateOpen, setUpdateOpen] = useState(false);
   // Update-Prüfung nur im Hauptfenster
   const update = useUpdate(!windowSessionId);
+  // Popup „Neu in Version X“: einmalig nach einem Update, nur im Hauptfenster
+  const [whatsNew, setWhatsNew] = useState<WhatsNewRelease[] | null>(null);
+  useEffect(() => {
+    if (windowSessionId) return;
+    api
+      .whatsNew()
+      .then(({ current, since }) => {
+        const list = since ? releasesBetween(since, current) : [];
+        if (list.length) setWhatsNew(list);
+        // Nichts zu zeigen (z. B. Version ohne Einträge): trotzdem merken, sonst fragt jeder Start erneut
+        else if (since) api.whatsNewSeen().catch(() => {});
+      })
+      .catch(() => {});
+  }, []);
+  const closeWhatsNew = () => {
+    setWhatsNew(null);
+    api.whatsNewSeen().catch(() => {});
+  };
   const [archive, setArchive] = useState<ArchiveEntry[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   /** Projekte mit Ordnern auf externen Laufwerken (siehe drives.rs) */
@@ -803,8 +823,13 @@ export default function App() {
             setSettingsOpen(false);
             update.recheck().finally(() => setUpdateOpen(true));
           }}
+          onShowWhatsNew={() => {
+            setSettingsOpen(false);
+            setWhatsNew(RELEASES.slice(0, 1));
+          }}
         />
       )}
+      {whatsNew && <WhatsNewDialog releases={whatsNew} onClose={closeWhatsNew} />}
       {updateOpen && update.info && (
         <UpdateDialog
           info={update.info}

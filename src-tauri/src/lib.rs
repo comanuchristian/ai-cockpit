@@ -15,6 +15,7 @@ mod store;
 mod tasks;
 mod update;
 mod usage;
+mod whatsnew;
 mod workflow;
 
 use sessions::{hook_settings_json, SessionInfo, Sessions, StartOptions};
@@ -403,7 +404,9 @@ pub fn run() {
             projectfacts::pf_configure,
             projectfacts::pf_forget,
             projectfacts::pf_my_tickets,
-            projectfacts::pf_ticket
+            projectfacts::pf_ticket,
+            whatsnew::whats_new,
+            whatsnew::whats_new_seen
         ])
         .build(tauri::generate_context!())
         .expect("Fehler beim Starten von AI-Cockpit")

@@ -146,8 +146,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Spalte „Backlog“ im Kanban (Tickets gehören keinem Cockpit-Projekt, eine Spalte stünde in jedem Board und müsste
       ständig projectfacts abfragen); berechnet auf den geladenen 60 zuletzt geänderten Tickets, weil die API nicht nach
       Priorität sortieren kann. Annahme: höhere Zahl = höhere Priorität (in projectfacts prüfen). Geprüft: Echttest des
-      Kerns, `cargo test`, Typprüfung, Build. Offen: in der Dev-App ausprobieren; eigene Spalte „Backlog“ als Ausbau,
-      falls gewünscht.
+      Kerns, `cargo test`, Typprüfung, Build. Nachtrag: Die Auswahl ist jetzt ein eigenes Fenster über dem Board – in
+      der schmalen Kanban-Spalte war für Filter und Betreffs kein Platz (im Browser-Testaufbau geprüft).
+      Offen: in der echten App ausprobieren; eigene Spalte „Backlog“ als Ausbau, falls gewünscht.
 - [x] Rechtsklick auf einen Ordner (03.12.): „Neuer Unterordner“ (klappt den Ordner auf, Namensfeld sofort aktiv) und
       „Neues Projekt hier …“ (Assistent mit diesem Ordner vorausgewählt). Nur bei Ordnern, nicht bei Projekten.
       Technik: `onAdd` gibt bei Ordnern die neue Id zurück, damit die Seitenleiste direkt ins Umbenennen springt.
@@ -214,10 +215,17 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Enthält alles seit 0.1.4 (u. a. Fernsteuerung, Projektlogos, externe Laufwerke, Dev-Server im Kanban).
       Damit ist auch „Aktualisieren per Button“ unter Windows (ab 0.1.2) erstmals von einer älteren Version aus testbar.
       `package-lock.json` bewusst nicht angefasst (Wurzel-Version dort egal für `npm ci`).
-- [ ] Popup „Neu in Version X“ (Vorgabe seit 15.12., gilt für jedes Release, siehe `CLAUDE.md`): erscheint einmalig nach
-      einem Update, zeigt die neuen Funktionen mit kurzem Text und Screenshot. Noch zu bauen: Ablage von Text und
-      Bildern im Repo, Merken der zuletzt gesehenen Version, Anzeige auch nach „Aktualisieren per Button“ und unter
-      Windows. Bis dahin kann kein Release diese Vorgabe erfüllen.
+- [x] Popup „Neu in Version X“ (15.12., ab 0.1.8): erscheint einmalig nach einem Update im Hauptfenster, je Funktion
+      Text + Screenshot, „Außerdem“ für kleinere Verbesserungen; erneut über Einstellungen → Version → „Neu in dieser
+      Version“. Inhalte in `src/whatsnew.ts`, Bilder in `src/assets/whatsnew/` (werden mitgebaut). Der Kern merkt sich die
+      zuletzt gestartete Version (`last-version.txt`, `whatsnew.rs`); fehlt die Datei, aber es gibt Daten, war es ein
+      Update von ≤ 0.1.7. Neuinstallation zeigt nichts. Wirkt damit gleich für Mac (Button, `install.sh`) und Windows
+      (Installer). Screenshots entstehen im Browser mit nachgebildetem Kern (`@tauri-apps/api/mocks`) und neutralen
+      Daten, die Handy-Ansicht aus der Web-App mit Beispielstand. Offen: Testaufbau für Screenshots als Skript ins Repo
+      legen (diesmal nur vorübergehend angelegt).
+- [x] Release **0.1.8** (15.12.): Version angehoben, Tag `v0.1.8` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
+      danach `scripts/release.sh --upload` für comanu.de. Enthält Ticket-Vorschläge/Filter, Cockpit-Browser unter Windows,
+      Handy-Funktionen (Rückfragen beantworten, archivieren, erledigt), Kanban-Fix und erstmals das Popup.
 - [x] Release **0.1.6** (08.12.): Version angehoben, Tag `v0.1.6` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
       danach `scripts/release.sh --upload` für comanu.de. Enthält u. a. Kanban als Balken, sofortige Rückmeldung im
       Kanban (Windows), Relay fest auf relay.comanu.de, automatische Zusatzordner-Frage.

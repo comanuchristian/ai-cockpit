@@ -45,10 +45,13 @@ export function SettingsDialog({
   onClose,
   update,
   onOpenUpdate,
+  onShowWhatsNew,
 }: {
   onClose: () => void;
   update: UpdateInfo | null;
   onOpenUpdate: () => void;
+  /** Popup „Neu in Version X“ erneut zeigen */
+  onShowWhatsNew: () => void;
 }) {
   const settings = useSettings();
   const scheme = useScheme();
@@ -161,6 +164,11 @@ export function SettingsDialog({
               <button onClick={onOpenUpdate}>Nach Updates suchen</button>
             </div>
           )}
+          <p className="small" style={{ margin: "6px 0 0" }}>
+            <a href="#" onClick={(e) => { e.preventDefault(); onShowWhatsNew(); }}>
+              Neu in dieser Version
+            </a>
+          </p>
 
           <h3>Farbschema</h3>
           <div className="theme-grid">
