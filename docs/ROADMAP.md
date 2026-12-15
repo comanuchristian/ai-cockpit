@@ -191,8 +191,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Kanban (Windows), Relay fest auf relay.comanu.de, automatische Zusatzordner-Frage.
 - [x] Kanban als Säulen oder Balken (08.12.): Zweiter Umschalter in der Kanban-Kopfzeile. *Balken* legt die Spalten
       untereinander, Karten darin nebeneinander (umbrechend, mind. 200 px). Entscheidung: eine Einstellung für alle
-      Boards (nicht je Projekt), gespeichert in localStorage wie die Liste/Kanban-Wahl. Offen: nur per Typprüfung/Build
-      geprüft, in der Dev-App noch nicht ausprobiert.
+      Boards (nicht je Projekt), gespeichert in localStorage wie die Liste/Kanban-Wahl. In der App geprüft (15.12.).
 - [x] Kanban: Dokumentieren vor dem Übernehmen (02.12.): „Übernehmen“ führt nicht mehr sofort zusammen, sondern
       schickt Claude zuerst den Auftrag, alles aus der Sitzung nach den Vorgaben des Projekts zu dokumentieren
       (Roadmap, Bedienung, Technik, Entscheidungen, offene Punkte) und zu committen; danach führt das Cockpit zusammen
