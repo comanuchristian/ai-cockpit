@@ -245,7 +245,7 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   Prüfung blockieren den Start nicht.
 - **Löschen** (`delete_task`): Sitzung beenden, `git worktree remove --force`, `git branch -D`. Vorher beendet die
   Oberfläche noch laufende Hintergrundprozesse der Aufgabe (siehe unten).
-- **Hintergrundprozesse** (`processes.rs`, nur macOS): Zuordnung über die Umgebungsvariable `AI_COCKPIT_SESSION`,
+- **Hintergrundprozesse** (`processes.rs`, macOS und Windows): Zuordnung über die Umgebungsvariable `AI_COCKPIT_SESSION`,
   die jeder aus der Sitzung gestartete Prozess erbt – auch solche mit Elternprozess 1 (Hintergrund-Shells von Claude,
   `cmd &`), die man über den Prozessbaum nicht mehr fände. Ablauf je Abfrage: `ps -axww -o pid,ppid,pgid,comm`,
   `ps -axww -o pid,args` und `ps -axwwE -o pid,args` (mit Umgebung; nur der Teil **nach** den Argumenten zählt, damit
@@ -255,7 +255,12 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   Interpretern (`node`, `dotnet`, `python` …) plus Skript. Zusammen etwa 0,1–0,4 s, deshalb `spawn_blocking`.
   **Beenden** prüft die Zugehörigkeit neu und schickt `SIGTERM` an die ganze Prozessgruppe, wenn alle ihre Mitglieder
   zur Sitzung gehören oder keine lesbare Umgebung haben (zsh überschreibt sie) und weder Claude noch das Cockpit
-  darin sind; sonst nur an den Prozess. Windows: liefert noch nichts (Umgebung fremder Prozesse ist dort nicht einfach lesbar).
+  darin sind; sonst nur an den Prozess.
+  **Windows:** Prozessliste samt Umgebung über die Bibliothek `sysinfo` (liest die Umgebung fremder Prozesse desselben
+  Benutzers aus deren Speicher; nur Windows-Abhängigkeit), Programmnamen ohne `.exe` (`stem`). Ports aus
+  `netstat -ano -p TCP` und `-p TCPv6`: lauschend = Gegenadresse mit Port 0, damit es in jeder Systemsprache klappt
+  (`parse_netstat`). Beenden: `taskkill /T /F` auf den obersten Vorfahren, der noch zur Sitzung gehört (`tree_root`,
+  nie Claude, die Sitzung selbst oder das Cockpit) – Windows kennt keine Prozessgruppen. Alle Aufrufe ohne Konsolenfenster.
 - **Cockpit-Browser** (`browser.rs`): `WebviewWindowBuilder` mit `WebviewUrl::External`, nur `http`/`https`. Je Sitzung
   ein Fenster (Kennung `browser-<id>`, erneutes Öffnen navigiert und holt nach vorn). Profil per
   `profile_identifier(sha256("ai-cockpit-browser:"+id)[..16])`: WKWebsiteDataStore unter macOS ≥ 14 (darunter fällt wry

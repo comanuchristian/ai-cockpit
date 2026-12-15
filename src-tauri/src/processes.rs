@@ -10,7 +10,9 @@
 //! Angezeigt wird nur, was auffällt: Prozesse mit offenem TCP-Port (Server) und Browser (nur der
 //! Hauptprozess, nicht die Hilfsprozesse). MCP-Server und Hilfsprogramme ohne Port bleiben verborgen.
 //!
-//! macOS: `ps` (mit `-E` für die Umgebung) und `lsof` für die Ports. Andere Systeme: noch leer.
+//! macOS: `ps` (mit `-E` für die Umgebung) und `lsof` für die Ports.
+//! Windows: `sysinfo` (liest auch die Umgebung fremder Prozesse desselben Benutzers) und `netstat -ano` für die
+//! Ports; Beenden per `taskkill /T` (ganzer Prozessbaum, dort gibt es keine Prozessgruppen).
 
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -70,13 +72,26 @@ fn basename(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
+/// Programmname ohne Pfad und ohne `.exe` (Windows: „node.exe“ → „node“).
+fn stem(path: &str) -> &str {
+    let b = basename(path);
+    match b.len().checked_sub(4) {
+        Some(i) if b.is_char_boundary(i) && b[i..].eq_ignore_ascii_case(".exe") => &b[..i],
+        _ => b,
+    }
+}
+
 fn is_browser(p: &Proc) -> bool {
-    BROWSERS.contains(&basename(&p.exe))
+    BROWSERS.contains(&stem(&p.exe))
+}
+
+fn is_claude(p: &Proc) -> bool {
+    stem(&p.exe) == "claude"
 }
 
 /// Anzeigename: Programm, bei Interpretern plus Skript („node vite“, „dotnet blazor-devserver.dll“).
 fn label(p: &Proc) -> String {
-    let base = basename(&p.exe).to_string();
+    let base = stem(&p.exe).to_string();
     if !INTERPRETERS.contains(&base.as_str()) {
         return base;
     }
@@ -96,7 +111,7 @@ fn label(p: &Proc) -> String {
 fn select(procs: &[Proc], session: &str, root_pid: Option<u32>, ports: &HashMap<u32, Vec<u16>>) -> Vec<SessionProcess> {
     let by_pid: HashMap<u32, &Proc> = procs.iter().map(|p| (p.pid, p)).collect();
     let member = |p: &Proc| {
-        p.session.as_deref() == Some(session) && Some(p.pid) != root_pid && basename(&p.exe) != "claude"
+        p.session.as_deref() == Some(session) && Some(p.pid) != root_pid && !is_claude(p)
     };
     // Liegt ein Browser über dem Prozess? Dann ist er ein Hilfsprozess (Renderer, GPU, crashpad …).
     let under_browser = |p: &Proc| {
@@ -234,7 +249,49 @@ fn scan() -> Vec<Proc> {
         .collect()
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows: Prozessliste mit Umgebung über `sysinfo`. Prozesse anderer Benutzer bzw. mit höheren Rechten
+/// liefern keine Umgebung – sie gehören ohnehin nicht zu einer Sitzung.
+#[cfg(windows)]
+fn scan() -> Vec<Proc> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing()
+            .with_exe(UpdateKind::Always)
+            .with_cmd(UpdateKind::Always)
+            .with_environ(UpdateKind::Always),
+    );
+    sys.processes()
+        .values()
+        .map(|p| {
+            let pid = p.pid().as_u32();
+            let exe = p
+                .exe()
+                .map(|e| e.to_string_lossy().into_owned())
+                .unwrap_or_else(|| p.name().to_string_lossy().into_owned());
+            let args = p.cmd().iter().map(|a| a.to_string_lossy()).collect::<Vec<_>>().join(" ");
+            let env = p.environ();
+            let session = env
+                .iter()
+                .find_map(|kv| kv.to_str()?.strip_prefix("AI_COCKPIT_SESSION=").map(str::to_string))
+                .filter(|v| !v.is_empty());
+            Proc {
+                pid,
+                ppid: p.parent().map(|x| x.as_u32()).unwrap_or(0),
+                // Keine Prozessgruppen unter Windows; beendet wird der Baum (siehe `tree_root`).
+                pgid: 0,
+                exe,
+                args,
+                session,
+                env_known: !env.is_empty(),
+            }
+        })
+        .collect()
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn scan() -> Vec<Proc> {
     Vec::new()
 }
@@ -249,9 +306,78 @@ fn listening_ports(pids: &[u32]) -> HashMap<u32, Vec<u16>> {
     parse_lsof(&run("lsof", &["-nP", "-iTCP", "-sTCP:LISTEN", "-a", "-p", &list, "-F", "pn"]))
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Windows: `netstat -ano` (IPv4 und IPv6). Lauschende Sockets erkennt man an der Gegenadresse mit Port 0 –
+/// unabhängig von der Sprache des Systems (die Spalte „Status“ heißt je nach Sprache LISTENING, ABHÖREN …).
+#[cfg(windows)]
+fn listening_ports(pids: &[u32]) -> HashMap<u32, Vec<u16>> {
+    if pids.is_empty() {
+        return HashMap::new();
+    }
+    let mut cmd = std::process::Command::new("netstat");
+    cmd.args(["-ano", "-p", "TCP"]);
+    crate::platform::no_console_window(&mut cmd);
+    let v4 = cmd.output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let mut cmd = std::process::Command::new("netstat");
+    cmd.args(["-ano", "-p", "TCPv6"]);
+    crate::platform::no_console_window(&mut cmd);
+    let v6 = cmd.output().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let wanted: HashSet<u32> = pids.iter().copied().collect();
+    let mut out = parse_netstat(&(v4 + &v6));
+    out.retain(|pid, _| wanted.contains(pid));
+    out
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn listening_ports(_pids: &[u32]) -> HashMap<u32, Vec<u16>> {
     HashMap::new()
+}
+
+/// `netstat -ano`-Zeilen „TCP  <lokal>:<port>  <gegen>:0  <status>  <pid>“ → lauschende Ports je PID.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn parse_netstat(text: &str) -> HashMap<u32, Vec<u16>> {
+    let mut out: HashMap<u32, Vec<u16>> = HashMap::new();
+    for l in text.lines() {
+        let f: Vec<&str> = l.split_whitespace().collect();
+        if f.len() < 5 || !f[0].eq_ignore_ascii_case("TCP") {
+            continue;
+        }
+        let (Some(port), Some(remote_port), Ok(pid)) = (
+            f[1].rsplit(':').next().and_then(|p| p.parse::<u16>().ok()),
+            f[2].rsplit(':').next(),
+            f[f.len() - 1].parse::<u32>(),
+        ) else {
+            continue;
+        };
+        if remote_port == "0" && pid != 0 {
+            out.entry(pid).or_default().push(port);
+        }
+    }
+    out
+}
+
+/// Windows: oberster Vorfahre des Prozesses, der noch zur Sitzung gehört (nicht die Sitzung selbst, nicht Claude,
+/// nicht das Cockpit). `taskkill /T` darauf beendet z. B. `npm run dev` samt node und Shell.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn tree_root(procs: &[Proc], target: &Proc, session: &str, root_pid: Option<u32>) -> u32 {
+    let by_pid: HashMap<u32, &Proc> = procs.iter().map(|p| (p.pid, p)).collect();
+    let own = std::process::id();
+    let mut top = target;
+    for _ in 0..64 {
+        match by_pid.get(&top.ppid) {
+            Some(parent)
+                if parent.pid != top.pid
+                    && parent.pid > 4
+                    && Some(parent.pid) != root_pid
+                    && parent.pid != own
+                    && !is_claude(parent)
+                    && parent.session.as_deref() == Some(session) =>
+            {
+                top = parent
+            }
+            _ => break,
+        }
+    }
+    top.pid
 }
 
 /// Prozess-IDs der laufenden Sitzungen (Claude bzw. Shell), um sie selbst auszunehmen.
@@ -286,6 +412,7 @@ pub async fn session_processes(app: AppHandle, ids: Vec<String>) -> Result<HashM
 /// Darf die ganze Prozessgruppe beendet werden? Nur wenn sie weder die Sitzung selbst noch das
 /// Cockpit enthält und alle ihre Mitglieder zu dieser Sitzung gehören (oder ohne lesbare Umgebung sind,
 /// wie die Hintergrund-Shell von Claude). So endet z. B. `dotnet run` samt Server und Shell.
+#[cfg_attr(windows, allow(dead_code))]
 fn group_to_kill(procs: &[Proc], target: &Proc, session: &str, root_pid: Option<u32>) -> Option<u32> {
     let pgid = target.pgid;
     if pgid <= 1 {
@@ -296,7 +423,7 @@ fn group_to_kill(procs: &[Proc], target: &Proc, session: &str, root_pid: Option<
     let safe = group.iter().all(|p| {
         Some(p.pid) != root_pid
             && p.pid != own
-            && basename(&p.exe) != "claude"
+            && !is_claude(p)
             && (p.session.as_deref() == Some(session) || (!p.env_known && p.session.is_none()))
     });
     safe.then_some(pgid)
@@ -313,10 +440,17 @@ pub async fn stop_session_process(app: AppHandle, session_id: String, pid: u32) 
             .iter()
             .find(|p| p.pid == pid && p.session.as_deref() == Some(session_id.as_str()))
             .ok_or("Der Prozess läuft nicht mehr oder gehört nicht zu dieser Sitzung")?;
-        if Some(pid) == root || basename(&target.exe) == "claude" {
+        if Some(pid) == root || is_claude(target) {
             return Err("Die Sitzung selbst wird hier nicht beendet".into());
         }
-        kill(group_to_kill(&procs, target, &session_id, root), pid)
+        #[cfg(windows)]
+        {
+            kill_tree(tree_root(&procs, target, &session_id, root))
+        }
+        #[cfg(not(windows))]
+        {
+            kill(group_to_kill(&procs, target, &session_id, root), pid)
+        }
     })
     .await
     .map_err(|e| e.to_string())?
@@ -339,9 +473,23 @@ fn kill(group: Option<u32>, pid: u32) -> Result<(), String> {
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 fn kill(_group: Option<u32>, _pid: u32) -> Result<(), String> {
     Err("Auf diesem System noch nicht unterstützt".into())
+}
+
+/// Windows: Prozess samt allen Kindprozessen beenden.
+#[cfg(windows)]
+fn kill_tree(pid: u32) -> Result<(), String> {
+    let mut cmd = std::process::Command::new("taskkill");
+    cmd.args(["/PID", &pid.to_string(), "/T", "/F"]);
+    crate::platform::no_console_window(&mut cmd);
+    let out = cmd.output().map_err(|e| e.to_string())?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_string())
+    }
 }
 
 #[cfg(test)]
@@ -407,6 +555,39 @@ mod tests {
         assert_eq!(v.len(), 2);
         assert_eq!((v[0].pid, v[0].kind.as_str(), v[0].name.as_str(), v[0].ports.clone()), (22, "server", "node vite", vec![5173]));
         assert_eq!((v[1].pid, v[1].kind.as_str(), v[1].name.as_str()), (30, "browser", "Google Chrome"));
+    }
+
+    #[test]
+    fn windows_namen_und_netstat() {
+        assert_eq!(stem("C:\\Program Files\\nodejs\\node.exe"), "node");
+        assert_eq!(stem("C:\\x\\CLAUDE.EXE"), "CLAUDE");
+        assert_eq!(stem("/usr/bin/node"), "node");
+        let chrome = p(5, 1, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "chrome.exe", Some("s1"));
+        assert!(is_browser(&chrome));
+        let vite = p(6, 1, "C:\\Program Files\\nodejs\\node.exe", "node.exe C:\\repo\\node_modules\\vite\\bin\\vite.js", Some("s1"));
+        assert_eq!(label(&vite), "node vite");
+        let text = "\r\nAktive Verbindungen\r\n\r\n  Proto  Lokale Adresse         Remoteadresse          Status           PID\r\n  \
+            TCP    0.0.0.0:5173           0.0.0.0:0              ABHÖREN          4242\r\n  \
+            TCP    127.0.0.1:5173         127.0.0.1:50000        HERGESTELLT      4242\r\n  \
+            TCP    [::1]:7217             [::]:0                 LISTENING        77\r\n";
+        let m = parse_netstat(text);
+        assert_eq!(m[&4242], vec![5173]);
+        assert_eq!(m[&77], vec![7217]);
+    }
+
+    #[test]
+    fn windows_baum_bis_zur_sitzungsgrenze() {
+        let procs = vec![
+            p(10, 1, "C:\\x\\claude.exe", "claude", Some("s1")),
+            p(20, 10, "C:\\Windows\\System32\\cmd.exe", "cmd /c npm run dev", Some("s1")),
+            p(21, 20, "C:\\nodejs\\node.exe", "node npm-cli.js run dev", Some("s1")),
+            p(22, 21, "C:\\nodejs\\node.exe", "node vite.js", Some("s1")),
+        ];
+        assert_eq!(tree_root(&procs, &procs[3], "s1", Some(10)), 20, "bis unter Claude");
+        // Fremder Elternprozess: nur der eigene Teilbaum
+        let mut fremd = procs.clone();
+        fremd[1].session = Some("andere".into());
+        assert_eq!(tree_root(&fremd, &fremd[3], "s1", Some(10)), 21);
     }
 
     #[test]

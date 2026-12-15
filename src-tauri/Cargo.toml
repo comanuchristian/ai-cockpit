@@ -42,3 +42,7 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Windows: Prozessliste samt Umgebung (AI_COCKPIT_SESSION) für die Dev-Server-Erkennung (processes.rs)
+[target.'cfg(windows)'.dependencies]
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
