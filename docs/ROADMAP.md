@@ -140,6 +140,14 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       nur lesend, am Ticket ändert das Cockpit nichts. Geprüft: Kern per Echttest (`cargo test pf_echt -- --ignored`)
       gegen eine echte Instanz, Typprüfung, Build. Offen: Oberfläche in der Dev-App ausprobieren; Ticket-Nummer als
       eigenes Feld der Aufgabe (z. B. Link zurück ins Ticket) und Rückmeldung ans Ticket wären mögliche nächste Schritte.
+- [x] Ticketauswahl mit Vorschlägen und Filtern (15.12.): Oben bis zu 5 Vorschläge (höchste Priorität, dann früheste
+      Fälligkeit), Dropdowns Priorität/Kunde/Projekt/Status und Sortierung nach Priorität. Der Kern liefert dafür
+      Priorität, Fälligkeit und Projekt je Ticket. Entscheidungen: Vorschläge in der Ticketauswahl statt eigener
+      Spalte „Backlog“ im Kanban (Tickets gehören keinem Cockpit-Projekt, eine Spalte stünde in jedem Board und müsste
+      ständig projectfacts abfragen); berechnet auf den geladenen 60 zuletzt geänderten Tickets, weil die API nicht nach
+      Priorität sortieren kann. Annahme: höhere Zahl = höhere Priorität (in projectfacts prüfen). Geprüft: Echttest des
+      Kerns, `cargo test`, Typprüfung, Build. Offen: in der Dev-App ausprobieren; eigene Spalte „Backlog“ als Ausbau,
+      falls gewünscht.
 - [x] Rechtsklick auf einen Ordner (03.12.): „Neuer Unterordner“ (klappt den Ordner auf, Namensfeld sofort aktiv) und
       „Neues Projekt hier …“ (Assistent mit diesem Ordner vorausgewählt). Nur bei Ordnern, nicht bei Projekten.
       Technik: `onAdd` gibt bei Ordnern die neue Id zurück, damit die Seitenleiste direkt ins Umbenennen springt.
@@ -317,8 +325,14 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Fenster statt in die Kanban-Ansicht eingebettet (eingebettete Webviews sind in Tauri noch `unstable`, und ein
       eigenes Fenster lässt sich auf einen zweiten Monitor legen); Profil aus der Sitzungs-Id abgeleitet statt
       gespeichert (keine zusätzliche Datei); keine Kernrechte für die Fenster. Geprüft: `cargo test` (`browser::tests`),
-      `tsc`, `vite build`. **Offen:** in der Dev-App ausprobieren (Fenster, Profiltrennung, Löschen); Windows-Kern auf dem
-      Mac nicht prüfbar (`tauri-winres` braucht `llvm-rc`); Adresszeile/Zurück-Knöpfe; Claude kann den Cockpit-Browser
+      `tsc`, `vite build`.
+      Windows (15.12.): Damit der Browser dort nutzbar ist, erkennt `processes.rs` Dev-Server jetzt auch unter Windows
+      (`sysinfo` für Prozesse samt `AI_COCKPIT_SESSION`, `netstat` für Ports, `taskkill /T` zum Beenden); Fensterprofil
+      über WebView2, Tastenkürzel mit Strg. Geprüft: `cargo check --target x86_64-pc-windows-msvc` auf dem Mac (mit
+      Ersatz-`llvm-rc` aus dem Scratchpad, der nur die leere Ressourcendatei anlegt – reicht für `check`, nicht zum
+      Bauen), Tests `windows_namen_und_netstat`, `windows_baum_bis_zur_sitzungsgrenze`.
+      **Offen:** in der Dev-App ausprobieren (Fenster, Profiltrennung, Löschen); auf echtem Windows testen (Dev-Server
+      aus Claudes Git-Bash erkannt? Umgebung lesbar? Profil löschbar?); Adresszeile/Zurück-Knöpfe; Claude kann den Cockpit-Browser
       nicht selbst steuern (chrome-devtools nutzt weiter Chrome) – mögliche Erweiterung: Bildschirmfoto/Konsole der
       Seite an die Sitzung geben; Profile nur beendeter Sitzungen ohne Aufgabe bleiben liegen.
 - [x] Projektlogo als Symbol (03.12.): Projekte zeigen im Baum, im Kopf der Projekt-/Kanban-Ansicht und auf den
@@ -470,7 +484,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Browser, damit MCP-Server nicht stören.
       Geprüft: Tests (`processes.rs`) und Abfrage gegen echte Sitzungen (zwei `dotnet run`-Server mit Ports 5586/7217,
       ein von einer Sitzung gestartetes Docker). **Noch offen:** Oberfläche in `npm run app:dev` ansehen, Beenden im
-      echten Ablauf testen; Windows (liefert noch nichts); Prozesse, die die Variable bewusst löschen, bleiben unsichtbar.
+      echten Ablauf testen; Windows seit 15.12. (siehe Cockpit-Browser); Prozesse, die die Variable bewusst löschen, bleiben unsichtbar.
 
 ## Nächste Schritte
 1. **Praxistest im Alltag** und Feinschliff der Bedienung

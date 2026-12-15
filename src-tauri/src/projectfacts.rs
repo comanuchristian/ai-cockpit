@@ -74,6 +74,11 @@ pub struct PfTicket {
     pub subject: String,
     pub state: String,
     pub organization: Option<String>,
+    pub project: Option<String>,
+    /// Priorität (Zahl aus projectfacts, höher = wichtiger); bei vielen Tickets nicht gesetzt
+    pub priority: Option<i64>,
+    /// Fälligkeit (ISO 8601)
+    pub due: Option<String>,
     /// Letzte Änderung (ISO 8601)
     pub changed: Option<String>,
 }
@@ -84,7 +89,6 @@ pub struct PfTicketDetail {
     #[serde(flatten)]
     pub ticket: PfTicket,
     pub contact: Option<String>,
-    pub project: Option<String>,
     /// Text der ersten Anfrage (aus HTML in Klartext umgewandelt, gekürzt)
     pub content: String,
 }
@@ -326,7 +330,6 @@ fn ticket_detail(c: &Config, id: u64) -> Result<PfTicketDetail, String> {
     Ok(PfTicketDetail {
         ticket: ticket_of(id, &t),
         contact: caption(&t["contact"]),
-        project: caption(&t["project"]),
         content: truncate(&content, MAX_CONTENT_CHARS),
     })
 }
@@ -338,6 +341,9 @@ fn ticket_of(id: u64, t: &Value) -> PfTicket {
         subject: t["subject"].as_str().unwrap_or("").trim().to_string(),
         state: caption(&t["state"]).unwrap_or_default(),
         organization: caption(&t["organization"]),
+        project: caption(&t["project"]),
+        priority: t["priority"].as_i64(),
+        due: t["dueDate"].as_str().map(str::to_string),
         changed: t["changedate"].as_str().map(str::to_string),
     }
 }
@@ -491,13 +497,18 @@ mod tests {
         let v: Value = serde_json::json!({
             "ticketNumber": "[IN20-4845]", "subject": " Betreff ",
             "state": {"caption": "In Arbeit"}, "organization": {"caption": "Kunde A"},
-            "changedate": "2026-12-01T10:00:00.000+00:00"
+            "changedate": "2026-12-01T10:00:00.000+00:00", "priority": 8, "dueDate": null,
+            "project": {"caption": "Webshop"}
         });
         let t = ticket_of(7, &v);
         assert_eq!(t.number, "IN20-4845");
         assert_eq!(t.subject, "Betreff");
         assert_eq!(t.state, "In Arbeit");
         assert_eq!(t.organization.as_deref(), Some("Kunde A"));
+        assert_eq!(t.project.as_deref(), Some("Webshop"));
+        assert_eq!(t.priority, Some(8));
+        assert_eq!(t.due, None);
+        assert_eq!(ticket_of(8, &serde_json::json!({})).priority, None);
     }
 
     /// Echte Abfrage, nur von Hand: `PF_HOST=… PF_USER=… PF_PASSWORD=… cargo test pf_echt -- --ignored --nocapture`
