@@ -1,9 +1,11 @@
 mod archive;
+mod browser;
 mod drives;
 mod indicators;
 mod logo;
 mod paste;
 mod processes;
+mod projectfacts;
 pub mod platform;
 mod reminders;
 mod remote;
@@ -377,6 +379,7 @@ pub fn run() {
             tasks::create_task,
             tasks::update_task,
             tasks::set_task_state,
+            tasks::set_tasks_archived,
             tasks::start_task,
             workflow::check_workflow,
             tasks::delete_task,
@@ -386,13 +389,21 @@ pub fn run() {
             usage::subscription_usage,
             processes::session_processes,
             processes::stop_session_process,
+            browser::open_session_browser,
+            browser::session_browsers,
+            browser::forget_session_browser,
             remote::remote_state,
             remote::remote_configure,
             remote::remote_pair,
             remote::remote_cancel_pair,
             remote::remote_remove_device,
             remote::remote_refresh_plan,
-            remote::remote_portal_url
+            remote::remote_portal_url,
+            projectfacts::pf_state,
+            projectfacts::pf_configure,
+            projectfacts::pf_forget,
+            projectfacts::pf_my_tickets,
+            projectfacts::pf_ticket
         ])
         .build(tauri::generate_context!())
         .expect("Fehler beim Starten von AI-Cockpit")

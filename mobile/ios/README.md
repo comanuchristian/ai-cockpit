@@ -13,7 +13,8 @@ Sitzungen anlegen, Mitteilungen bei Rückfragen. Gleicher Funktionsumfang wie di
 |---|---|
 | `Shared/` | Gemeinsam für App und Extension: Verschlüsselung (`CockpitCrypto`), Schlüssel im Schlüsselbund (`DeviceKey`), gekoppelte Rechner in der App-Gruppe (`Computer`), Push entschlüsseln (`PushDecoder`) |
 | `AICockpit/Core/` | Zustand (`AppModel`: Abfrage alle 4 s im Vordergrund, Aufträge, Push-Token), Relay-Zugriff, Kopplungs-Link, Stand (nachsichtig gelesen) |
-| `AICockpit/Views/` | Sitzungen, Aufgaben, Neu, Mehr, Koppeln (QR-Scanner, Link einfügen) |
+| `AICockpit/Core/Overview.swift` | Ordnen für die Übersicht: Sitzung → Rückfrage/fertig/arbeitet/ruht/erledigt, Projekte nach Ordnern, Suche |
+| `AICockpit/Views/` | Jetzt + Sitzung (`SessionsView`), Projekte, Aufgaben, Neu (Blatt über „+“), Mehr, Koppeln (QR-Scanner, Link einfügen) |
 | `NotifyExtension/` | Notification Service Extension: ersetzt „Neue Mitteilung“ durch den entschlüsselten Text |
 | `AICockpitTests/` | Abgleich mit `../testvektoren.json` (Referenz `relay/public/crypto.js`), Kopplungs-Link, Stand |
 | `app-icon-ios.svg` | Quelle des App-Symbols (randlos, ohne Transparenz); PNG mit `qlmanage -t -s 1024` erzeugt |
@@ -54,6 +55,29 @@ In App Store Connect: App mit Bundle-ID `de.comanu.aicockpit` anlegen. Exportrec
 Standard-Verschlüsselung des Betriebssystems (`ITSAppUsesNonExemptEncryption = false` ist gesetzt).
 Store-Regel: In der App gibt es **keine Preise und keine Kauf-Links**; ist ein Rechner nicht für
 Mitteilungen freigeschaltet, steht dort nur ein sachlicher Hinweis.
+
+## Veröffentlichen (TestFlight / App Store)
+
+App in App Store Connect: „AI-Cockpit Remote“ (Bundle-ID `de.comanu.aicockpit`). Ein neuer Build braucht eine
+höhere `CURRENT_PROJECT_VERSION` (bzw. `MARKETING_VERSION` für eine neue Version) in `project.yml`.
+
+```bash
+cd mobile/ios && xcodegen generate
+xcodebuild -project AICockpit.xcodeproj -scheme AICockpit -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath /tmp/AICockpit.xcarchive \
+  -allowProvisioningUpdates archive
+# ExportOptions.plist: method app-store-connect, destination upload, teamID KXL5SZDVAJ
+xcodebuild -exportArchive -archivePath /tmp/AICockpit.xcarchive \
+  -exportOptionsPlist ExportOptions.plist -allowProvisioningUpdates
+```
+
+Anmeldung über das in Xcode hinterlegte Apple-Konto (mit API-Schlüssel scheiterte die Signatur). Nach der
+Verarbeitung (wenige Minuten) erscheint der Build in TestFlight:
+- **Interne Tester** (Mitglieder des Teams) testen sofort.
+- **Externe Tester** (beliebige E-Mail-Adressen) erst nach Apples Beta-Prüfung des Builds (Stunden bis ein Tag);
+  dafür braucht es Prüfangaben (Kontakt, Testhinweise), Testbeschreibung, Feedback-Adresse und Datenschutz-Link
+  (`https://comanu.de/datenschutz.html#ai-cockpit`). Danach kommt die Einladung per E-Mail, installiert wird über
+  die App TestFlight.
 
 ## Datenschutz (für „App-Datenschutz“ in App Store Connect)
 

@@ -31,6 +31,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
 | `src-tauri/src/drives.rs` | Externe Laufwerke: Erkennung am Pfad (`volume_of`), `usable_folders` (Fehler bei getrenntem Arbeitsverzeichnis, weitere Ordner werden weggelassen), Befehl `drive_status`, Wächter alle 3 s (nur Einhängepunkte) → `drives-changed`, setzt wartende Sitzungen fort |
 | `src-tauri/src/processes.rs` / `src/SessionProcesses.tsx` | Hintergrundprozesse einer Sitzung (Dev-Server mit Port, Browser): Befehle `session_processes(ids)` und `stop_session_process(sessionId, pid)` / Abfrage alle 5 s, Marken auf der Karte, Zeile „Läuft nebenher“ in der Aufgabe |
+| `src-tauri/src/browser.rs` | Cockpit-Browser: Fenster `browser-<sitzung>` je Sitzung mit externer Adresse und eigenem Profil (`profile_identifier` = erste 16 Byte von SHA-256 über die Sitzungs-Id). Befehle `open_session_browser(sessionId, sessionTitle, url)`, `session_browsers()`, `forget_session_browser(sessionId)`; Ereignis `browsers-changed` |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Sitzung mit Aufgabe als Startnachricht, Verwerfen (kein Zusammenführen mehr) |
 | `src-tauri/src/workflow.rs` | Abschluss-Workflow eines Projekts erkennen (`check_workflow`): Vorgabedateien lesen, Commit/Zusammenführen/Push per Stichwort prüfen |
@@ -38,6 +39,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
 | `src-tauri/src/remote.rs` | Fernsteuerung vom Smartphone: Schlüssel, Koppeln (QR-Code als SVG), Abholen beim Relay (Long-Polling per `curl`), Prüfen/Entschlüsseln/Ausführen der Aufträge, verschlüsselter Status je Gerät (siehe „Fernsteuerung“) |
+| `src-tauri/src/projectfacts.rs` / `src/ProjectfactsSettings.tsx` / `src/TicketPicker.tsx` | projectfacts-Tickets als Vorlage für Aufgaben (siehe „projectfacts“): Befehle `pf_state`, `pf_configure`, `pf_forget`, `pf_my_tickets(query, force)`, `pf_ticket(id)` / Abschnitt in den Einstellungen / Auswahl im Formular „+ Aufgabe“ (`NewTask` in `KanbanBoard.tsx`) |
 | `src-tauri/src/usage.rs` | Nutzung des Claude-Abos: Anmeldedaten von Claude Code lesen, `api/oauth/usage` per `curl` abfragen, 60 s Zwischenspeicher |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
@@ -77,6 +79,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
 | `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
 | `remote.json` | Fernsteuerung: an/aus, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
+| `projectfacts.json` | projectfacts-Zugang: Adresse, Gerätebenutzer, **Gerätepasswort**, Id und Name des zugehörigen Benutzers. Nur für den eigenen Benutzer lesbar (0600). Das Passwort geht nie an die Oberfläche |
 | `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
@@ -120,6 +123,8 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht und
   Sitzung (z. B. Worktree), sonst des Projekts. `list()` und `save()` lassen temporäre Sitzungen aus, daher erscheinen
   sie weder in Übersicht/Menüleiste noch in `sessions.json`. Die Oberfläche hält die ID selbst (`App.tsx`, `temp`)
   und schließt den Bereich bei `session-status` = `exited`. `keep_session` macht daraus eine normale Sitzung.
+  Im Kanban öffnet `TerminalPopup.tsx` denselben Befehl als Popup: Mount startet die Shell, Unmount
+  (✕/Klick daneben/`exited`) ruft `close_session`; eine Antwort, die erst nach dem Schließen kommt, wird sofort beendet.
 - **Umbenennen** (`rename_session` → `Sessions::rename`): bereinigt den Namen (`clean_title`: Steuerzeichen zu
   Leerzeichen, höchstens `MAX_TITLE_CHARS` = 120 Zeichen, leer = Fehler), setzt `title`, speichert `sessions.json`, sendet
   `sessions-changed` und frischt die Menüleiste auf; ein offenes Sitzungsfenster (`session-<id[..8]>`) bekommt den
@@ -204,6 +209,13 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   Das endet erst mit der nächsten Aufgaben- bzw. Sitzungsliste (spätestens nach 15 s). `App.tsx` übernimmt bei
   `tasks-changed` nur die Antwort der jüngsten `list_tasks`-Anfrage, damit Karten nicht zurückspringen.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
+- **Archiv** (`archived` in `tasks.json`, fehlt in alten Daten = `false`): nur für erledigte Aufgaben.
+  `set_tasks_archived(ids, archived)` setzt es für mehrere auf einmal und überspringt nicht erledigte;
+  `set_task_state` mit anderem Zustand als `done` und `start` heben es auf. Die Oberfläche blendet archivierte
+  Aufgaben aus (`KanbanBoard`: `visibleTasks`), außer der Filter „Archiv“ ist an (`showArchived`, `localStorage`
+  `ai-cockpit.kanbanShowArchived`). Für die Zuordnung der Sitzungen zählen sie weiter, sonst erschiene ihre Sitzung
+  als Karte „ohne Aufgabe“. Beim Archivieren beendet die Oberfläche noch laufende Sitzungen (nach Rückfrage), damit
+  nichts unsichtbar weiterläuft. `remote.rs` schickt archivierte Aufgaben nicht ans Handy.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
   `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Ohne Änderungen
@@ -240,6 +252,33 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   **Beenden** prüft die Zugehörigkeit neu und schickt `SIGTERM` an die ganze Prozessgruppe, wenn alle ihre Mitglieder
   zur Sitzung gehören oder keine lesbare Umgebung haben (zsh überschreibt sie) und weder Claude noch das Cockpit
   darin sind; sonst nur an den Prozess. Windows: liefert noch nichts (Umgebung fremder Prozesse ist dort nicht einfach lesbar).
+- **Cockpit-Browser** (`browser.rs`): `WebviewWindowBuilder` mit `WebviewUrl::External`, nur `http`/`https`. Je Sitzung
+  ein Fenster (Kennung `browser-<id>`, erneutes Öffnen navigiert und holt nach vorn). Profil per
+  `profile_identifier(sha256("ai-cockpit-browser:"+id)[..16])`: WKWebsiteDataStore unter macOS ≥ 14 (darunter fällt wry
+  still auf das Standardprofil zurück), WebView2-Profil unter Windows. Das Profil bleibt nach dem Schließen erhalten
+  und wird von `forget` gelöscht (`remove_profile`, nach 500 ms, wenn das Fenster weg ist) – aufgerufen von
+  `delete_task` und vom Papierkorb in der Oberfläche. Offene Fenster stehen in einer Tabelle im Kern (Adresse nach
+  `PageLoadEvent::Finished`, Seitentitel aus `on_document_title_changed`, entfernt bei `Destroyed`), jede Änderung sendet
+  `browsers-changed`. Sicherheit: Die Fenster laden fremde Seiten und fallen bewusst nicht unter die Capability
+  (`main`, `session-*`), haben also keinen Zugriff auf Kernbefehle. Ein kleines Init-Skript ergänzt ⌘R/⌘[/⌘].
+
+## projectfacts
+
+`projectfacts.rs` spricht die REST-API einer projectfacts-Instanz an (`<adresse>/api/…`, OpenAPI unter
+`/api/openapi.json`). HTTP per `curl` wie `usage.rs`: HTTP Basic mit Gerätebenutzer und -passwort, die Kopfzeilen
+gehen über stdin (nicht in der Prozessliste), `-g` wegen `;`, `!` und `*` in den Adressen, Antworten max. 8 MB.
+
+- **Prüfen beim Speichern:** `GET /api/device/<gerätebenutzer>` liefert `user` (Id + Name) – das ist „ich“.
+- **Offene Status:** `GET /api/ticketstate` + je Status die Details; offen = `responsibility` ≠ `NONE`
+  (geschlossene Status haben „niemand“). 1 h zwischengespeichert.
+- **Eigene Tickets:** je offenem Status `GET /api/ticket;limit=60;sort=!changedate?owner=<ich>&state=<s>`
+  (die API kennt nur einen Status je Abfrage), mit Suchtext zusätzlich `&search*=<text>` („enthält“). Zusammenführen,
+  nach letzter Änderung sortieren, die 60 neuesten behalten, Details (`/api/ticket/<id>`) parallel laden (8 zugleich).
+  Liste 60 s zwischengespeichert (je Suchtext).
+- **Nur eigene Tickets:** `pf_ticket` liefert Details nur für Ids, die zuvor in einer eigenen Liste standen (Menge im
+  Speicher, gedeckelt). Text der Anfrage aus dem ersten Ticketprozess (`firstProcess` → `content`, HTML → Text,
+  max. 4000 Zeichen).
+- Echttest von Hand: `PF_HOST=… PF_USER=… PF_PASSWORD=… cargo test pf_echt -- --ignored --nocapture`.
 
 ## Anzeige außerhalb des Fensters
 
@@ -384,6 +423,9 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
   Bezahlt wird über Paddle auf `comanu.de/ai-cockpit/abo.html?box=…` (`website/`); Paddle meldet per Webhook an den Relay.
 - **Handy-Apps:** nativ in `mobile/ios` (SwiftUI) und `mobile/android` (Compose); verbindlich ist `mobile/PROTOKOLL.md`,
   Testdaten beider Richtungen in `mobile/testvektoren.json` (`relay/test/testvektoren.mjs`).
+  iOS ordnet den Stand nur auf dem Gerät (`Core/Overview.swift`: Sitzung → Rückfrage/fertig/arbeitet/ruht/erledigt,
+  Projekte nach Ordnern aus dem Pfad „A / B“); Ausblenden merkt sich `dismissed.v1` (UserDefaults, je Rechner
+  Sitzungs-id → `lastActivity`, Reste verworfener Sitzungen werden beim Abfragen entfernt). Kein Protokoll-Umbau.
 - Läuft nur bei eingeschalteter Fernsteuerung und (gekoppeltem Gerät oder offener Kopplung).
 
 ## Ereignisse (Kern → Fenster)

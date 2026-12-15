@@ -120,6 +120,20 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
       Arbeitsbereich, im Ordner der angezeigten Sitzung (Worktree), minimierbar, nicht gespeichert; „Behalten“
       macht es dauerhaft.
+- [x] Terminal-Button im Kanban (09.12.): Im Kopf einer Aufgabe/Sitzung im Board öffnet „Terminal“ ein temporäres
+      Terminal als Popup (Ordner der Sitzung bzw. Worktree); Schließen (✕, Klick daneben, `exit`) beendet die Shell.
+      Entscheidung: Escape schließt nicht (braucht das Terminal), nicht minimierbar/behaltbar – bewusst einfach.
+      Offen: nur per Typprüfung/Build geprüft, in der Dev-App noch nicht ausprobiert.
+- [x] projectfacts-Ticket als Aufgabe (09.12.): In den Einstellungen Adresse, Gerätebenutzer und Gerätepasswort
+      eines projectfacts-Gerätezugangs hinterlegen (wird beim Speichern geprüft, `projectfacts.json`, 0600). Danach
+      zeigt „+ Aufgabe“ den Button „Ticket“: Auswahl der **eigenen** offenen Tickets (Verantwortlicher = Benutzer des
+      Gerätezugangs, Status mit Zuständigkeit ≠ „niemand“), die 60 zuletzt geänderten, Suche in projectfacts
+      (`search*=`). Die Wahl füllt Titel `[Nummer] Betreff` und Beschreibung (Kunde, Kontakt, Projekt, Status, Text der
+      ersten Anfrage, max. 4000 Zeichen). Entscheidungen: Zugang in einer Datei statt Schlüsselbund (läuft auch unter
+      Windows, wie `remote.json`); Details nur für Tickets aus der eigenen Liste; Knopf nur sichtbar, wenn eingerichtet;
+      nur lesend, am Ticket ändert das Cockpit nichts. Geprüft: Kern per Echttest (`cargo test pf_echt -- --ignored`)
+      gegen eine echte Instanz, Typprüfung, Build. Offen: Oberfläche in der Dev-App ausprobieren; Ticket-Nummer als
+      eigenes Feld der Aufgabe (z. B. Link zurück ins Ticket) und Rückmeldung ans Ticket wären mögliche nächste Schritte.
 - [x] Rechtsklick auf einen Ordner (03.12.): „Neuer Unterordner“ (klappt den Ordner auf, Namensfeld sofort aktiv) und
       „Neues Projekt hier …“ (Assistent mit diesem Ordner vorausgewählt). Nur bei Ordnern, nicht bei Projekten.
       Technik: `onAdd` gibt bei Ordnern die neue Id zurück, damit die Seitenleiste direkt ins Umbenennen springt.
@@ -189,6 +203,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Release **0.1.6** (08.12.): Version angehoben, Tag `v0.1.6` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
       danach `scripts/release.sh --upload` für comanu.de. Enthält u. a. Kanban als Balken, sofortige Rückmeldung im
       Kanban (Windows), Relay fest auf relay.comanu.de, automatische Zusatzordner-Frage.
+- [x] Release **0.1.7** (15.12.): Version angehoben, Tag `v0.1.7` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
+      danach `scripts/release.sh --upload` für comanu.de. Enthält u. a. projectfacts-Ticket bei neuer Aufgabe,
+      Terminal-Popup im Kanban, Cockpit-Browser je Sitzung, erledigte Aufgaben archivieren, anklickbare Schritte im
+      Projekt-Assistenten.
 - [x] Kanban als Säulen oder Balken (08.12.): Zweiter Umschalter in der Kanban-Kopfzeile. *Balken* legt die Spalten
       untereinander, Karten darin nebeneinander (umbrechend, mind. 200 px). Entscheidung: eine Einstellung für alle
       Boards (nicht je Projekt), gespeichert in localStorage wie die Liste/Kanban-Wahl. In der App geprüft (15.12.).
@@ -281,6 +299,18 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Windows-Ressourcen-Compiler) – Umgebungsproblem, der neue Code ist plattformneutral; Windows-Build über GitHub prüfen.
       Bekannte Grenze: Wörter wie „keine“/„nicht“ im selben Absatz machen einen Schritt zur Einschränkung, auch wenn sie
       sich auf etwas anderes beziehen („keine Rückfrage, einfach pushen“).
+- [x] Cockpit-Browser je Sitzung (14.12.): Klick auf eine Server-Marke einer Kanban-Karte bzw. einen Port in „Läuft
+      nebenher“ öffnet `http://localhost:<port>` in einem Fenster des Cockpits statt im Standardbrowser (Pfeil daneben:
+      weiterhin Standardbrowser). Je Sitzung ein Fenster mit **eigenem Profil** (Cookies, Anmeldungen, Cache), das
+      Schließen und Neustarts übersteht und mit der Aufgabe bzw. per Papierkorb gelöscht wird. Fenstertitel
+      „Aufgabe · Seitentitel“, offene Fenster als Marke auf der Karte (Klick holt nach vorn). Entscheidungen: eigenes
+      Fenster statt in die Kanban-Ansicht eingebettet (eingebettete Webviews sind in Tauri noch `unstable`, und ein
+      eigenes Fenster lässt sich auf einen zweiten Monitor legen); Profil aus der Sitzungs-Id abgeleitet statt
+      gespeichert (keine zusätzliche Datei); keine Kernrechte für die Fenster. Geprüft: `cargo test` (`browser::tests`),
+      `tsc`, `vite build`. **Offen:** in der Dev-App ausprobieren (Fenster, Profiltrennung, Löschen); Windows-Kern auf dem
+      Mac nicht prüfbar (`tauri-winres` braucht `llvm-rc`); Adresszeile/Zurück-Knöpfe; Claude kann den Cockpit-Browser
+      nicht selbst steuern (chrome-devtools nutzt weiter Chrome) – mögliche Erweiterung: Bildschirmfoto/Konsole der
+      Seite an die Sitzung geben; Profile nur beendeter Sitzungen ohne Aufgabe bleiben liegen.
 - [x] Projektlogo als Symbol (03.12.): Projekte zeigen im Baum, im Kopf der Projekt-/Kanban-Ansicht und auf den
       Kanban-Karten ihr Logo statt des Würfelsymbols. Der Kern (`logo.rs`) sucht in den verknüpften Ordnern an üblichen
       Orten (`logo.*`, `public/logo.*`, `assets/logo.*`, Favicons, `src-tauri/icons/icon.png` …), dann frei bis Tiefe 3
@@ -325,6 +355,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       nicht die laufende Ansicht wegreißt; Einträge gelöschter Projekte werden beim nächsten Speichern entfernt
       (Speicher bleibt begrenzt). Sitzungs-IDs überstehen den Neustart, die Auswahl also auch. **Noch in der
       Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).
+- [x] Erledigte Aufgaben archivieren (14.12.): Archiv-Button auf erledigten Karten und „Alle archivieren“ in der
+      Spalte „Erledigt“; archivierte Aufgaben sind ausgeblendet, der Filter „Archiv“ im Board-Kopf zeigt sie wieder
+      (mit „Zurückholen“). Entscheidungen: eigenes Feld `archived` statt neuem Zustand, damit „Erledigt“ und
+      „Wieder öffnen“ unverändert bleiben; Worktree/Branch bleiben (entfernt erst Löschen); laufende Sitzungen werden
+      beim Archivieren nach Rückfrage beendet (Speicher); Filter global für alle Boards. Archivierte Aufgaben gehen
+      nicht ans Handy. **Noch in der Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`, `cargo test`).
+- [x] Onboarding zurück (10.12.): im Assistenten „Neues Projekt“ sind die erledigten Schritte oben (✓) jetzt
+      Buttons und springen zu diesem Schritt zurück (Eingaben bleiben erhalten), zusätzlich zu „Zurück“ unten.
+      **Noch in der Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).
 - [x] Archivier-Vorschlag ansehen (07.12.): Klick auf den Namen einer zum Archivieren vorgeschlagenen Sitzung
       („Seit über einem Tag nicht angefasst“) öffnet sie rechts im Terminalbereich, wie ein Klick in der
       Sitzungsliste; die angesehene Zeile ist hervorgehoben. Ansehen zählt nicht als Eingabe, der Vorschlag bleibt
@@ -380,10 +419,31 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       geprüft), Paddle-Sandbox (Produkt, 9,99 €/Monat, Webhook mit Signaturprüfung, Default payment link),
       Kaufseite `comanu.de/ai-cockpit/abo.html` im Stil der AI-Cockpit-Seite mit eigener CSP, Datenschutztext.
       **Testkauf in der Sandbox durchgespielt** (Cockpit → Kaufseite → Paddle → Webhook → Pro).
-      Offen: Paddle live (Konto, Domain-Freigabe, Live-Preis/-Token), eingeschränkter API-Schlüssel nur für das
-      Kundenportal, Firebase-App + Dienstkonto für FCM, Apple-App-IDs (App + Notify-Extension), App-Store-/Play-
-      Einträge, Test mit echten Geräten, rechtliche Prüfung der Abo-Bedingungen. Bekannte Grenze: Abo gilt je
-      Rechner (neues Postfach = neues Abo).
+      Erledigt (08.12.): Relay nutzt einen eingeschränkten Paddle-Schlüssel (nur Kundenportal); Firebase-Projekt
+      mit Android-App, FCM-Dienstkonto auf dem Relay (Anmeldung geprüft); Apple-App-IDs (App + Notify-Extension)
+      mit Push/Associated Domains/App Groups; App „AI-Cockpit Remote“ in App Store Connect, Build 1.0.0 (1) in
+      TestFlight (interne Gruppe; externe Testgruppe, Build in Apples Beta-Prüfung); App „AI-Cockpit Remote“ in der
+      Play Console mit internem Test (Testerliste), App Links über Play-Signatur + Upload-Schlüssel im Relay;
+      Relay-Adresse im Cockpit fest (keine Eingabe mehr). Mehrere Rechner pro Handy gehen schon (Wechsel oben
+      rechts bzw. unter *Mehr*, Push von allen Rechnern).
+      Offen: Test mit echten Geräten (Koppeln, Push bei Rückfrage/fertig, Universal/App Link), Paddle live
+      (Verifizierung, dann Live-Preis/-Token/-Schlüssel und `PADDLE_ENV=live`), Store-Einträge (Beschreibung,
+      Screenshots, App-Datenschutz/Datensicherheit) und Freigabe für alle, rechtliche Prüfung der Abo-Bedingungen.
+      Ideen: Handy-Apps nur Kopplungs-Links von `relay.comanu.de` annehmen lassen (heute warnt nur iOS bei
+      fremdem Relay); gemeinsame Übersicht aller gekoppelten Rechner statt Umschalten. Bekannte Grenze: Abo gilt
+      je Rechner (neues Postfach = neues Abo).
+- [x] iPhone-App übersichtlicher (09.12.): Tabs *Jetzt* (nur Rückfrage / fertig / arbeitet, kompakte Zeilen, Suche),
+      *Projekte* (aktive oben, nach Ordnern gruppiert, Zähler, Projektseite mit Sitzungen + Aufgaben), *Aufgaben*
+      (Projektfilter, Erledigte ausgelagert), Sitzung als eigene Seite mit Antwortfeld unten, „Neu“ als +-Knopf mit
+      vorausgewähltem Projekt. Erledigtes verschwindet aus der Übersicht: beendet, Aufgabe erledigt/zusammengeführt,
+      über 24 h „fertig“ ohne Reaktion, oder am Handy per Wischen ausgeblendet (kommt bei neuer Aktivität zurück).
+      Fix: Aufgabe ohne Sitzung stand dauerhaft in „In Arbeit“, jetzt wie am Rechner „Prüfen“.
+      Entscheidungen: alles nur in der App, kein Protokoll-Umbau; Ausblenden nur lokal (Archivieren vom Handy wäre ein
+      neuer Auftragstyp). Getestet: `xcodebuild test` (neue Tests für Einordnung, Gruppierung, Suche), alle Ansichten
+      im Simulator gegen lokales Relay + `relay/test/fake-cockpit.mjs` (Beispieldaten um Erledigtes ergänzt);
+      Build 1.0.0 (2) zu TestFlight hochgeladen.
+      Offen: gleiche Struktur für Android und Web-App; Archivieren/Abschließen vom Handy; Rückfragen per Auswahl
+      beantworten; auf echtem iPhone durchspielen.
 - [x] Hintergrundprozesse in Aufgaben (07.12.): Dev-Server (Node, .NET, Python …) mit Port und Browser (z. B. Chrome
       per MCP), die eine Aufgabe gestartet hat, erscheinen als Marke auf der Karte und als Zeile „Läuft nebenher“ in der
       Aufgabe (Port öffnet den Browser, ✕ beendet). Löschen der Aufgabe beendet sie mit. Erkennung über die geerbte

@@ -16,7 +16,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 ## 2. Projekte anlegen und ordnen
 
 - **Erstes Projekt:** Bei leerem Cockpit startet der Assistent „Neues Projekt“ (Bereich → Name → Ordner →
-  Zusammenfassung). Am Ende kann Claude direkt gestartet werden.
+  Zusammenfassung). Am Ende kann Claude direkt gestartet werden. Zurück geht es mit „Zurück“ unten oder per Klick
+  auf einen erledigten Schritt (✓) in der Schrittleiste oben.
 - **Weitere:** unten links „+ Ordner“ bzw. „+ Projekt“. Neues landet im gerade gewählten Ordner.
   Oder **Rechtsklick auf einen Ordner** → „Neuer Unterordner“ (wird angelegt und kann gleich benannt werden) bzw.
   „Neues Projekt hier …“ (öffnet den Assistenten mit diesem Ordner als Bereich).
@@ -177,6 +178,12 @@ Alles andere – Starten, Rückfragen, Erledigt – funktioniert wie im Projekt-
 Aufgaben der Spalte. Ein Klick öffnet die Sitzung rechts im Board; ✕ beendet sie (mit Rückfrage) bzw. entfernt eine
 beendete. Temporäre Terminals erscheinen nicht.
 
+**Terminal-Popup:** Im Kopf einer geöffneten Aufgabe (sobald sie eine Sitzung hat) bzw. Sitzung steht der Button
+**„Terminal“**. Er öffnet ein temporäres Terminal als Fenster über dem Board – im Ordner der Sitzung, bei Aufgaben
+also in deren Worktree. ✕ oben rechts, ein Klick neben das Fenster oder `exit` schließt es und beendet die Shell.
+Escape schließt bewusst nicht, weil Programme im Terminal die Taste brauchen. Das Terminal wird nicht gespeichert und
+erscheint nirgends in der Übersicht.
+
 **Rückmeldung beim Klicken:** Nach einem Klick auf einen Button einer Karte (Starten, Erledigt, Löschen …) dreht
 auf der Karte sofort ein kleiner Kreisel, ihr Rahmen wird farbig und die Buttons sind gesperrt, bis die Aktion fertig
 ist. Die Karte steht dabei schon in der Spalte, in die sie gehört. Ein zweiter Klick löst nichts doppelt aus.
@@ -233,12 +240,24 @@ Zahl, dann Enter); danach verschwindet die Liste.
 **Was nebenher läuft (Dev-Server, Browser):** Startet Claude in einer Aufgabe einen Dev-Server (z. B. `npm run dev`,
 `dotnet run`, Python) oder öffnet ein MCP-Server einen Browser (z. B. Chrome über chrome-devtools), zeigt die Karte
 das als kleine Marke, etwa „node vite :5173“ oder „Google Chrome“. Geöffnet steht oben in der Aufgabe die Zeile
-**„Läuft nebenher“**: Klick auf einen Port öffnet `http://localhost:<port>` im Browser, **✕** beendet den Prozess
+**„Läuft nebenher“**: Klick auf einen Port öffnet `http://localhost:<port>` im Cockpit-Browser (siehe unten), der kleine
+Pfeil daneben im Standardbrowser, **✕** beendet den Prozess
 (nach Rückfrage; ein Server samt dem Befehl, der ihn gestartet hat). Die Anzeige aktualisiert sich alle 5 Sekunden.
 Gezeigt werden nur Prozesse mit offenem Port und Browser – Hilfsprogramme wie MCP-Server ohne Port bleiben
 verborgen. Auch nach „Sitzung schließen“ bleibt sichtbar, was noch weiterläuft; **✕ Löschen** der Aufgabe nennt
 solche Prozesse und beendet sie mit. Erkannt wird alles, was aus der Sitzung heraus gestartet wurde, auch wenn es
 sich von Claude gelöst hat. Vorerst nur unter macOS.
+
+**Cockpit-Browser:** Jede Aufgabe hat ihr eigenes Browserfenster. Es öffnet sich per Klick auf eine Server-Marke der
+Karte (z. B. „node vite :5173“) oder auf einen Port in „Läuft nebenher“. Der Fenstertitel nennt die Aufgabe und die
+Seite („Webshop-Login · Anmeldung“), so sieht man in der Fensterliste, welche Aufgabe gerade welchen Dev-Server zeigt.
+Solange das Fenster offen ist, steht auf der Karte eine Marke mit Seitentitel; Klick darauf holt das Fenster nach vorn.
+Jede Aufgabe hat **eigene Cookies, Anmeldungen und eigenen Cache**: Man bleibt angemeldet, auch nach Schließen des
+Fensters oder Neustart der App, und zwei Aufgaben können sich mit verschiedenen Benutzern am selben Server anmelden.
+Gelöscht werden diese Daten mit der Aufgabe oder per Papierkorb neben der Browser-Marke in „Läuft nebenher“.
+Tastenkürzel im Fenster: ⌘R neu laden, ⌘[ zurück, ⌘] vor. Eine Adresszeile gibt es nicht – andere Ports öffnet man
+über die Marken. Getrennte Profile brauchen macOS 14 (bzw. unter Windows WebView2); auf älteren Systemen teilen sich
+alle Fenster ein Profil.
 
 **Abschließen:** Das Cockpit führt nichts selbst zusammen und pusht nicht. Wie eine Aufgabe abgeschlossen wird
 (Review, Doku, Commit, Zusammenführen, Push), entscheidet jedes Projekt mit seinem eigenen Workflow – beschrieben in
@@ -258,8 +277,20 @@ Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repositor
 - **Sitzung schließen** (bei erledigten Aufgaben, auf der Karte und oben in der Detailansicht): beendet die Sitzung.
   Worktree und Branch bleiben erhalten; über **↺** lässt sich das Gespräch fortsetzen. Läuft Claude noch, fragt das
   Cockpit vorher nach.
+- **Archivieren** (Archiv-Symbol, bei erledigten Aufgaben; oben in der Spalte „Erledigt“ auch **Alle archivieren**):
+  blendet die Aufgabe aus dem Board aus. Läuft ihre Sitzung noch, wird sie nach Rückfrage beendet; Worktree und
+  Branch bleiben erhalten. Der Filter **Archiv** oben rechts im Board (mit der Zahl archivierter Aufgaben) zeigt sie
+  wieder an – gestrichelt und blasser, mit **Zurückholen**. **↺** (Wieder öffnen) holt eine Aufgabe ebenfalls aus
+  dem Archiv. Der Filter gilt für alle Boards und bleibt gemerkt. Aufs Handy gehen archivierte Aufgaben nicht.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**. Gibt es noch
   Änderungen, die nicht im Haupt-Repository sind, warnt die Rückfrage ausdrücklich davor.
+
+**projectfacts-Ticket übernehmen:** Ist in den Einstellungen ein projectfacts-Zugang hinterlegt (siehe unten), steht
+bei „+ Aufgabe“ zusätzlich der Button **„Ticket“**. Er zeigt deine offenen Tickets – nur die, bei denen du in
+projectfacts verantwortlich bist, die zuletzt geänderten zuerst. Das Suchfeld sucht nach Nummer oder Betreff direkt in
+projectfacts, findet also auch ältere Tickets. Ein Klick übernimmt das Ticket: Der Titel wird `[Nummer] Betreff`, die
+Beschreibung enthält Kunde, Kontakt, Projekt, Status und den Text der ersten Anfrage (bereits Geschriebenes bleibt
+darunter erhalten). Danach lässt sich alles wie gewohnt anpassen. Am Ticket selbst ändert das Cockpit nichts.
 
 ## 6. Einstellungen
 
@@ -268,6 +299,7 @@ Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in al
 - **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS bzw. Windows), *Hell* oder *Dunkel*.
 - **Mitteilungen:** bei Rückfrage / wenn eine Sitzung fertig ist.
 - **Smartphone:** Fernsteuerung vom Handy (siehe unten).
+- **projectfacts:** Gerätezugang für die Ticketauswahl bei neuen Aufgaben (siehe unten).
 - **Farbschema:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One,
   Dracula. Jedes hat eine helle und eine dunkle Variante, auch für die Terminalfarben. Welche gilt, entscheidet das
   Erscheinungsbild.
@@ -295,17 +327,45 @@ und **Mitteilungen aufs Handy**, wenn Claude eine Rückfrage hat oder fertig ist
 verschlüsselt, Apple und Google sehen nur Chiffretext. Kaufen über *Pro freischalten*, kündigen und Rechnungen
 über *Abo verwalten*.
 
-Auf dem Handy:
-- **Sitzungen:** Rückfragen oben, dann fertige, dann arbeitende. Lange Antworten zeigen ihr Ende; antippen klappt
-  sie ganz auf. Nachrichten an eine Sitzung, die gerade arbeitet, gehen raus, sobald Claude fertig ist.
-  Rückfragen mit Auswahl (z. B. Erlaubnis) bitte am Rechner beantworten.
-- **Aufgaben:** Kanban-Stand aller Projekte.
-- **Neu:** Kanban-Aufgabe (mit „Gleich starten“: eigener Worktree und Sitzung) oder neue Sitzung.
+Auf dem Handy (iPhone-App; Android und Web-App zeigen noch die frühere, einfache Liste):
+- **Jetzt:** nur, was gerade zählt – **Rückfrage**, **Fertig – ansehen**, **Arbeitet** – als kurze Zeilen mit
+  Projekt und letzter Zeile der Antwort. Antippen öffnet die Sitzung: ganze Antwort, Rückfrage, Antwortfeld unten.
+  Nachrichten an eine Sitzung, die gerade arbeitet, gehen raus, sobald Claude fertig ist. Rückfragen mit Auswahl
+  (z. B. Erlaubnis) bitte am Rechner beantworten. Die Suche oben findet Sitzungen (auch erledigte) und Projekte.
+- **Erledigt & ruhend:** Beendete Sitzungen, Sitzungen erledigter oder zusammengeführter Aufgaben und solche, die
+  über einen Tag „fertig“ ohne Reaktion stehen, rutschen aus *Jetzt* in diese Zeile. Eine Sitzung nach links
+  wischen (oder *Erledigt* oben in der Sitzung) blendet sie auf dem Handy aus – am Rechner ändert sich nichts. Tut
+  sich in ihr wieder etwas, erscheint sie von selbst wieder. Rückfragen werden nie ausgeblendet.
+- **Projekte:** oben die aktiven (zuletzt aktiv zuerst), darunter alle nach Ordnern, mit Suche. Zähler zeigen
+  Rückfragen (orange), fertige (grün), laufende (blau) und offene Aufgaben. Ein Projekt zeigt seine Sitzungen und
+  Aufgaben; dort angelegte Aufgaben/Sitzungen landen direkt in diesem Projekt.
+- **Aufgaben:** Kanban-Stand, filterbar nach Projekt; Erledigte stehen hinter einer eigenen Zeile.
+- **+ oben rechts:** neue Aufgabe (mit „Gleich starten“: eigener Worktree und Sitzung) oder neue Sitzung.
 - **Mehr:** Ergebnisse der letzten Aufträge, gekoppelte Rechner (auch mehrere), Kopplung löschen.
+
+**Mehrere Rechner:** Ein Handy kann mit mehreren Cockpits gekoppelt sein (z. B. Büro-Mac und Laptop). Am weiteren
+Rechner ebenfalls *Smartphone koppeln* und den QR-Code scannen (oder in der App *Mehr → Rechner hinzufügen*).
+Gewechselt wird oben links über das Rechner-Symbol oder unter *Mehr*; angezeigt wird immer ein Rechner.
+Mitteilungen kommen von allen gekoppelten Rechnern, ein Tipp öffnet die Sitzung auf dem richtigen. Der Tarif gilt
+je Rechner: Das Handy zählt auf jedem als ein Gerät, Mitteilungen braucht Pro auf dem jeweiligen Rechner.
 
 Jeder Auftrag erscheint am Rechner als Mitteilung. Ein verlorenes Handy unter *Einstellungen → Smartphone*
 **entfernen** – danach nimmt das Cockpit von ihm nichts mehr an. „Aufträge vom Smartphone annehmen“ schaltet die
 Fernsteuerung ganz ab.
+
+### projectfacts (Tickets als Aufgaben)
+
+Wer mit dem Ticketsystem projectfacts arbeitet, kann eigene Tickets als Vorlage für Aufgaben nutzen (Abschnitt 5).
+Dafür einmal einen **Gerätezugang** anlegen: in projectfacts unter Gerätepasswörter ein neues Gerät erstellen, das
+liefert Benutzername und Passwort. In den Einstellungen unter **projectfacts** dann eintragen:
+
+- **Adresse** der eigenen Instanz, z. B. `https://firma.projectfacts.de`
+- **Gerätebenutzer** und **Gerätepasswort**
+
+**„Prüfen & speichern“** meldet sich einmal an und zeigt „Verbunden als …“ mit deinem Namen aus projectfacts. Das
+Passwort liegt nur auf diesem Rechner (App-Datenordner, nur für deinen Benutzer lesbar) und wird nicht wieder
+angezeigt; zum Ändern einfach ein neues eingeben. „Entfernen“ löscht den Zugang. Es erscheinen immer nur Tickets, bei
+denen der Besitzer des Gerätezugangs verantwortlich ist.
 
 ### Claude-Nutzung (Abo)
 

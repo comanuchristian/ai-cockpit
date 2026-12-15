@@ -48,10 +48,12 @@ committete Änderungen liegen, die das Zusammenführen berühren, oder der Push 
 | `src-tauri/src/drives.rs` | Externe Laufwerke: am Pfad erkennen, getrennte Projekte ausblenden, wartende Sitzungen beim Anschließen fortsetzen (Wächter alle 3 s) |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |
 | `src-tauri/src/processes.rs`, `src/SessionProcesses.tsx` | Dev-Server/Browser einer Sitzung (über `AI_COCKPIT_SESSION` in der Umgebung, Ports per `lsof`) auf den Kanban-Karten, beenden per ✕ |
+| `src-tauri/src/browser.rs` | Cockpit-Browser: ein Fenster je Sitzung (Dev-Server), eigenes Profil (Cookies/Cache) je Sitzung, gelöscht mit der Aufgabe; Anzeige in `src/SessionProcesses.tsx` |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage (⌘V im Terminal) als Temp-Datei ablegen, Pfad wird eingefügt (`TerminalView.tsx`) |
 | `src-tauri/src/remote.rs`, `src/RemoteSettings.tsx` | Fernsteuerung vom Smartphone: Koppeln per QR, Aufträge beim Relay abholen, Ende-zu-Ende-verschlüsselt (Krypto-Gegenstück `relay/public/crypto.js`) |
 | `relay/` | Relay-Server (Node, keine Abhängigkeiten) + Web-App fürs Handy; Push (`push.mjs`), Tarife/Paddle (`plans.mjs`); Betrieb/Sicherheit: `relay/README.md` |
 | `mobile/` | Handy-Apps nativ: `ios/` (SwiftUI), `android/` (Compose); Schnittstelle verbindlich in `mobile/PROTOKOLL.md` |
+| `src-tauri/src/projectfacts.rs`, `src/TicketPicker.tsx`, `src/ProjectfactsSettings.tsx` | projectfacts-Gerätezugang (Einstellungen) und Auswahl eigener offener Tickets bei „+ Aufgabe“ |
 | `src-tauri/src/usage.rs`, `src/UsagePanel.tsx` | Nutzung des Claude-Abos (% der 5-h-/Wochengrenze) unten in der Seitenleiste |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht, Terminalbereich |
 | `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Rechtsklick-Menü (Umbenennen, Farbe, Verschieben, Löschen) |
@@ -67,6 +69,7 @@ committete Änderungen liegen, die das Zusammenführen berühren, oder der Push 
 | `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt und in der Gesamtübersicht (Umschalter Liste/Kanban) |
 | `src/TaskImages.tsx` | Screenshots in Aufgaben: ⌘V ins Detailfeld, `[Bild: …]`-Markierung, Vorschau |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
+| `src/TerminalPopup.tsx` | Temporäres Terminal als Popup (Button „Terminal“ im Kanban), Schließen beendet die Shell |
 | `src/SessionTitle.tsx` | Sitzungstitel per Doppelklick/Stift umbenennen (Kern: `rename_session`) |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns |
 | `website/` | Landingpage comanu.de/ai-cockpit + `ai-cockpit/install.sh`; Einbau in die Website: `website/README.md` |

@@ -91,11 +91,22 @@ export interface Task {
   baseBranch: string | null;
   /** Nur ältere Aufgaben: früher vom Cockpit zusammengeführt */
   merged: boolean;
+  /** Erledigt und archiviert: im Kanban nur sichtbar, wenn der Filter „Archiv“ an ist */
+  archived: boolean;
   /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
   hasChanges: boolean;
 }
 
 /** Hintergrundprozess einer Sitzung: Dev-Server mit Port oder Browser (siehe src-tauri/src/processes.rs) */
+/** Offenes Cockpit-Browserfenster einer Sitzung (Kern: browser.rs) */
+export interface SessionBrowser {
+  sessionId: string;
+  /** Zuletzt geladene Adresse */
+  url: string;
+  /** Titel der Seite, leer solange unbekannt */
+  pageTitle: string;
+}
+
 export interface SessionProcess {
   pid: number;
   kind: "server" | "browser";
@@ -163,6 +174,33 @@ export interface ArchiveSuggestion {
   notiz?: string;
   tage?: number | null;
   pruefung?: string | null;
+}
+
+/** projectfacts-Anbindung (Kern: `projectfacts.rs`); das Passwort kommt nie zurück */
+export interface PfInfo {
+  configured: boolean;
+  host: string;
+  username: string;
+  hasPassword: boolean;
+  /** projectfacts-Benutzer, dem der Gerätezugang gehört */
+  userName: string | null;
+}
+
+export interface PfTicket {
+  id: number;
+  /** z. B. „IN20-4845“ */
+  number: string;
+  subject: string;
+  state: string;
+  organization: string | null;
+  changed: string | null;
+}
+
+export interface PfTicketDetail extends PfTicket {
+  contact: string | null;
+  project: string | null;
+  /** Text der ersten Anfrage (gekürzt) */
+  content: string;
 }
 
 /** Fernsteuerung vom Smartphone (Kern: `remote.rs`) */
@@ -249,6 +287,8 @@ export const api = {
   updateTask: (id: string, title: string, description: string) =>
     invoke<void>("update_task", { id, title, description }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
+  /** Erledigte Aufgaben archivieren bzw. zurückholen (nicht erledigte überspringt der Kern) */
+  setTasksArchived: (ids: string[], archived: boolean) => invoke<void>("set_tasks_archived", { ids, archived }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
   /** Beschreiben die Vorgaben des Projekts (CLAUDE.md …), wie Aufgaben abgeschlossen werden? */
   checkWorkflow: (projectId: string) => invoke<WorkflowCheck>("check_workflow", { projectId }),
@@ -256,6 +296,10 @@ export const api = {
   /** Dev-Server und Browser, die die Sitzungen gestartet haben (nur Sitzungen mit Treffern im Ergebnis) */
   sessionProcesses: (ids: string[]) => invoke<Record<string, SessionProcess[]>>("session_processes", { ids }),
   stopSessionProcess: (sessionId: string, pid: number) => invoke<void>("stop_session_process", { sessionId, pid }),
+  openSessionBrowser: (sessionId: string, sessionTitle: string, url: string) =>
+    invoke<void>("open_session_browser", { sessionId, sessionTitle, url }),
+  sessionBrowsers: () => invoke<Record<string, SessionBrowser>>("session_browsers"),
+  forgetSessionBrowser: (sessionId: string) => invoke<void>("forget_session_browser", { sessionId }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
   startUpdate: () => invoke<void>("start_update"),
   installUpdate: () => invoke<void>("install_update"),
@@ -266,6 +310,15 @@ export const api = {
   remoteRemoveDevice: (id: string) => invoke<RemoteInfo>("remote_remove_device", { id }),
   remoteRefreshPlan: () => invoke<RemoteInfo>("remote_refresh_plan"),
   remotePortalUrl: () => invoke<string>("remote_portal_url"),
+  pfState: () => invoke<PfInfo>("pf_state"),
+  /** Leeres Passwort = gespeichertes behalten. Prüft den Zugang. */
+  pfConfigure: (host: string, username: string, password: string) =>
+    invoke<PfInfo>("pf_configure", { host, username, password }),
+  pfForget: () => invoke<PfInfo>("pf_forget"),
+  /** Eigene offene Tickets (Verantwortlicher = Benutzer des Gerätezugangs) */
+  /** `query` sucht in projectfacts (Nummer, Betreff); leer = die zuletzt geänderten */
+  pfMyTickets: (query = "", force = false) => invoke<PfTicket[]>("pf_my_tickets", { force, query }),
+  pfTicket: (id: number) => invoke<PfTicketDetail>("pf_ticket", { id }),
   getSettings: () => invoke<unknown>("get_settings"),
   saveSettings: (settings: unknown) => invoke<void>("save_settings", { settings }),
 };

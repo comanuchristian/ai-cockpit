@@ -151,6 +151,10 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .temp-term-bar .spacer { flex: 1; }
 .temp-term-bar button { padding: 2px 8px; }
 .temp-term-body { position: relative; height: 38vh; min-height: 140px; border-top: 1px solid var(--line); }
+/* Terminal-Popup im Kanban (TerminalPopup.tsx) */
+.modal.terminal-popup { width: 900px; height: 70vh; overflow: hidden; }
+.terminal-popup .temp-term-bar { border-bottom: 1px solid var(--line); }
+.terminal-popup-body { flex: 1; min-height: 0; position: relative; padding: 4px; background: var(--bg); }
 .terminals { flex: 1; min-height: 0; position: relative; }
 .terminal { position: absolute; inset: 0; padding: 6px 0 0 8px; }
 .session-window { height: 100%; position: relative; }
@@ -238,12 +242,16 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 /* Umschalter Liste/Kanban immer zuerst (links): in beiden Ansichten an derselben Stelle, obwohl die Spalte unterschiedlich breit ist */
 .kanban-top .segmented { order: -1; flex-shrink: 0; }
 .small-seg button { padding: 3px 10px; font-size: 12px; }
+/* Filter „Archiv“ im Kanban-Kopf */
+.small-toggle { padding: 3px 10px; font-size: 12px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
+.small-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .kanban-area { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 14px 0; background: var(--panel); }
 .kanban { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .kanban.with-detail { grid-template-columns: minmax(0, 1.25fr) minmax(420px, 1fr); }
 .kanban-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(125px, 1fr); gap: 8px; overflow-x: auto; min-height: 0; padding-bottom: 14px; }
 .kanban-col { background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .kanban-col-head { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 2px 2px 4px; }
+.kanban-col-action { float: right; padding: 0 6px; font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; display: inline-flex; align-items: center; gap: 3px; }
 /* Balken: Spalten untereinander, Karten darin nebeneinander (umbrechend) */
 .kanban-rows { grid-auto-flow: row; grid-auto-columns: auto; grid-auto-rows: max-content; overflow-x: hidden; overflow-y: auto; align-content: start; }
 .kanban-rows .kanban-col { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-items: start; overflow: visible; min-height: 0; }
@@ -255,6 +263,9 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px; cursor: pointer; }
 .kanban-card:hover { border-color: var(--select-line); }
 .kanban-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* Archivierte Aufgabe (nur mit Filter „Archiv“ sichtbar): zurückgenommen */
+.kanban-card.archived { opacity: .6; border-style: dashed; }
+.kanban-card.archived:hover, .kanban-card.archived.active { opacity: 1; }
 .col-question .kanban-card { border-left: 3px solid var(--orange); }
 .kanban-card-title { font-weight: 600; display: flex; align-items: center; gap: 6px; word-break: break-word; }
 .kanban-card-desc { font-size: 12px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
@@ -268,6 +279,12 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .proc-item.server > .ic { color: var(--green); }
 .proc-item .link-button { background: none; border: none; padding: 0; color: var(--accent); cursor: pointer; font: inherit; }
 .proc-item .link-button:hover { text-decoration: underline; }
+button.proc-chip { border: none; cursor: pointer; font-family: Menlo, monospace; }
+button.proc-chip:hover { background: var(--line); }
+.proc-chip.cockpit .ic, .proc-item.cockpit > .ic { color: var(--accent); }
+.proc-port { display: inline-flex; align-items: center; gap: 1px; }
+.proc-external { background: none; border: none; padding: 0 2px; color: var(--muted); cursor: pointer; opacity: 0.7; font-size: 10px; }
+.proc-external:hover { opacity: 1; }
 .proc-stop { padding: 0 3px; font-size: 11px; line-height: 1; }
 .kanban-card-project { margin-top: 4px; font-size: 11px; min-width: 0; }
 .kanban-card-project .link-button, .kanban-card-project > span { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; padding: 0; color: var(--accent); font-size: 11px; cursor: pointer; max-width: 100%; min-width: 0; }
@@ -286,6 +303,18 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-add { width: 100%; border-style: dashed; background: transparent; color: var(--muted); }
 .kanban-new { display: flex; flex-direction: column; gap: 6px; background: var(--panel); border: 1px solid var(--accent); border-radius: 6px; padding: 8px; }
 .kanban-new input, .kanban-new textarea, .kanban-new select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; resize: vertical; }
+.pf-picker { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 5px; padding: 6px; background: var(--bg); }
+.pf-picker-head { display: flex; gap: 4px; }
+.pf-picker-head input { flex: 1; min-width: 0; }
+.pf-picker-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow: auto; }
+.pf-ticket { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px 6px; color: var(--text); cursor: pointer; font: inherit; }
+.pf-ticket:hover:not(:disabled) { border-color: var(--select-line); background: var(--panel); }
+.pf-ticket-no { font-family: Menlo, monospace; font-size: 11px; color: var(--accent); padding-top: 2px; }
+.pf-ticket-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-ticket-meta { grid-column: 2; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.pf-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.pf-form input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; min-width: 0; }
 .kanban-detail { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; background: var(--bg); }
 .kanban-detail .workspace-header { border-radius: 0; }
 .kanban-detail-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -317,7 +346,9 @@ code { font-family: Menlo, monospace; font-size: 12px; }
 .with-icon { display: flex; align-items: center; gap: 6px; }
 span.with-icon { display: inline-flex; }
 .session-title > .ic, .idle-title > .ic { margin-right: 2px; color: var(--muted); }
-.wizard-steps span { display: inline-flex; align-items: center; gap: 4px; }
+.wizard-steps span, .wizard-steps button { display: inline-flex; align-items: center; gap: 4px; }
+.wizard-steps button { background: none; border: none; padding: 0; font: inherit; color: var(--green); cursor: pointer; }
+.wizard-steps button:hover { text-decoration: underline; }
 
 /* Farbmarkierung von Projekten (src/colors.ts) */
 .session-row.colored, .archive-entry.colored { box-shadow: inset 3px 0 0 var(--pc); }

@@ -73,8 +73,37 @@
       <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="navLinks">MENÜ <i><span></span></i></button>
       <ul class="nav-links" id="navLinks">
         <li><a href="leistungen.html">Leistungen</a></li>
-        <li><a href="produkte.html" aria-current="page">Produkte</a></li>
-        <li><a href="use-cases.html">Use Cases</a></li>
+        <li class="has-sub"><a href="produkte.html" aria-current="page">Produkte</a>
+          <div class="sub sub-prod" id="subProdukte">
+            <span class="sub-title">Unsere Produkte</span>
+            <ul>
+              <li style="--k:0"><a href="produkte.html#nidoa"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg><span><b>Nidoa</b><small>Einsätze und Helfer organisieren</small></span></a></li>
+              <li style="--k:1"><a href="produkte.html#e-rechnung"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg><span><b>comanu E-Rechnung</b><small>E-Rechnungen ohne Programmwechsel</small></span></a></li>
+              <li style="--k:2"><a href="produkte.html#helferheft"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg><span><b>Helferheft</b><small>Für Feste, Turniere und Basare</small></span></a></li>
+              <li style="--k:3"><a href="produkte.html#vereinseinsatz"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><span><b>Vereinseinsatz</b><small>Für Vereine mit Arbeitsstundenpflicht</small></span></a></li>
+              <li style="--k:4"><a href="focuscompany.html"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span><b>FocusCompany</b><small>App: konzentriert arbeiten (Testphase)</small></span></a></li>
+              <li style="--k:5"><a href="ai-cockpit"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></svg><span><b>AI-Cockpit</b><small>Open Source: KI-Agenten im Blick</small></span></a></li>
+            </ul>
+            <a class="sub-all" href="produkte.html">Alle Produkte im Überblick →</a>
+          </div>
+        </li>
+        <li class="has-sub"><a href="use-cases.html">Use Cases</a>
+          <div class="sub" id="subUseCases">
+            <span class="sub-title">Automatisierung nach Branche</span>
+            <ul>
+              <li style="--k:0"><a href="branchen.html#handwerk"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 12-8.4 8.4a2.1 2.1 0 1 1-3-3L12 9"/><path d="m18 15 4-4"/><path d="m21.5 11.5-1.9-1.9A2 2 0 0 1 19 8.2V7l-2.3-2.3a6 6 0 0 0-4.2-1.7H9l.9.8A6.2 6.2 0 0 1 12 8.4V10l2 2h1.2a2 2 0 0 1 1.4.6l1.9 1.9"/></svg><span>Handwerk &amp; Bau</span></a></li>
+              <li style="--k:1"><a href="branchen.html#industrie"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M17 18h1"/><path d="M12 18h1"/><path d="M7 18h1"/></svg><span>Industrie &amp; Produktion</span></a></li>
+              <li style="--k:2"><a href="branchen.html#handel"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7H5.1"/></svg><span>Handel &amp; Onlineshop</span></a></li>
+              <li style="--k:3"><a href="branchen.html#gesundheit"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/><path d="M3.2 12h6.3l.5-1 2 4.5 2-7 1.5 3.5h5.3"/></svg><span>Gesundheit &amp; Medizintechnik</span></a></li>
+              <li style="--k:4"><a href="branchen.html#kanzleien"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><span>Kanzleien &amp; Büros</span></a></li>
+              <li style="--k:5"><a href="branchen.html#logistik"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.6l-3.5-4.4a1 1 0 0 0-.8-.4H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Logistik &amp; Transport</span></a></li>
+              <li style="--k:6"><a href="branchen.html#hotellerie"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg><span>Hotellerie &amp; Gästehäuser</span></a></li>
+              <li style="--k:7"><a href="branchen.html#immobilien"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg><span>Immobilien &amp; Hausverwaltung</span></a></li>
+              <li style="--k:8"><a href="branchen.html#vereine"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Vereine, Schulen &amp; Gemeinden</span></a></li>
+            </ul>
+            <a class="sub-all" href="branchen.html">Alle Branchen im Überblick →</a>
+          </div>
+        </li>
         <li><a href="referenzen.html">Referenzen</a></li>
         <li><a href="ueber-uns.html">Über uns</a></li>
         <li><a href="index.html#kontakt" class="btn btn-light">Kontakt</a></li>

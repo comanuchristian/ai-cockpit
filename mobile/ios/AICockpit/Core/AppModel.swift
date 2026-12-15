@@ -20,18 +20,32 @@ struct Toast: Equatable, Identifiable {
     var isError: Bool
 }
 
-enum AppTab: Hashable { case sessions, tasks, new, more }
+enum AppTab: Hashable { case now, projects, tasks, more }
 
-/// Blatt über der App: Rechner hinzufügen oder Kopplung bestätigen.
+/// Ziele innerhalb eines Tabs (NavigationStack).
+enum Route: Hashable {
+    case session(String)
+    case project(String)
+    /// Ruhende und erledigte Sitzungen (nil = alle Projekte)
+    case finished(projectId: String?)
+    /// Erledigte Aufgaben (nil = alle Projekte)
+    case doneTasks(projectId: String?)
+}
+
+enum NewKind: String { case task, session }
+
+/// Blatt über der App: Rechner hinzufügen, Kopplung bestätigen oder Neues anlegen.
 /// Ein gemeinsames Blatt, damit der Wechsel von „hinzufügen“ zu „koppeln“ sauber klappt.
 enum RootSheet: Identifiable, Equatable {
     case add
     case pair(PairLink)
+    case new(NewKind?, projectId: String?)
 
     var id: String {
         switch self {
         case .add: return "add"
         case .pair(let l): return "pair-" + l.box + l.token
+        case .new: return "new"
         }
     }
 }
@@ -46,11 +60,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var statusError: String?
     @Published private(set) var pending: [PendingOrder] = []
     @Published var toast: Toast?
-    @Published var tab: AppTab = .sessions
-    @Published var focusSessionId: String?
+    @Published var tab: AppTab = .now
+    @Published var nowPath: [Route] = []
+    @Published var projectsPath: [Route] = []
+    @Published var tasksPath: [Route] = []
     @Published var sheet: RootSheet?
     @Published var drafts: [String: String] = [:]
-    @Published var expandedReplies: Set<String> = []
+    /// Ausgeblendete Sitzungen je Rechner: box → (Sitzungs-id → lastActivity beim Ausblenden)
+    @Published private(set) var dismissedByBox: [String: [String: Double]] = [:]
 
     /// Schlüssel dieser Installation (nil nur, wenn der Schlüsselbund versagt)
     let key: P256.KeyAgreement.PrivateKey?
@@ -61,6 +78,7 @@ final class AppModel: ObservableObject {
     private var toastTask: Task<Void, Never>?
     private let pendingKey = "pending.v1"
     private let currentKey = "current.v1"
+    private let dismissedKey = "dismissed.v1"
 
     init() {
         key = DeviceKey.load(create: true)
@@ -70,6 +88,10 @@ final class AppModel: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: pendingKey),
            let list = try? JSONDecoder().decode([PendingOrder].self, from: data) {
             pending = list
+        }
+        if let data = UserDefaults.standard.data(forKey: dismissedKey),
+           let map = try? JSONDecoder().decode([String: [String: Double]].self, from: data) {
+            dismissedByBox = map
         }
         #if DEBUG
         // Nur Entwicklung: Kopplungs-Link per Startargument, z. B. im Simulator
@@ -81,11 +103,68 @@ final class AppModel: ObservableObject {
                 sheet = .pair(link)
             }
         }
+        // Startansicht für Bildschirmfotos: -debugTab projects|tasks|more, -debugRoute finished|project:<id>|session:<id>
+        switch UserDefaults.standard.string(forKey: "debugTab") {
+        case "projects": tab = .projects
+        case "tasks": tab = .tasks
+        case "more": tab = .more
+        default: break
+        }
+        if UserDefaults.standard.string(forKey: "debugTab") != nil || UserDefaults.standard.string(forKey: "debugRoute") != nil {
+            Task { await fetchStatus() }
+        }
+        if let r = UserDefaults.standard.string(forKey: "debugRoute") {
+            let route: Route? = r == "finished" ? .finished(projectId: nil)
+                : r.hasPrefix("project:") ? .project(String(r.dropFirst(8)))
+                : r.hasPrefix("session:") ? .session(String(r.dropFirst(8))) : nil
+            if let route {
+                switch tab {
+                case .projects: projectsPath = [route]
+                case .tasks: tasksPath = [route]
+                default: nowPath = [route]
+                }
+            }
+        }
         #endif
     }
 
     var current: Computer? { computers.first { $0.box == currentBox } }
     var deviceId: String? { key.map { CockpitCrypto.deviceId($0.publicKey) } }
+
+    /// Stand samt Ausblendungen des gewählten Rechners (nil, solange kein Stand da ist).
+    var board: Board? {
+        status.map { Board(status: $0, dismissed: dismissedByBox[currentBox ?? ""] ?? [:]) }
+    }
+
+    // MARK: - Ausblenden („Erledigt“ am Handy)
+
+    /// Sitzung aus der Übersicht nehmen, bis sich in ihr wieder etwas tut. Am Rechner ändert sich nichts.
+    func dismiss(_ s: Session) {
+        guard let box = currentBox else { return }
+        dismissedByBox[box, default: [:]][s.id] = s.lastActivity
+        persistDismissed()
+    }
+
+    func restore(_ s: Session) {
+        guard let box = currentBox else { return }
+        dismissedByBox[box]?[s.id] = nil
+        persistDismissed()
+    }
+
+    /// Einträge zu Sitzungen, die es nicht mehr gibt, verwerfen (Speicher bleibt klein).
+    private func pruneDismissed(_ s: CockpitStatus, box: String) {
+        guard let map = dismissedByBox[box], !map.isEmpty else { return }
+        let ids = Set(s.sessions.map(\.id))
+        let kept = map.filter { ids.contains($0.key) }
+        if kept.count != map.count {
+            dismissedByBox[box] = kept.isEmpty ? nil : kept
+            persistDismissed()
+        }
+    }
+
+    private func persistDismissed() {
+        if let data = try? JSONEncoder().encode(dismissedByBox) { UserDefaults.standard.set(data, forKey: dismissedKey) }
+    }
 
     // MARK: - Speichern
 
@@ -210,6 +289,7 @@ final class AppModel: ObservableObject {
                 await syncPush()
             }
             reportResults(s, box: pc.box)
+            pruneDismissed(s, box: pc.box)
         } catch let e as RelayError {
             guard currentBox == pc.box else { return }
             if e.status == 404 {
@@ -252,6 +332,10 @@ final class AppModel: ObservableObject {
         currentBox = box
         status = nil
         statusError = nil
+        // Ziele des anderen Rechners gelten hier nicht
+        nowPath = []
+        projectsPath = []
+        tasksPath = []
         persist()
         Task { await fetchStatus() }
     }
@@ -287,6 +371,8 @@ final class AppModel: ObservableObject {
         }
         computers.removeAll { $0.box == pc.box }
         pending.removeAll { $0.box == pc.box }
+        dismissedByBox[pc.box] = nil
+        persistDismissed()
         if currentBox == pc.box {
             currentBox = computers.first?.box
             status = nil
@@ -307,8 +393,19 @@ final class AppModel: ObservableObject {
     /// Tippen auf eine Mitteilung: Rechner wählen und Sitzung zeigen.
     func openFromNotification(box: String?, sessionId: String?) {
         if let box { select(box) }
-        tab = .sessions
-        focusSessionId = sessionId
+        sheet = nil
+        tab = .now
+        nowPath = sessionId.map { [.session($0)] } ?? []
+    }
+
+    /// Zu einer Sitzung springen (aus Aufgaben, Projekten …), im aktuellen Tab.
+    func open(_ route: Route) {
+        switch tab {
+        case .now: nowPath.append(route)
+        case .projects: projectsPath.append(route)
+        case .tasks: tasksPath.append(route)
+        case .more: tab = .now; nowPath = [route]
+        }
     }
 
     // MARK: - Push

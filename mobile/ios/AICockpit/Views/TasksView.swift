@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// Kanban-Aufgaben, gruppiert wie die Spalten der Web-App.
+/// Kanban-Aufgaben, gruppiert wie die Spalten am Rechner. Erledigte stehen hinter einer eigenen Zeile.
 struct TasksView: View {
     @EnvironmentObject private var model: AppModel
+    /// Projektfilter ("" = alle); bleibt beim nächsten Start erhalten
+    @AppStorage("tasks.project") private var filter = ""
 
     var body: some View {
         List {
@@ -10,44 +12,112 @@ struct TasksView: View {
                 Section { StatusHint() }
             }
             PendingSection()
-            if let status = model.status {
-                if status.tasks.isEmpty {
+            if let st = model.status {
+                let pid: String? = filter.isEmpty || st.project(filter) == nil ? nil : filter
+                let tasks = st.tasks.filter { pid == nil || $0.projectId == pid }
+                let open = tasks.filter { st.column(of: $0) != "Erledigt" }
+                let done = tasks.count - open.count
+
+                Section {
+                    projectPicker(st, selected: pid)
+                }
+                if open.isEmpty {
                     Section {
-                        Text("Noch keine Aufgaben.")
+                        Text(done > 0 ? "Alle Aufgaben erledigt." : "Noch keine Aufgaben.")
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 20)
+                            .padding(.vertical, 16)
                     }
                 }
-                ForEach(CockpitStatus.columns, id: \.self) { col in
-                    let items = status.tasks.filter { status.column(of: $0) == col }
+                ForEach(CockpitStatus.columns.filter { $0 != "Erledigt" }, id: \.self) { col in
+                    let items = open.filter { st.column(of: $0) == col }
                     if !items.isEmpty {
-                        Section("\(col) (\(items.count))") {
-                            ForEach(items.prefix(col == "Erledigt" ? 10 : 100)) { t in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(t.title)
-                                    Text(status.projectPath(t.projectId)).font(.footnote).foregroundStyle(.secondary)
-                                }
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    // Aufgabe mit Sitzung → zur Sitzung springen
-                                    guard let sid = t.sessionId, status.sessions.contains(where: { $0.id == sid }) else { return }
-                                    model.tab = .sessions
-                                    model.focusSessionId = sid
-                                }
+                        Section {
+                            ForEach(items) { t in TaskRow(task: t, status: st, showsProject: pid == nil) }
+                        } header: {
+                            HStack(spacing: 6) {
+                                Circle().fill(Theme.columnColor(col)).frame(width: 8, height: 8)
+                                Text("\(col) (\(items.count))")
                             }
                         }
                     }
                 }
-            }
-            Section {
-                Button {
-                    model.tab = .new
-                } label: {
-                    Label("Neue Aufgabe", systemImage: "plus")
+                if done > 0 {
+                    Section {
+                        NavigationLink(value: Route.doneTasks(projectId: pid)) {
+                            Label("Erledigt", systemImage: "checkmark.circle").badge(done)
+                        }
+                    }
                 }
             }
         }
+        .refreshable { await model.fetchStatus() }
+    }
+
+    /// Zur Wahl stehen Projekte mit Aufgaben (und das gewählte, auch wenn es keine mehr hat).
+    private func projectPicker(_ st: CockpitStatus, selected: String?) -> some View {
+        let withTasks = Set(st.tasks.map(\.projectId))
+        let projects = st.projects.filter { withTasks.contains($0.id) || $0.id == selected }
+        return Picker(selection: $filter) {
+            Text("Alle Projekte").tag("")
+            ForEach(projects) { p in Text(p.path).tag(p.id) }
+        } label: {
+            Label("Projekt", systemImage: "line.3.horizontal.decrease.circle")
+        }
+        .pickerStyle(.menu)
+        .onAppear { if selected == nil { filter = "" } }
+    }
+}
+
+/// Aufgabenzeile; mit Sitzung führt sie dorthin.
+struct TaskRow: View {
+    let task: CockpitTask
+    let status: CockpitStatus
+    var showsProject = true
+
+    var body: some View {
+        let col = status.column(of: task)
+        let session = task.sessionId.flatMap { status.session($0) }
+        let label = VStack(alignment: .leading, spacing: 2) {
+            Text(task.title).lineLimit(2)
+            let sub = [showsProject ? status.projectPath(task.projectId) : nil,
+                       col == "Prüfen" && session == nil && task.state == "started" ? "Sitzung beendet" : nil,
+                       task.merged ? "zusammengeführt" : nil]
+                .compactMap { $0 }
+            if !sub.isEmpty {
+                Text(sub.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        if let session {
+            NavigationLink(value: Route.session(session.id)) { label }
+        } else {
+            label
+        }
+    }
+}
+
+/// Erledigte Aufgaben (am Rechner höchstens die letzten 30).
+struct DoneTasksView: View {
+    @EnvironmentObject private var model: AppModel
+    let projectId: String?
+
+    var body: some View {
+        List {
+            if let st = model.status {
+                let done = st.tasks.filter {
+                    (projectId == nil || $0.projectId == projectId) && st.column(of: $0) == "Erledigt"
+                }
+                if done.isEmpty { Text("Keine.").foregroundStyle(.secondary) }
+                Section {
+                    ForEach(done.reversed()) { t in TaskRow(task: t, status: st, showsProject: projectId == nil) }
+                } footer: {
+                    if !done.isEmpty { Text("Der Rechner schickt die letzten 30 erledigten Aufgaben.") }
+                }
+            } else {
+                StatusHint()
+            }
+        }
+        .navigationTitle("Erledigte Aufgaben")
         .refreshable { await model.fetchStatus() }
     }
 }

@@ -1,51 +1,136 @@
 import SwiftUI
 
-struct SessionsView: View {
+/// „Jetzt“: nur, was gerade zählt – Rückfragen, fertige Sitzungen, laufende. Ruhendes und Erledigtes dahinter.
+struct NowView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var query = ""
 
     var body: some View {
-        ScrollViewReader { proxy in
-            List {
-                if model.statusError != nil || model.status == nil {
-                    Section { StatusHint() }
+        List {
+            if model.statusError != nil || model.status == nil {
+                Section { StatusHint() }
+            }
+            PendingSection()
+            if let board = model.board {
+                if query.isEmpty { overview(board) } else { results(board) }
+            }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: "Sitzung oder Projekt suchen")
+        .refreshable { await model.fetchStatus() }
+    }
+
+    @ViewBuilder
+    private func overview(_ board: Board) -> some View {
+        let active = board.sessions(in: [.question, .review, .working])
+        let restCount = board.sessions(in: [.idle, .done]).count
+        if active.isEmpty {
+            Section {
+                VStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle").font(.largeTitle).foregroundStyle(Theme.green)
+                    Text("Nichts zu tun").font(.headline)
+                    Text("Keine Rückfragen und nichts Neues. Über „+“ startest du eine Aufgabe oder Sitzung.")
+                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
-                PendingSection()
-                if let status = model.status {
-                    let list = status.sortedSessions
-                    if list.isEmpty {
-                        Section {
-                            Text("Keine laufenden Sitzungen. Starte eine unter „Neu“.")
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 20)
-                        }
-                    }
-                    ForEach(list) { s in
-                        Section {
-                            SessionCard(session: s, projectPath: status.projectPath(s.projectId))
-                        }
-                        .id(s.id)
-                        .listRowBackground(model.focusSessionId == s.id ? Theme.accent.opacity(0.15) : nil)
-                    }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+            }
+        }
+        ForEach([Bucket.question, .review, .working], id: \.self) { b in
+            let list = active.filter { board.bucket($0) == b }
+            if !list.isEmpty {
+                Section {
+                    ForEach(list) { s in SessionRow(session: s, board: board) }
+                } header: {
+                    BucketHeader(bucket: b, count: list.count)
+                } footer: {
+                    if b == .review { Text("Nach links wischen: als erledigt ausblenden.") }
                 }
             }
-            .listSectionSpacing(.compact)
-            .refreshable { await model.fetchStatus() }
-            .scrollDismissesKeyboard(.interactively)
-            .onChange(of: model.focusSessionId) { _, id in scroll(proxy, to: id) }
-            .onChange(of: model.status?.sessions.count) { _, _ in scroll(proxy, to: model.focusSessionId) }
-            .onAppear { scroll(proxy, to: model.focusSessionId) }
+        }
+        if restCount > 0 {
+            Section {
+                NavigationLink(value: Route.finished(projectId: nil)) {
+                    Label("Erledigt & ruhend", systemImage: "archivebox")
+                        .badge(restCount)
+                }
+            }
         }
     }
 
-    private func scroll(_ proxy: ScrollViewProxy, to id: String?) {
-        guard let id, model.status?.sessions.contains(where: { $0.id == id }) == true else { return }
-        withAnimation { proxy.scrollTo(id, anchor: .top) }
-        // Hervorhebung nach kurzer Zeit wieder entfernen
-        Task {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            if model.focusSessionId == id { model.focusSessionId = nil }
+    /// Suche über alle Sitzungen (auch erledigte) und Projekte.
+    @ViewBuilder
+    private func results(_ board: Board) -> some View {
+        let st = board.status
+        let projects = st.projects.filter { Overview.matches(query, [$0.path]) }
+        let sessions = board.sessions().filter {
+            Overview.matches(query, [$0.title, st.projectPath($0.projectId), $0.reply ?? ""])
         }
+        if !projects.isEmpty {
+            Section("Projekte") {
+                ForEach(projects.prefix(20)) { p in ProjectRow(project: p, board: board) }
+            }
+        }
+        if !sessions.isEmpty {
+            Section("Sitzungen") {
+                ForEach(sessions.prefix(50)) { s in SessionRow(session: s, board: board, showsBucket: true) }
+            }
+        }
+        if projects.isEmpty && sessions.isEmpty {
+            Section { Text("Nichts gefunden.").foregroundStyle(.secondary) }
+        }
+    }
+}
+
+struct BucketHeader: View {
+    let bucket: Bucket
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(Theme.bucketColor(bucket)).frame(width: 8, height: 8)
+            Text("\(bucket.title) (\(count))")
+        }
+    }
+}
+
+/// Ruhende und erledigte Sitzungen, optional nur eines Projekts.
+struct FinishedSessionsView: View {
+    @EnvironmentObject private var model: AppModel
+    let projectId: String?
+
+    var body: some View {
+        List {
+            if let board = model.board {
+                let idle = board.sessions(projectId: projectId, in: [.idle])
+                let done = board.sessions(projectId: projectId, in: [.done])
+                if idle.isEmpty && done.isEmpty {
+                    Text("Keine.").foregroundStyle(.secondary)
+                }
+                if !idle.isEmpty {
+                    Section {
+                        ForEach(idle) { s in SessionRow(session: s, board: board, showsProject: projectId == nil) }
+                    } header: {
+                        BucketHeader(bucket: .idle, count: idle.count)
+                    } footer: {
+                        Text("Fertig, aber seit über einem Tag unverändert, und Terminals.")
+                    }
+                }
+                if !done.isEmpty {
+                    Section {
+                        ForEach(done) { s in SessionRow(session: s, board: board, showsProject: projectId == nil) }
+                    } header: {
+                        BucketHeader(bucket: .done, count: done.count)
+                    } footer: {
+                        Text("Beendet, Aufgabe erledigt oder hier ausgeblendet. Ausgeblendete kommen zurück, sobald sich in der Sitzung etwas tut.")
+                    }
+                }
+            } else {
+                StatusHint()
+            }
+        }
+        .navigationTitle("Erledigt & ruhend")
+        .refreshable { await model.fetchStatus() }
     }
 }
 
@@ -72,96 +157,208 @@ struct PendingSection: View {
     }
 }
 
-struct SessionCard: View {
+/// Kompakte Zeile: Titel, Projekt, Zeit und eine Zeile Inhalt (Frage oder Ende der Antwort). Tippen öffnet die Sitzung.
+struct SessionRow: View {
     @EnvironmentObject private var model: AppModel
     let session: Session
-    let projectPath: String
-    @State private var sending = false
-
-    private let shortLength = 320
+    let board: Board
+    var showsProject = true
+    var showsBucket = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(session.title).font(.headline)
-                    Text([projectPath, TimeText.ago(session.lastActivity)].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(.secondary)
+        let bucket = board.bucket(session)
+        NavigationLink(value: Route.session(session.id)) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: Theme.bucketSymbol(bucket, session: session))
+                    .font(.body)
+                    .foregroundStyle(Theme.bucketColor(bucket))
+                    .frame(width: 22)
+                    .padding(.top, 1)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(session.title).font(.body.weight(.medium)).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(TimeText.short(session.lastActivity)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if showsProject || showsBucket {
+                        Text(subline(bucket)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    if let line = preview {
+                        Text(line)
+                            .font(.subheadline)
+                            .foregroundStyle(bucket == .question ? Theme.orange : .secondary)
+                            .lineLimit(2)
+                    }
                 }
-                Spacer(minLength: 0)
-                StatusPill(session: session)
             }
-
-            ForEach(Array(session.questions.enumerated()), id: \.offset) { _, q in
-                QuestionView(question: q)
-            }
-
-            if let reply = session.reply { replyView(reply) }
-
-            if session.canSend { sendField }
+            .padding(.vertical, 2)
         }
-        .padding(.vertical, 4)
-    }
-
-    // Eingeklappt das Ende zeigen: Dort steht meist das Ergebnis oder Claudes Frage.
-    private func replyView(_ reply: String) -> some View {
-        let long = reply.count > shortLength
-        let open = model.expandedReplies.contains(session.id)
-        let shown: String = {
-            guard long && !open else { return reply }
-            var tail = String(reply.suffix(shortLength))
-            if let sp = tail.firstIndex(where: { $0.isWhitespace }) { tail = String(tail[tail.index(after: sp)...]) }
-            return "… " + tail
-        }()
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(shown)
-                .font(.subheadline)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if long {
-                Text(open ? "Weniger zeigen" : "Ganze Antwort zeigen")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Theme.accent)
+        .swipeActions(edge: .trailing) {
+            if board.isDismissed(session) {
+                Button { model.restore(session) } label: { Label("Einblenden", systemImage: "arrow.uturn.backward") }
+                    .tint(Theme.blue)
+            } else if bucket != .done && bucket != .question {
+                Button { model.dismiss(session) } label: { Label("Erledigt", systemImage: "checkmark") }
+                    .tint(Theme.green)
             }
         }
-        .padding(10)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .contentShape(Rectangle())
-        .onTapGesture {
-            guard long else { return }
-            if open { model.expandedReplies.remove(session.id) } else { model.expandedReplies.insert(session.id) }
+    }
+
+    private func subline(_ bucket: Bucket) -> String {
+        var parts: [String] = []
+        if showsProject { parts.append(board.status.projectPath(session.projectId)) }
+        if showsBucket { parts.append(SessionStatus.label(session)) }
+        return parts.joined(separator: " · ")
+    }
+
+    private var preview: String? {
+        if let q = session.questions.first { return q.question.isEmpty ? q.header : q.question }
+        guard let r = session.reply else { return nil }
+        // Ende der Antwort: Dort steht meist das Ergebnis oder die Frage
+        // Markdown-Zeichen am Zeilenanfang (Listen, Überschriften, Zitate) weglassen
+        let lines = r.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-*#> \t")) }
+            .filter { !$0.isEmpty }
+        return lines.suffix(2).joined(separator: " ")
+    }
+}
+
+/// Eine Sitzung im Ganzen: Rückfrage, letzte Antwort, Antwortfeld unten.
+struct SessionDetailView: View {
+    @EnvironmentObject private var model: AppModel
+    let sessionId: String
+    @State private var sending = false
+    @FocusState private var fieldFocused: Bool
+
+    var body: some View {
+        Group {
+            if let board = model.board, let s = board.status.session(sessionId) {
+                content(s, board)
+            } else if model.status == nil {
+                StatusHint().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ContentUnavailableView("Sitzung nicht mehr da", systemImage: "terminal",
+                                       description: Text("Sie wurde am Rechner geschlossen oder archiviert."))
+            }
         }
-        .accessibilityHint(long ? "Tippen für die ganze Antwort" : "")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var draft: Binding<String> {
-        Binding(get: { model.drafts[session.id] ?? "" }, set: { model.drafts[session.id] = $0 })
+    private func content(_ s: Session, _ board: Board) -> some View {
+        let bucket = board.bucket(s)
+        let task = board.task(for: s)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(s.title).font(.title3.weight(.semibold))
+                    HStack(spacing: 8) {
+                        StatusPill(session: s)
+                        Text(TimeText.ago(s.lastActivity)).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if board.status.project(s.projectId) != nil {
+                        Button { model.open(.project(s.projectId)) } label: {
+                            Label(board.status.projectPath(s.projectId), systemImage: "folder")
+                                .font(.subheadline)
+                        }
+                    } else {
+                        Label(board.status.projectPath(s.projectId), systemImage: "folder")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if let task {
+                        Label("Aufgabe: \(task.title) · \(board.status.column(of: task))", systemImage: "rectangle.split.3x1")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+
+                ForEach(Array(s.questions.enumerated()), id: \.offset) { _, q in
+                    QuestionView(question: q)
+                }
+
+                if let reply = s.reply {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("LETZTE ANTWORT").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        ReplyText(text: reply)
+                    }
+                } else if s.questions.isEmpty {
+                    Text(s.agent == "shell" ? "Terminal – Inhalt nur am Rechner." : "Noch keine Antwort.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding()
+            .frame(maxWidth: 720, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await model.fetchStatus() }
+        .safeAreaInset(edge: .bottom) {
+            if s.canSend { sendBar(s) }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                if board.isDismissed(s) {
+                    Button("Einblenden") { model.restore(s) }
+                } else if bucket != .done && bucket != .question {
+                    Button("Erledigt") { model.dismiss(s) }
+                }
+            }
+        }
     }
 
-    private var sendField: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField(session.status == "waiting" ? "Antwort an Claude …" : "Nachricht (wartet, bis Claude fertig ist) …",
-                      text: draft, axis: .vertical)
+    private func draft(_ id: String) -> Binding<String> {
+        Binding(get: { model.drafts[id] ?? "" }, set: { model.drafts[id] = $0 })
+    }
+
+    private func sendBar(_ s: Session) -> some View {
+        let text = draft(s.id)
+        let empty = text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return HStack(alignment: .bottom, spacing: 8) {
+            TextField(s.status == "waiting" ? "Antwort an Claude …" : "Nachricht (wartet, bis Claude fertig ist) …",
+                      text: text, axis: .vertical)
                 .lineLimit(1...6)
-                .padding(.vertical, 8)
-                .padding(.horizontal, 10)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .focused($fieldFocused)
+                .padding(.vertical, 9)
+                .padding(.horizontal, 12)
+                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             Button {
-                let text = draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { return }
+                let t = text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !t.isEmpty else { return }
                 sending = true
                 Task {
-                    _ = await model.send(text: text, to: session)
+                    if await model.send(text: t, to: s) { fieldFocused = false }
                     sending = false
                 }
             } label: {
-                if sending { ProgressView().tint(Theme.onAccent) } else { Image(systemName: "arrow.up") }
+                Group {
+                    if sending { ProgressView().tint(Theme.onAccent) } else { Image(systemName: "arrow.up").font(.body.weight(.bold)) }
+                }
+                .frame(width: 38, height: 38)
+                .foregroundStyle(Theme.onAccent)
+                .background(Theme.accent, in: Circle())
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .frame(width: 52)
-            .disabled(sending || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(sending || empty)
+            .opacity(sending || empty ? 0.5 : 1)
             .accessibilityLabel("Senden")
         }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+}
+
+/// Antworttext mit einfachem Markdown (fett, kursiv, Code, Links); Zeilenumbrüche bleiben.
+struct ReplyText: View {
+    let text: String
+
+    var body: some View {
+        let attributed = (try? AttributedString(markdown: text,
+                                                 options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(text)
+        Text(attributed)
+            .font(.subheadline)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -177,7 +374,7 @@ struct QuestionView: View {
             Text(question.question).font(.subheadline.weight(.semibold))
             ForEach(Array(question.options.enumerated()), id: \.offset) { _, o in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: question.multiSelectSymbol).font(.caption2)
+                    Image(systemName: question.multiSelect ? "square" : "circle").font(.caption2)
                     Text(o.description.isEmpty ? o.label : "\(o.label) – \(o.description)")
                 }
                 .font(.subheadline)
@@ -192,8 +389,4 @@ struct QuestionView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
-}
-
-private extension Question {
-    var multiSelectSymbol: String { multiSelect ? "square" : "circle" }
 }

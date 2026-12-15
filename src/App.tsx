@@ -24,7 +24,7 @@ import { SettingsDialog } from "./SettingsDialog";
 import { onStatusChange, rememberStatuses } from "./notify";
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivePanel } from "./ArchivePanel";
-import { KanbanBoard, KanbanLayout, loadKanbanLayout, saveKanbanLayout } from "./KanbanBoard";
+import { KanbanBoard, KanbanLayout, loadKanbanLayout, loadShowArchived, saveKanbanLayout, saveShowArchived } from "./KanbanBoard";
 import { SessionTitle } from "./SessionTitle";
 import { UpdateDialog } from "./UpdateDialog";
 import { useUpdate } from "./update";
@@ -104,6 +104,13 @@ export default function App() {
   const [views, setViews] = useState<Record<string, ViewMode>>(loadViews);
   /** Kanban als Säulen (nebeneinander) oder Balken (untereinander) – gilt für alle Boards */
   const [kanbanLayout, setKanbanLayoutState] = useState<KanbanLayout>(loadKanbanLayout);
+  /** Filter „Archiv“: archivierte Aufgaben in den Boards zeigen – gilt für alle Boards */
+  const [showArchived, setShowArchivedState] = useState(loadShowArchived);
+  const toggleShowArchived = () =>
+    setShowArchivedState((v) => {
+      saveShowArchived(!v);
+      return !v;
+    });
   const setKanbanLayout = (l: KanbanLayout) => {
     setKanbanLayoutState(l);
     saveKanbanLayout(l);
@@ -652,6 +659,22 @@ export default function App() {
     </div>
   );
 
+  /** Filter „Archiv“ im Kanban: archivierte Aufgaben ein-/ausblenden (Zahl = archivierte im Board) */
+  const archiveToggle = (project: TreeNode | null) => {
+    const n = tasks.filter((t) => t.archived && (!project || t.projectId === project.id)).length;
+    if (!n && !showArchived) return null;
+    return (
+      <button
+        className={"small-toggle" + (showArchived ? " on" : "")}
+        aria-pressed={showArchived}
+        title={showArchived ? "Archivierte Aufgaben ausblenden" : "Archivierte Aufgaben anzeigen"}
+        onClick={toggleShowArchived}
+      >
+        <Icon name="archive" /> Archiv{n ? ` ${n}` : ""}
+      </button>
+    );
+  };
+
   /** Farbstreifen links an Sitzungs-/Archivzeilen, wenn das Projekt eine Farbe hat. */
   const colorStyle = (projectId: string) => {
     const c = effectiveColor(nodes, projectId);
@@ -832,9 +855,11 @@ export default function App() {
             <h2>Alle Aufgaben und Sitzungen</h2>
             {viewToggle(null)}
             {layoutToggle}
+            {archiveToggle(null)}
           </div>
           <KanbanBoard
             layout={kanbanLayout}
+            showArchived={showArchived}
             project={null}
             tasks={tasks}
             sessions={sessions}
@@ -852,9 +877,11 @@ export default function App() {
             </h2>
             {viewToggle(selected)}
             {layoutToggle}
+            {archiveToggle(selected)}
           </div>
           <KanbanBoard
             layout={kanbanLayout}
+            showArchived={showArchived}
             project={selected}
             tasks={tasks.filter((t) => t.projectId === selected.id)}
             sessions={sessions}
