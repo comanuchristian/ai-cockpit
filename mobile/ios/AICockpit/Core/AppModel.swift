@@ -230,6 +230,34 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Auftrag an den gewählten Rechner mit Rückmeldung als Meldung.
+    private func order(_ fields: [String: Any], label: String) async -> Bool {
+        guard let pc = current else { return false }
+        do {
+            try await sendOrder(to: pc, fields, label: label)
+            show("Verschlüsselt verschickt.")
+            return true
+        } catch {
+            show("Senden fehlgeschlagen: \(error.localizedDescription)", error: true)
+            return false
+        }
+    }
+
+    /// Sitzung am Rechner archivieren (Prozess endet, Gespräch bleibt im Archiv des Cockpits).
+    func archive(_ s: Session) async -> Bool {
+        await order(["type": "archive", "sessionId": s.id], label: "Archivieren: \(s.title)")
+    }
+
+    func markDone(_ t: CockpitTask) async -> Bool {
+        await order(["type": "taskDone", "taskId": t.id], label: "Erledigt: \(t.title)")
+    }
+
+    /// Rückfrage beantworten: je Frage die gewählten Options-Indizes (Reihenfolge wie im Stand).
+    func answer(_ s: Session, _ answers: [[Int]]) async -> Bool {
+        await order(["type": "answer", "sessionId": s.id, "questions": s.questions.map(\.question), "answers": answers],
+                    label: "Antwort: \(s.title)")
+    }
+
     func createTask(projectId: String, title: String, description: String, start: Bool) async -> Bool {
         guard let pc = current else { return false }
         do {

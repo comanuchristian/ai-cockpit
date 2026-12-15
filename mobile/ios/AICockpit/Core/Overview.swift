@@ -36,7 +36,7 @@ enum Overview {
     static func bucket(_ s: Session, task: CockpitTask?, dismissedAt: Double?, now: Double) -> Bucket {
         if s.status == "needs_input" { return .question } // Rückfragen nie verstecken
         if s.status == "exited" { return .done }
-        if let t = task, t.state == "done" || t.merged { return .done }
+        if let t = task, t.isDone { return .done }
         if let d = dismissedAt, d >= s.lastActivity { return .done }
         if s.agent == "shell" { return .idle }
         switch s.status {
@@ -87,7 +87,7 @@ struct Board {
     }
 
     func task(for s: Session) -> CockpitTask? {
-        status.tasks.first { $0.sessionId == s.id }
+        status.allTasks.first { $0.sessionId == s.id }
     }
 
     func bucket(_ s: Session) -> Bucket {

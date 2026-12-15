@@ -1,8 +1,9 @@
 # AI-Cockpit für Android
 
 Native Fernbedienung (Kotlin, Jetpack Compose, Material 3) für das AI-Cockpit auf dem Rechner.
-Gleicher Funktionsumfang wie die Web-App (`relay/public/`): Sitzungen ansehen und beantworten,
-Kanban-Aufgaben und neue Sitzungen anlegen, mehrere gekoppelte Rechner, Push-Mitteilungen.
+Gleicher Aufbau wie die iPhone-App: „Jetzt“ (was braucht mich), Projekte, Aufgaben, Mehr; Neues über „+“.
+Sitzungen ansehen und beantworten (auch Auswahl-Rückfragen), archivieren, am Gerät ausblenden,
+Kanban-Aufgaben anlegen und als erledigt markieren, mehrere gekoppelte Rechner, Push-Mitteilungen.
 Verbindliches Protokoll: [`../PROTOKOLL.md`](../PROTOKOLL.md). Paket: `de.comanu.aicockpit`.
 
 ## Aufbau
@@ -13,8 +14,13 @@ Verbindliches Protokoll: [`../PROTOKOLL.md`](../PROTOKOLL.md). Paket: `de.comanu
 | `core/Storage.kt` | Schlüsselpaar (privat eingepackt mit AndroidKeyStore-Schlüssel), gekoppelte Rechner, offene Aufträge |
 | `core/Relay.kt` | HTTP zum Relay (OkHttp): Auftrag ablegen, Stand lesen |
 | `core/Push.kt` | Firebase Cloud Messaging: Token an alle Rechner melden, Daten-Nachricht entschlüsseln und anzeigen |
-| `core/Logic.kt`, `core/Models.kt` | Kopplungs-Link, Aufträge, Stand (tolerant gegen unbekannte Felder), Anzeige-Logik |
-| `AppViewModel.kt`, `MainActivity.kt`, `ui/` | Oberfläche: Sitzungen, Aufgaben, Neu, Mehr; QR-Scan, App Link |
+| `core/Logic.kt`, `core/Models.kt` | Kopplungs-Link, Aufträge (auch `archive`, `taskDone`, `answer`), Stand (tolerant gegen unbekannte Felder), Kanban-Spalten |
+| `core/Overview.kt` | Ordnen wie in PROTOKOLL.md („Ordnen in den Apps“): Sitzung → Rückfrage/Fertig/Arbeitet/Ruht/Erledigt, Ausblenden, Projekte nach Ordnern, Suche |
+| `AppViewModel.kt`, `MainActivity.kt` | Zustand: Bereiche mit eigenem Verlauf (Zurück-Taste), Ausblendungen je Rechner, Aufträge; QR-Scan, App Link |
+| `ui/Screens.kt` | Rahmen: Kopfzeile mit „+“ (Blatt „Neu“), Bereiche Jetzt · Projekte · Aufgaben · Mehr, Koppeln |
+| `ui/SessionScreens.kt` | „Jetzt“, „Erledigt & ruhend“, Sitzungsdetail (Rückfrage beantworten, Archivieren, Antwortfeld) |
+| `ui/ProjectScreens.kt`, `ui/TaskScreens.kt` | Projekte (Aktiv, Ordner, Projektseite) und Aufgaben (Spalten, Filter, Erledigte) |
+| `ui/Components.kt`, `ui/Theme.kt` | Gemeinsame Bausteine, Farben |
 
 ## Bauen und testen
 

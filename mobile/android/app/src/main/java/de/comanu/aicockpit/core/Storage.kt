@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -75,6 +77,7 @@ class Store(context: Context) {
     private val prefs = context.getSharedPreferences("aic.data", Context.MODE_PRIVATE)
     private val computerList = ListSerializer(Computer.serializer())
     private val pendingList = ListSerializer(PendingOrder.serializer())
+    private val dismissedMap = MapSerializer(String.serializer(), MapSerializer(String.serializer(), Long.serializer()))
 
     var computers: List<Computer>
         get() = prefs.getString("computers", null)?.let { runCatching { lenientJson.decodeFromString(computerList, it) }.getOrNull() } ?: emptyList()
@@ -88,6 +91,16 @@ class Store(context: Context) {
         get() = prefs.getString("pending", null)?.let { runCatching { lenientJson.decodeFromString(pendingList, it) }.getOrNull() } ?: emptyList()
         set(v) = prefs.edit().putString("pending", lenientJson.encodeToString(pendingList, v.takeLast(20))).apply()
 
+    /** Am Gerät ausgeblendete Sitzungen je Rechner: box → (Sitzungs-id → lastActivity beim Ausblenden). */
+    var dismissed: Map<String, Map<String, Long>>
+        get() = prefs.getString("dismissed", null)?.let { runCatching { lenientJson.decodeFromString(dismissedMap, it) }.getOrNull() } ?: emptyMap()
+        set(v) = prefs.edit().putString("dismissed", lenientJson.encodeToString(dismissedMap, v)).apply()
+
+    /** Projektfilter im Bereich „Aufgaben“ ("" = alle). */
+    var taskFilter: String
+        get() = prefs.getString("taskFilter", "") ?: ""
+        set(v) = prefs.edit().putString("taskFilter", v).apply()
+
     var fcmToken: String
         get() = prefs.getString("fcmToken", "") ?: ""
         set(v) = prefs.edit().putString("fcmToken", v).apply()
@@ -97,6 +110,6 @@ class Store(context: Context) {
     }
 
     fun clearComputers() {
-        prefs.edit().remove("computers").remove("current").remove("pending").apply()
+        prefs.edit().remove("computers").remove("current").remove("pending").remove("dismissed").apply()
     }
 }

@@ -570,6 +570,14 @@ enum Order {
     Send { session_id: String, text: String },
     /// Nur Status anfordern (sorgt für einen frischen Upload)
     Ping {},
+    /// Sitzung archivieren (beendet den Prozess, Gespräch bleibt im Archiv des Cockpits)
+    Archive { session_id: String },
+    /// Kanban-Aufgabe als erledigt markieren
+    #[serde(rename = "taskDone")]
+    TaskDone { task_id: String },
+    /// Rückfrage (AskUserQuestion) beantworten: je Frage die gewählten Optionen (0-basiert).
+    /// `questions` = Fragetexte, wie das Handy sie sah – passen sie nicht mehr, wird nichts getippt.
+    Answer { session_id: String, questions: Vec<String>, answers: Vec<Vec<usize>> },
     /// Push-Mitteilungen ein- (Token) oder ausschalten (leeres Token)
     Push {
         platform: String,
@@ -709,6 +717,48 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
             let _ = app.emit("sessions-changed", ());
             notify(app, "Sitzung vom Smartphone", &format!("{} gestartet", info.title));
             Ok(format!("{} gestartet", info.title))
+        }
+        Order::Archive { session_id } => {
+            let (info, _) = state.sessions.meta(&session_id).ok_or("Sitzung nicht gefunden (schon beendet?)")?;
+            crate::reminders::archive_session(app.clone(), app.state::<AppState>(), session_id, Default::default())?;
+            let _ = app.emit("sessions-changed", ());
+            Ok(format!("„{}“ archiviert", short(&info.title, 60)))
+        }
+        Order::TaskDone { task_id } => {
+            let t = crate::tasks::set_state_blocking(app, &task_id, crate::tasks::TaskState::Done)?;
+            Ok(format!("Aufgabe „{}“ erledigt", short(&t.title, 60)))
+        }
+        Order::Answer { session_id, questions, answers } => {
+            let (info, _) = state.sessions.meta(&session_id).ok_or("Sitzung nicht gefunden (beendet?)")?;
+            if info.status != Status::NeedsInput || info.questions.is_empty() {
+                return Err("Die Rückfrage ist schon beantwortet.".into());
+            }
+            let keys = answer_keys(&info.questions, &questions, &answers)?;
+            // Dieselbe Rückfrage nur einmal beantworten (doppelt gesendet, zwei Geräte): sonst landen die
+            // Tasten der zweiten Antwort in der nächsten Frage oder im Eingabefeld.
+            {
+                static ANSWERED: Mutex<Vec<(String, Vec<String>, u64)>> = Mutex::new(Vec::new());
+                let mut done = ANSWERED.lock().unwrap_or_else(|e| e.into_inner());
+                let t = now();
+                done.retain(|(_, _, at)| *at + 600 > t);
+                if done.iter().any(|(id, q, _)| *id == session_id && *q == questions) {
+                    return Err("Diese Rückfrage wurde schon beantwortet.".into());
+                }
+                done.push((session_id.clone(), questions.clone(), t));
+            }
+            let sessions = state.sessions.clone();
+            let title = info.title.clone();
+            thread::spawn(move || {
+                // Einzeln mit Pause tippen, sonst verschluckt Claude Code Tasten beim Umschalten der Fragen
+                for k in keys {
+                    if sessions.meta(&session_id).map(|(i, _)| i.status) != Some(Status::NeedsInput) {
+                        return;
+                    }
+                    let _ = sessions.write(&session_id, k);
+                    thread::sleep(Duration::from_millis(400));
+                }
+            });
+            Ok(format!("Antwort an „{title}“ geschickt"))
         }
         Order::Send { session_id, text } => {
             check_len(&text)?;
@@ -982,6 +1032,46 @@ fn clean_text(text: &str) -> String {
 
 /// Text in die Sitzung schreiben, sobald Claude auf eine Eingabe wartet (höchstens 30 min).
 /// Mehrzeiliges als „Einfügen“ (Bracketed Paste), damit Zeilenumbrüche nicht vorzeitig abschicken.
+/// Tastenfolge für eine Antwort auf AskUserQuestion (geprüft mit Claude Code 2.1.347):
+/// je Frage die Ziffer der Option (Einfachauswahl springt damit weiter), bei Mehrfachauswahl Ziffern zum
+/// Umschalten und → zur nächsten Frage; am Ende Enter auf „Submit answers“ – außer bei genau einer
+/// Frage mit Einfachauswahl, die schon mit der Ziffer abgeschickt ist.
+fn answer_keys(
+    current: &[crate::sessions::Question],
+    seen: &[String],
+    answers: &[Vec<usize>],
+) -> Result<Vec<&'static str>, String> {
+    const DIGITS: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    if current.iter().map(|q| q.question.trim()).ne(seen.iter().map(|q| q.trim())) {
+        return Err("Die Rückfrage hat sich geändert – bitte neu ansehen.".into());
+    }
+    if answers.len() != current.len() {
+        return Err("Bitte jede Frage beantworten.".into());
+    }
+    let mut keys = vec![];
+    for (q, a) in current.iter().zip(answers) {
+        if a.is_empty() || a.iter().any(|&i| i >= q.options.len() || i >= DIGITS.len()) {
+            return Err(format!("Ungültige Auswahl bei „{}“", short(&q.question, 60)));
+        }
+        if q.multi_select {
+            let mut a = a.clone();
+            a.sort_unstable();
+            a.dedup();
+            keys.extend(a.iter().map(|&i| DIGITS[i]));
+            keys.push("\x1b[C");
+        } else {
+            if a.len() != 1 {
+                return Err(format!("Bei „{}“ geht nur eine Antwort", short(&q.question, 60)));
+            }
+            keys.push(DIGITS[a[0]]);
+        }
+    }
+    if current.len() > 1 || current[0].multi_select {
+        keys.push("\r");
+    }
+    Ok(keys)
+}
+
 fn send_when_ready(sessions: &crate::sessions::Sessions, id: &str, text: &str) {
     for _ in 0..3600 {
         match sessions.meta(id).map(|(i, _)| i.status) {
@@ -1060,6 +1150,8 @@ struct StatusTask {
     state: crate::tasks::TaskState,
     session_id: Option<String>,
     merged: bool,
+    /// Im Kanban archiviert (erledigt und weggeräumt) – die Apps blenden sie aus
+    archived: bool,
 }
 
 fn project_path(nodes: &[crate::store::Node], id: &str) -> String {
@@ -1176,6 +1268,7 @@ fn snapshot(app: &AppHandle) -> serde_json::Value {
             state: t.state,
             session_id: t.session_id.clone(),
             merged: t.merged,
+            archived: t.archived,
         })
         .collect();
     let tasks: Vec<StatusTask> = tasks.into_iter().rev().collect(); // wieder in der ursprünglichen Reihenfolge
@@ -1520,4 +1613,48 @@ mod tests {
     const FIXTURE_MAILBOX: &str = "PEaenWxYddN6Q_NT1PiOYfz4EsZu7jRXRlpAsNpBU-A";
     const FIXTURE_ENVELOPE: &str = r#"{"v":1,"dev":"hgma_Z-mzY_icCUo9Gop7w","salt":"r--oFVSXsWVqB9KSbaqfzQ","iv":"UwZ9d28A36qikqMC","ct":"OkxooLkxgfR85wDqaSlprM8K3GB-XlR7metmwqjkmZdPoP3pu3IT"}"#;
     const FIXTURE_MAILBOX_OF_TOKEN: &str = "PEaenWxYddN6Q_NT1PiOYfz4EsZu7jRXRlpAsNpBU-A";
+
+    #[test]
+    fn neue_auftraege_lesen() {
+        let m: Message = serde_json::from_str(r#"{"id":"a","ts":1,"type":"archive","sessionId":"s1"}"#).unwrap();
+        assert!(matches!(m.cmd, Order::Archive { ref session_id } if session_id == "s1"));
+        let m: Message = serde_json::from_str(r#"{"id":"b","ts":1,"type":"taskDone","taskId":"t1"}"#).unwrap();
+        assert!(matches!(m.cmd, Order::TaskDone { ref task_id } if task_id == "t1"));
+        let m: Message = serde_json::from_str(
+            r#"{"id":"c","ts":1,"type":"answer","sessionId":"s","questions":["Farbe?"],"answers":[[1]]}"#,
+        )
+        .unwrap();
+        assert!(matches!(m.cmd, Order::Answer { ref answers, .. } if answers == &vec![vec![1]]));
+    }
+
+    fn frage(q: &str, multi: bool, n: usize) -> crate::sessions::Question {
+        serde_json::from_value(serde_json::json!({
+            "question": q, "header": "", "multiSelect": multi,
+            "options": (0..n).map(|i| serde_json::json!({"label": format!("O{i}"), "description": ""})).collect::<Vec<_>>()
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn antwort_tastenfolge() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        // Eine Frage, Einfachauswahl: Ziffer schickt sofort ab
+        let one = vec![frage("Farbe?", false, 3)];
+        assert_eq!(answer_keys(&one, &s(&["Farbe?"]), &[vec![1]]).unwrap(), vec!["2"]);
+        // Eine Frage, Mehrfachauswahl: Ziffern, →, Enter
+        let multi = vec![frage("Extras?", true, 3)];
+        assert_eq!(answer_keys(&multi, &s(&["Extras?"]), &[vec![2, 0, 2]]).unwrap(), vec!["1", "3", "\x1b[C", "\r"]);
+        // Zwei Fragen: Ziffer (springt weiter), Ziffern + →, Enter auf „Submit answers“
+        let two = vec![frage("Farbe?", false, 3), frage("Extras?", true, 3)];
+        assert_eq!(
+            answer_keys(&two, &s(&["Farbe?", "Extras?"]), &[vec![1], vec![0, 2]]).unwrap(),
+            vec!["2", "1", "3", "\x1b[C", "\r"]
+        );
+        // Geänderte Frage, fehlende/ungültige Auswahl: nichts tippen
+        assert!(answer_keys(&one, &s(&["Andere?"]), &[vec![0]]).is_err());
+        assert!(answer_keys(&one, &s(&["Farbe?"]), &[vec![3]]).is_err());
+        assert!(answer_keys(&one, &s(&["Farbe?"]), &[vec![0, 1]]).is_err());
+        assert!(answer_keys(&one, &s(&["Farbe?"]), &[vec![]]).is_err());
+        assert!(answer_keys(&two, &s(&["Farbe?", "Extras?"]), &[vec![0]]).is_err());
+    }
 }

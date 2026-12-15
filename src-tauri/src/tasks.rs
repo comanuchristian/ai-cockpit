@@ -401,19 +401,22 @@ pub async fn update_task(app: AppHandle, id: String, title: String, description:
 
 #[tauri::command]
 pub async fn set_task_state(app: AppHandle, id: String, task_state: TaskState) -> Result<(), String> {
-    off_main(app, move |app, state| {
-        let mut store = state.tasks.lock().unwrap();
-        let mut t = store.get(&id)?;
-        t.state = task_state;
-        if task_state != TaskState::Done {
-            t.archived = false;
-        }
-        store.put(t)?;
-        drop(store);
-        changed(app);
-        Ok(())
-    })
-    .await
+    off_main(app, move |app, _| set_state_blocking(app, &id, task_state).map(|_| ())).await
+}
+
+/// Status einer Aufgabe setzen (auch vom Smartphone). Gibt die geänderte Aufgabe zurück.
+pub fn set_state_blocking(app: &AppHandle, id: &str, task_state: TaskState) -> Result<Task, String> {
+    let state = app.state::<AppState>();
+    let mut store = state.tasks.lock().unwrap();
+    let mut t = store.get(id)?;
+    t.state = task_state;
+    if task_state != TaskState::Done {
+        t.archived = false;
+    }
+    store.put(t.clone())?;
+    drop(store);
+    changed(app);
+    Ok(t)
 }
 
 /// Erledigte Aufgaben archivieren bzw. zurückholen (mehrere auf einmal, z. B. „Alle archivieren“).

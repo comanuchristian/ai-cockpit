@@ -228,6 +228,7 @@ struct SessionDetailView: View {
     @EnvironmentObject private var model: AppModel
     let sessionId: String
     @State private var sending = false
+    @State private var confirmArchive = false
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
@@ -270,8 +271,15 @@ struct SessionDetailView: View {
                     }
                 }
 
-                ForEach(Array(s.questions.enumerated()), id: \.offset) { _, q in
-                    QuestionView(question: q)
+                if !s.questions.isEmpty {
+                    AnswerForm(session: s)
+                } else if s.status == "needs_input" {
+                    Label("Claude wartet auf eine Bestätigung (z. B. Erlaubnis). Bitte am Rechner beantworten.",
+                          systemImage: "desktopcomputer")
+                        .font(.subheadline)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
 
                 if let reply = s.reply {
@@ -295,12 +303,32 @@ struct SessionDetailView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if board.isDismissed(s) {
-                    Button("Einblenden") { model.restore(s) }
-                } else if bucket != .done && bucket != .question {
-                    Button("Erledigt") { model.dismiss(s) }
+                Menu {
+                    if board.isDismissed(s) {
+                        Button { model.restore(s) } label: { Label("Wieder einblenden", systemImage: "arrow.uturn.backward") }
+                    } else if bucket != .done && bucket != .question {
+                        Button { model.dismiss(s) } label: { Label("Auf dem Handy ausblenden", systemImage: "eye.slash") }
+                    }
+                    if let task, !task.isDone {
+                        Button { Task { _ = await model.markDone(task) } } label: {
+                            Label("Aufgabe erledigt", systemImage: "checkmark.circle")
+                        }
+                    }
+                    if s.status != "exited" {
+                        Button(role: .destructive) { confirmArchive = true } label: {
+                            Label("Am Rechner archivieren", systemImage: "archivebox")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("Aktionen")
             }
+        }
+        .confirmationDialog("Sitzung am Rechner archivieren?", isPresented: $confirmArchive, titleVisibility: .visible) {
+            Button("Archivieren", role: .destructive) { Task { _ = await model.archive(s) } }
+        } message: {
+            Text("Der Prozess endet, das Gespräch bleibt im Archiv des Cockpits und lässt sich dort fortsetzen.")
         }
     }
 
@@ -362,31 +390,85 @@ struct ReplyText: View {
     }
 }
 
-/// Offene Rückfrage von Claude – nur zum Lesen, beantwortet wird am Rechner.
-struct QuestionView: View {
-    let question: Question
+/// Offene Rückfrage von Claude (AskUserQuestion): Optionen antippen und abschicken.
+/// Der Rechner tippt die Auswahl ins Terminal; Freitext („Type something else“) geht nur am Rechner.
+struct AnswerForm: View {
+    @EnvironmentObject private var model: AppModel
+    let session: Session
+    /// Auswahl je Frage (Indizes der Optionen)
+    @State private var picked: [Int: Set<Int>] = [:]
+    @State private var sending = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if !question.header.isEmpty {
-                Text(question.header.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(Theme.orange)
-            }
-            Text(question.question).font(.subheadline.weight(.semibold))
-            ForEach(Array(question.options.enumerated()), id: \.offset) { _, o in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: question.multiSelect ? "square" : "circle").font(.caption2)
-                    Text(o.description.isEmpty ? o.label : "\(o.label) – \(o.description)")
+        let complete = session.questions.indices.allSatisfy { !(picked[$0] ?? []).isEmpty }
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(Array(session.questions.enumerated()), id: \.offset) { qi, q in
+                VStack(alignment: .leading, spacing: 6) {
+                    if !q.header.isEmpty {
+                        Text(q.header.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(Theme.orange)
+                    }
+                    Text(q.question).font(.subheadline.weight(.semibold))
+                    if q.multiSelect {
+                        Text("Mehrere möglich").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(q.options.enumerated()), id: \.offset) { oi, o in
+                        let on = picked[qi]?.contains(oi) ?? false
+                        Button {
+                            toggle(qi, oi, multi: q.multiSelect)
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Image(systemName: q.multiSelect ? (on ? "checkmark.square.fill" : "square")
+                                                                : (on ? "largecircle.fill.circle" : "circle"))
+                                    .foregroundStyle(on ? Theme.orange : .secondary)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(o.label).foregroundStyle(.primary)
+                                    if !o.description.isEmpty {
+                                        Text(o.description).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 8)
+                            .padding(.horizontal, 10)
+                            .background(on ? Theme.orange.opacity(0.15) : Color.primary.opacity(0.04),
+                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(sending)
+                    }
                 }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
             }
-            Text("\(Image(systemName: "desktopcomputer"))  Auswahl bitte am Rechner treffen.")
+            Button {
+                let answers = session.questions.indices.map { Array(picked[$0] ?? []).sorted() }
+                sending = true
+                Task {
+                    _ = await model.answer(session, answers)
+                    sending = false
+                }
+            } label: {
+                if sending { ProgressView().tint(Theme.onAccent) } else { Text("Antwort senden") }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(!complete || sending)
+            Text("\(Image(systemName: "desktopcomputer"))  Freitext und Erlaubnisfragen bitte am Rechner.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .padding(.top, 2)
         }
-        .padding(10)
+        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Theme.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // Neue Frage in derselben Sitzung: Auswahl zurücksetzen
+        .onChange(of: session.questions.map(\.question)) { _, _ in picked = [:] }
+    }
+
+    private func toggle(_ qi: Int, _ oi: Int, multi: Bool) {
+        var set = picked[qi] ?? []
+        if multi {
+            if set.contains(oi) { set.remove(oi) } else { set.insert(oi) }
+        } else {
+            set = [oi]
+        }
+        picked[qi] = set
     }
 }

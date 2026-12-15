@@ -52,6 +52,9 @@ Klartext: `{"id": <eindeutig, z. B. UUID>, "ts": <Unix-Sekunden>, "type": …, �
 | `task` | `projectId`, `title`, `description`, `start` (bool) | Kanban-Aufgabe anlegen, ggf. starten |
 | `session` | `projectId`, `text` | Neue Claude-Sitzung mit erster Nachricht |
 | `send` | `sessionId`, `text` | Nachricht an laufende Sitzung (wird gesendet, sobald Claude wartet) |
+| `archive` | `sessionId` | Sitzung archivieren (Prozess endet, Gespräch bleibt im Archiv des Cockpits) |
+| `taskDone` | `taskId` | Kanban-Aufgabe als erledigt markieren |
+| `answer` | `sessionId`, `questions` (Fragetexte, wie angezeigt), `answers` (je Frage Liste der gewählten Options-Indizes, 0-basiert) | Rückfrage (`AskUserQuestion`) beantworten. Passen `questions` nicht mehr zu den aktuellen Fragen, wird nichts getippt. Einfachauswahl: genau ein Index |
 | `ping` | – | Frischen Stand anfordern |
 | `push` | `platform` (`ios`/`android`), `token` (APNs-Gerätetoken hex bzw. FCM-Token), `sandbox` (bool, nur iOS: Entwicklungs-Build) | Push-Mitteilungen einschalten; leeres `token` schaltet aus |
 
@@ -72,7 +75,7 @@ Abfragen alle ~4 s, solange die App im Vordergrund ist. Klartext:
                                "options": [{"label": "…", "description": "…"}]}],
                 "reply": "letzte Antwort von Claude (gekürzt) oder null"}],
   "tasks": [{"id": "t1", "projectId": "p1", "title": "…", "state": "open|started|done",
-             "sessionId": null, "merged": false}],
+             "sessionId": null, "merged": false, "archived": false}],
   "results": [{"id": "<Auftrags-id>", "ok": true, "text": "…", "at": 1765000000}],
   "push": {"enabled": true, "allowed": true}
 }
@@ -81,7 +84,26 @@ Abfragen alle ~4 s, solange die App im Vordergrund ist. Klartext:
 `push.allowed = false`: Das Relay stellt für dieses Cockpit keine Mitteilungen zu. Die App zeigt das
 sachlich an (**keine Preise, keine Kauf-Links** – Store-Regeln).
 
-Unbekannte Felder und Status-Werte ignorieren bzw. neutral anzeigen.
+Unbekannte Felder und Status-Werte ignorieren bzw. neutral anzeigen. `archived: true` = im Kanban weggeräumt
+(nur bei erledigten Aufgaben): nicht anzeigen.
+
+## Ordnen in den Apps (einheitlich iOS, Android, Web-App)
+
+Jede Sitzung kommt in genau eine Gruppe (Reihenfolge = Wichtigkeit):
+
+| Gruppe | Regel (in dieser Reihenfolge prüfen) |
+|---|---|
+| Rückfrage | `status = needs_input` (nie ausblenden) |
+| Erledigt | `status = exited`; oder ihre Aufgabe (`tasks[].sessionId`) ist `done`/`merged`; oder am Gerät ausgeblendet und `lastActivity` seitdem unverändert |
+| Ruht | `agent = shell`; `waiting` mit `lastActivity` älter als 24 h; unbekannter Status |
+| Fertig – ansehen | `waiting` |
+| Arbeitet | `working`, `starting` |
+
+Ausblenden („Erledigt“ per Wischen) ist nur lokal: gespeichert wird je Rechner Sitzungs-id → `lastActivity` beim
+Ausblenden; ändert sich `lastActivity`, ist die Sitzung wieder da. „Archivieren“ schickt dagegen `archive` an den
+Rechner. Kanban-Spalte einer Aufgabe: `done` oder `merged` → Erledigt, `open` → Offen, sonst nach dem Status ihrer
+Sitzung (`needs_input` → Rückfrage, `working`/`starting` → In Arbeit, sonst und ohne Sitzung → Prüfen).
+Projekte: Pfad `A / B / Name` → Ordner `A / B`, Name `Name`.
 
 ## Push-Mitteilungen
 

@@ -60,7 +60,7 @@ fn default_interval() -> u64 {
 }
 
 /// Was der Nutzer beim Archivieren oder Bearbeiten festlegt.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ArchivePlan {
     pub note: String,
