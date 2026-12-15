@@ -324,6 +324,9 @@ export const api = {
   /** `query` sucht in projectfacts (Nummer, Betreff); leer = die zuletzt geänderten */
   pfMyTickets: (query = "", force = false) => invoke<PfTicket[]>("pf_my_tickets", { force, query }),
   pfTicket: (id: number) => invoke<PfTicketDetail>("pf_ticket", { id }),
+  /** Popup „Neu in Version X“: laufende Version und ab welcher Version Neuerungen zu zeigen sind */
+  whatsNew: () => invoke<{ current: string; since: string | null }>("whats_new"),
+  whatsNewSeen: () => invoke<void>("whats_new_seen"),
   getSettings: () => invoke<unknown>("get_settings"),
   saveSettings: (settings: unknown) => invoke<void>("save_settings", { settings }),
 };

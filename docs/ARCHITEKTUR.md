@@ -39,7 +39,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/indicators.rs` | Menüleisten-Symbol mit Zählern und Sitzungsmenü, Dock-Zahl |
 | `src-tauri/src/update.rs` / `source_hash.rs` | Aktualisieren aus dem Quellcode / Fingerabdruck (auch von `build.rs` genutzt) |
 | `src-tauri/src/remote.rs` | Fernsteuerung vom Smartphone: Schlüssel, Koppeln (QR-Code als SVG), Abholen beim Relay (Long-Polling per `curl`), Prüfen/Entschlüsseln/Ausführen der Aufträge, verschlüsselter Status je Gerät (siehe „Fernsteuerung“) |
-| `src-tauri/src/projectfacts.rs` / `src/ProjectfactsSettings.tsx` / `src/TicketPicker.tsx` | projectfacts-Tickets als Vorlage für Aufgaben (siehe „projectfacts“): Befehle `pf_state`, `pf_configure`, `pf_forget`, `pf_my_tickets(query, force)`, `pf_ticket(id)` / Abschnitt in den Einstellungen / Auswahl im Formular „+ Aufgabe“ (`NewTask` in `KanbanBoard.tsx`) |
+| `src-tauri/src/whatsnew.rs` / `src/whatsnew.ts` / `src/WhatsNewDialog.tsx` | Popup „Neu in Version X“: Befehle `whats_new` (laufende Version + ab welcher Version zu zeigen ist) und `whats_new_seen` / Inhalte je Version mit Screenshots aus `src/assets/whatsnew/` / Anzeige im Hauptfenster (`App.tsx`) |
+| `src-tauri/src/projectfacts.rs` / `src/ProjectfactsSettings.tsx` / `src/TicketPicker.tsx` | projectfacts-Tickets als Vorlage für Aufgaben (siehe „projectfacts“): Befehle `pf_state`, `pf_configure`, `pf_forget`, `pf_my_tickets(query, force)`, `pf_ticket(id)` / Abschnitt in den Einstellungen / Auswahl als eigenes Fenster aus dem Formular „+ Aufgabe“ (`NewTask` in `KanbanBoard.tsx`) |
 | `src-tauri/src/usage.rs` | Nutzung des Claude-Abos: Anmeldedaten von Claude Code lesen, `api/oauth/usage` per `curl` abfragen, 60 s Zwischenspeicher |
 | `src-tauri/build.rs` | Bettet Quellordner, Fingerabdruck und Bauzeit ein |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht (Liste/Kanban), Terminalbereich, Archiv |
@@ -79,6 +80,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
 | `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
 | `remote.json` | Fernsteuerung: an/aus, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
+| `last-version.txt` | Zuletzt gestartete Version (für das Popup „Neu in Version X“, `whatsnew.rs`) |
 | `projectfacts.json` | projectfacts-Zugang: Adresse, Gerätebenutzer, **Gerätepasswort**, Id und Name des zugehörigen Benutzers. Nur für den eigenen Benutzer lesbar (0600). Das Passwort geht nie an die Oberfläche |
 | `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |

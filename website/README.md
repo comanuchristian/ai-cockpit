@@ -30,8 +30,8 @@ Kennzeichen nicht. Die ZIP gibt es trotzdem als Alternative (mit Hinweis „Rech
 
 ## Neue Version veröffentlichen
 
-**Vorher:** Popup „Neu in Version <X>“ mit den neuen Funktionen (je kurz beschrieben, mit Screenshot) anlegen und
-committen – Pflicht bei jedem Release (siehe `CLAUDE.md`, „Neue Version veröffentlichen“).
+**Vorher:** Popup „Neu in Version <X>“ mit den neuen Funktionen (je kurz beschrieben, mit Screenshot) in
+`src/whatsnew.ts` + `src/assets/whatsnew/` anlegen und committen – Pflicht bei jedem Release (siehe `CLAUDE.md`, „Neue Version veröffentlichen“).
 
 ```bash
 # Version in src-tauri/tauri.conf.json, package.json und src-tauri/Cargo.toml hochzählen, dann:

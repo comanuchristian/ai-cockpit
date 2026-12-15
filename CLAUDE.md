@@ -38,7 +38,8 @@ Ablauf (Version hochzählen, Tag `v<Version>`, `scripts/release.sh --upload`): `
 **Pflicht bei jedem Release:** ein Popup „Neu in Version <X>“, das nach dem Update einmalig erscheint und die neuen
 Funktionen zeigt, je Funktion kurz beschrieben und mit Screenshot. Text und Screenshots gehören zum Release-Commit
 (Screenshots mit neutralen Beispieldaten, keine echten Projekte/Kunden). Ohne dieses Popup kein Release.
-Stand der Umsetzung des Popups: `docs/ROADMAP.md`.
+Inhalte: `src/whatsnew.ts` (neue Version oben ergänzen), Bilder in `src/assets/whatsnew/<Version>-<name>.png`;
+Technik und Weg zu den Screenshots: `docs/ROADMAP.md` (Popup „Neu in Version X“).
 
 ## Aufbau
 | Pfad | Inhalt |
@@ -62,6 +63,7 @@ Stand der Umsetzung des Popups: `docs/ROADMAP.md`.
 | `mobile/` | Handy-Apps nativ: `ios/` (SwiftUI), `android/` (Compose); Schnittstelle verbindlich in `mobile/PROTOKOLL.md` |
 | `src-tauri/src/projectfacts.rs`, `src/TicketPicker.tsx`, `src/ProjectfactsSettings.tsx` | projectfacts-Gerätezugang (Einstellungen) und Auswahl eigener offener Tickets bei „+ Aufgabe“ |
 | `src-tauri/src/usage.rs`, `src/UsagePanel.tsx` | Nutzung des Claude-Abos (% der 5-h-/Wochengrenze) unten in der Seitenleiste |
+| `src-tauri/src/whatsnew.rs`, `src/whatsnew.ts`, `src/WhatsNewDialog.tsx` | Popup „Neu in Version X“ nach Updates (Inhalte + Screenshots je Version) |
 | `src/App.tsx` | Hauptlayout: Übersicht, Projektansicht, Terminalbereich |
 | `src/Sidebar.tsx` | Projektbaum mit Drag & Drop und Rechtsklick-Menü (Umbenennen, Farbe, Verschieben, Löschen) |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ (Bereich → Name → Ordner → Zusammenfassung) |
