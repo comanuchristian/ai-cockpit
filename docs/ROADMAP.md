@@ -203,6 +203,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Release **0.1.6** (08.12.): Version angehoben, Tag `v0.1.6` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
       danach `scripts/release.sh --upload` für comanu.de. Enthält u. a. Kanban als Balken, sofortige Rückmeldung im
       Kanban (Windows), Relay fest auf relay.comanu.de, automatische Zusatzordner-Frage.
+- [x] Release **0.1.7** (15.12.): Version angehoben, Tag `v0.1.7` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
+      danach `scripts/release.sh --upload` für comanu.de. Enthält u. a. projectfacts-Ticket bei neuer Aufgabe,
+      Terminal-Popup im Kanban, Cockpit-Browser je Sitzung, erledigte Aufgaben archivieren, anklickbare Schritte im
+      Projekt-Assistenten.
 - [x] Kanban als Säulen oder Balken (08.12.): Zweiter Umschalter in der Kanban-Kopfzeile. *Balken* legt die Spalten
       untereinander, Karten darin nebeneinander (umbrechend, mind. 200 px). Entscheidung: eine Einstellung für alle
       Boards (nicht je Projekt), gespeichert in localStorage wie die Liste/Kanban-Wahl. Offen: nur per Typprüfung/Build
