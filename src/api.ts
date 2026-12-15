@@ -193,12 +193,17 @@ export interface PfTicket {
   subject: string;
   state: string;
   organization: string | null;
+  /** Projekt in projectfacts */
+  project: string | null;
+  /** Priorität aus projectfacts (Zahl, höher = wichtiger), fehlt oft */
+  priority: number | null;
+  /** Fälligkeit (ISO 8601) */
+  due: string | null;
   changed: string | null;
 }
 
 export interface PfTicketDetail extends PfTicket {
   contact: string | null;
-  project: string | null;
   /** Text der ersten Anfrage (gekürzt) */
   content: string;
 }

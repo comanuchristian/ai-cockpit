@@ -292,6 +292,13 @@ projectfacts, findet also auch ältere Tickets. Ein Klick übernimmt das Ticket:
 Beschreibung enthält Kunde, Kontakt, Projekt, Status und den Text der ersten Anfrage (bereits Geschriebenes bleibt
 darunter erhalten). Danach lässt sich alles wie gewohnt anpassen. Am Ticket selbst ändert das Cockpit nichts.
 
+Oben in der Ticketauswahl stehen unter **„Vorschläge – höchste Priorität“** bis zu fünf Tickets, die du als Nächstes
+angehen solltest: die mit der höchsten Priorität aus projectfacts, bei gleicher Priorität das früher fällige. Tickets
+ohne Priorität und ohne Fälligkeit erscheinen dort nicht. Darunter folgen die übrigen offenen Tickets. Mit den
+Auswahllisten unter dem Suchfeld filterst du nach **Priorität**, **Kunde**, **Projekt** und **Status** (in Klammern die
+Anzahl); eine Liste erscheint nur, wenn es mindestens zwei verschiedene Werte gibt. Rechts lässt sich die Reihenfolge
+von „Zuletzt geändert“ auf „Höchste Priorität“ umstellen. Solange gesucht oder gefiltert wird, entfallen die Vorschläge.
+
 ## 6. Einstellungen
 
 Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in allen Fenstern.
