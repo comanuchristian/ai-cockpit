@@ -74,7 +74,7 @@ targets:
     platform: iOS
     sources:
       - AICockpitTests
-      # Feste Testdaten der Referenz-Umsetzung (relay/public/crypto.js)
+      # Feste Testdaten der Referenz-Umsetzung (crypto.js der Web-App)
       - path: ../testvektoren.json
         buildPhase: resources
     dependencies:

@@ -50,7 +50,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
 | `src/RemoteSettings.tsx` | Abschnitt „Smartphone“ in den Einstellungen: Ein/Aus, Tarif, Koppeln, Geräte (Relay fest) |
-| `relay/` | Relay-Server (`server.mjs`, Node ohne Abhängigkeiten), Web-App fürs Handy (`public/`, Krypto in `public/crypto.js`), Tests, Docker; Betrieb und Sicherheitsmodell in `relay/README.md` |
+| *(privat)* | Relay-Server und Web-App fürs Handy: privates Repo `ai-cockpit-relay`; Schnittstelle `mobile/PROTOKOLL.md` |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
 | `src-tauri/src/logo.rs` / `src/ProjectIcon.tsx` | Projektlogo: Suche in den Ordnern bzw. eigenes Bild, Befehl `project_logo` liefert eine Data-URL (max. 512 KB, nur Bildendungen, im Hintergrund-Thread; freie Suche bis Tiefe 3 und höchstens 3000 Einträge, ohne Symlink-Ordner) / Anzeige mit Zwischenspeicher, sonst Monogramm |
 | `src/colors.ts` / `src/ColorPicker.tsx` | Farbmarkierung: feste Palette (unabhängig vom Farbschema), Vererbung vom Ordner (`effectiveColor`) / Farbfelder und Rechtsklick-Auswahl |
@@ -402,7 +402,7 @@ gespiegelt (s. „Verteilung an andere“).
 ## Fernsteuerung (Smartphone)
 
 ```
-Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀─ GET ?wait=25 / DELETE ─  remote.rs
+Handy (App/Web-App)  ─ POST /api/inbox ─▶  Relay (relay.comanu.de)  ◀─ GET ?wait=25 / DELETE ─  remote.rs
                       ◀ GET /api/status ──                            ◀─ PUT /api/status/<gerät> ─
 ```
 
@@ -410,7 +410,7 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
   (`remote.json`). Postfach = base64url(SHA-256(Token)); nur mit dem Token darf man es lesen/löschen.
 - **Paket** (`Envelope`): `{v, dev, pub?, salt, iv, ct}`. Schlüssel je Paket: ECDH(Gerät, Cockpit) → HKDF-SHA256
   (`salt`, `info = "ai-cockpit/v1/to-mac"` bzw. `to-phone`) → AES-256-GCM, AAD `1|<postfach>|<gerät>|<richtung>`.
-  Browser: nur WebCrypto (`relay/public/crypto.js`); Rust: `p256`, `hkdf`, `aes-gcm`. Der Test
+  Browser: nur WebCrypto (`crypto.js der Web-App`); Rust: `p256`, `hkdf`, `aes-gcm`. Der Test
   `kompatibel_mit_webcrypto` öffnet ein im Browser-Code erzeugtes Paket.
 - **Koppeln:** `remote_pair` erzeugt einen Einmal-Code (10 min) und den Link `<relay>/pair#pair=<base64url-JSON {m, k, t, n}>`
   (`/pair` öffnet per Universal/App Link die Handy-App, sonst die Web-App)
@@ -431,16 +431,16 @@ Handy (relay/public)  ─ POST /api/inbox ─▶  Relay (relay/server.mjs)  ◀�
 - **Push:** `PushWatch` vergleicht im Upload-Takt die Status der Claude-Sitzungen (nicht temporäre): → `needs_input`
   = „Rückfrage“, `working` → `waiting` = „fertig“. `send_push` verschlüsselt `{kind, title, body, sessionId}` je
   Gerät mit `push` (`to-phone`) und schickt es an `POST /api/push/…`; der Relay stellt über APNs/FCM zu
-  (`relay/push.mjs`), das Handy entschlüsselt. 402 = nicht im Tarif, 404/410 = Token ungültig → `push = false`.
-- **Tarif:** `refresh_plan` fragt alle 10 min `GET /api/plan/<postfach>` (`relay/plans.mjs`): Gerätegrenze, Push
+  (`push.mjs des Relays`), das Handy entschlüsselt. 402 = nicht im Tarif, 404/410 = Token ungültig → `push = false`.
+- **Tarif:** `refresh_plan` fragt alle 10 min `GET /api/plan/<postfach>` (`plans.mjs des Relays`): Gerätegrenze, Push
   erlaubt, Kauf-Link, Kundenportal (`remote_portal_url`). Relay ohne Tarife (404 oder `plans:false`) = alles frei.
   Bezahlt wird über Paddle auf `comanu.de/ai-cockpit/abo.html?box=…` (`website/`); Paddle meldet per Webhook an den Relay.
 - **Handy-Apps:** nativ in `mobile/ios` (SwiftUI) und `mobile/android` (Compose); verbindlich ist `mobile/PROTOKOLL.md`,
-  Testdaten beider Richtungen in `mobile/testvektoren.json` (`relay/test/testvektoren.mjs`).
+  Testdaten beider Richtungen in `mobile/testvektoren.json` (`testvektoren.mjs (Relay-Repo)`).
   iOS ordnet den Stand nur auf dem Gerät (`Core/Overview.swift`: Sitzung → Rückfrage/fertig/arbeitet/ruht/erledigt,
   Projekte nach Ordnern aus dem Pfad „A / B“); Ausblenden merkt sich `dismissed.v1` (UserDefaults, je Rechner
   Sitzungs-id → `lastActivity`, Reste verworfener Sitzungen werden beim Abfragen entfernt). Android und Web-App
-  (`relay/public/overview.js`) folgen derselben Regel (`mobile/PROTOKOLL.md`, „Ordnen in den Apps“).
+  (`overview.js der Web-App`) folgen derselben Regel (`mobile/PROTOKOLL.md`, „Ordnen in den Apps“).
 - Aufträge `archive` (→ `reminders::archive_session` ohne Plan), `taskDone` (→ `tasks::set_state_blocking`),
   `answer` (→ `answer_keys`: Fragetexte müssen zu `SessionInfo.questions` passen, dann Tasten einzeln mit 400 ms
   Pause: Ziffer je Option, bei Mehrfachauswahl `→` nach der Frage, am Ende Enter auf „Submit answers“ außer bei
@@ -483,5 +483,4 @@ Neues Farbschema: Eintrag in `THEMES` (`src/themes.ts`) mit 11 Grundfarben und 1
 ```bash
 cd src-tauri && cargo test   # Statuserkennung, Archiv-Fälligkeit, JSON aus Antworten, Worktree (echtes Test-Repo), Slugs, Fingerabdruck, Projektfarbe in projects.json, Logo-Suche, Nutzungsantwort/Anmeldedaten
 npx tsc --noEmit             # Typprüfung der Oberfläche
-node relay/test/crypto-compat.mjs   # Verschlüsselung der Web-App; weitere Relay-Tests in relay/README.md
 ```

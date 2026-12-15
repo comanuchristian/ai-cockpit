@@ -1,5 +1,5 @@
 // Ende-zu-Ende-Verschlüsselung Handy ⇄ AI-Cockpit nach mobile/PROTOKOLL.md (Version 1).
-// Gegenstücke: relay/public/crypto.js (Browser) und src-tauri/src/remote.rs (Rust).
+// Gegenstücke: crypto.js der Web-App (Browser) und src-tauri/src/remote.rs (Rust).
 // Nur CryptoKit, keine fremden Bibliotheken.
 //
 //   ECDH (P-256) → x-Koordinate (32 Byte) → HKDF-SHA256(salt, info "ai-cockpit/v1/<dir>") → AES-256-GCM

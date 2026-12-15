@@ -57,8 +57,8 @@ Stand der Umsetzung des Popups: `docs/ROADMAP.md`.
 | `src-tauri/src/processes.rs`, `src/SessionProcesses.tsx` | Dev-Server/Browser einer Sitzung (über `AI_COCKPIT_SESSION` in der Umgebung, Ports per `lsof`) auf den Kanban-Karten, beenden per ✕ |
 | `src-tauri/src/browser.rs` | Cockpit-Browser: ein Fenster je Sitzung (Dev-Server), eigenes Profil (Cookies/Cache) je Sitzung, gelöscht mit der Aufgabe; Anzeige in `src/SessionProcesses.tsx` |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage (⌘V im Terminal) als Temp-Datei ablegen, Pfad wird eingefügt (`TerminalView.tsx`) |
-| `src-tauri/src/remote.rs`, `src/RemoteSettings.tsx` | Fernsteuerung vom Smartphone: Koppeln per QR, Aufträge beim Relay abholen, Ende-zu-Ende-verschlüsselt (Krypto-Gegenstück `relay/public/crypto.js`) |
-| `relay/` | Relay-Server (Node, keine Abhängigkeiten) + Web-App fürs Handy; Push (`push.mjs`), Tarife/Paddle (`plans.mjs`); Betrieb/Sicherheit: `relay/README.md` |
+| `src-tauri/src/remote.rs`, `src/RemoteSettings.tsx` | Fernsteuerung vom Smartphone: Koppeln per QR, Aufträge beim Relay abholen, Ende-zu-Ende-verschlüsselt (Krypto-Gegenstück `crypto.js der Web-App`) |
+| *(privat)* | Relay-Server + Web-App fürs Handy, Push, Tarife/Paddle und Betrieb liegen im **privaten** Repo `ai-cockpit-relay` (nicht hier einchecken; keine Server-Angaben in dieses öffentliche Repo) |
 | `mobile/` | Handy-Apps nativ: `ios/` (SwiftUI), `android/` (Compose); Schnittstelle verbindlich in `mobile/PROTOKOLL.md` |
 | `src-tauri/src/projectfacts.rs`, `src/TicketPicker.tsx`, `src/ProjectfactsSettings.tsx` | projectfacts-Gerätezugang (Einstellungen) und Auswahl eigener offener Tickets bei „+ Aufgabe“ |
 | `src-tauri/src/usage.rs`, `src/UsagePanel.tsx` | Nutzung des Claude-Abos (% der 5-h-/Wochengrenze) unten in der Seitenleiste |

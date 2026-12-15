@@ -120,7 +120,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Skript lokal gegen eine Attrappe getestet (Erstinstallation, Update, falsche Prüfsumme). Seite im Browser geprüft
       (Desktop + schmal). Einstellungen zeigen bei installierter App statt Quellpfad den Hinweis auf den Befehl.
       Live seit 02.12.: Website-Commit `377b8a2` (comanu-website), Server-Volume
-      `<pfad auf dem server>` eingehängt, Release 0.1.0 (Universal, ad-hoc signiert) hochgeladen.
+      Download-Ordner auf dem Webserver eingehängt, Release 0.1.0 (Universal, ad-hoc signiert) hochgeladen.
       Hinweis: Die Website-Dateien sind Kopien – Quelle bleibt `website/` hier, nach Änderungen ins Website-Repo kopieren.
 - [x] Terminal dauerhaft und temporär (02.12.): „Terminal“ ist eine eigene Sitzung wie ein Chat (Status „Terminal“,
       eigenes Zeichen, zählt nicht mehr als „arbeitet“). Neu: temporäres Terminal per Button „Terminal“ / ⌘J (Strg+J) unten im
@@ -406,56 +406,18 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
   Hinweis „erscheint in Kürze auf GitHub“ durch einen Link ersetzen.
 - [x] Smartphone-Fernsteuerung, Ende-zu-Ende-verschlüsselt (03.12.): Vom Handy Kanban-Aufgaben anlegen (optional
       gleich starten), neue Sitzungen mit erster Nachricht starten, Claude in laufenden Sitzungen antworten, Stand aller
-      Sitzungen (Status, Rückfragen, letzte Antwort von Claude) und Aufgaben sehen. Bausteine: Relay-Server `relay/server.mjs`
-      (Node ohne Abhängigkeiten, Docker), Web-App `relay/public/` (PWA, zum Home-Bildschirm), Kern `remote.rs`,
-      Einstellungen → Smartphone (`RemoteSettings.tsx`, QR-Code zum Koppeln).
-      Entscheidungen: **Web-App statt nativer App** (sofort auf iPhone und Android, kein Store); **Relay mit Abholen**
-      statt direkter Verbindung (Rechner muss nicht aus dem Internet erreichbar sein; Long-Polling 25 s);
-      **nur WebCrypto** im Browser (P-256-ECDH + HKDF + AES-256-GCM), damit keine fremde Bibliothek die Schlüssel sieht;
-      Rust-Seite mit RustCrypto (`p256` 0.13, `aes-gcm` 0.10, `hkdf` 0.12 – die neuen 0.14er-Versionen bewusst noch nicht);
-      HTTP per `curl` wie bisher; Kopplungsdaten nur hinter `#` im QR-Link; Rückfragen mit Auswahl nur am Rechner
-      (Tastendrücke ins Terminal wären zu fehleranfällig).
-      Getestet: `cargo test remote` (Verschlüsselung, Kopplung, Wiederholung/Alter, Kompatibilität mit WebCrypto),
-      `relay_ende_zu_ende` gegen lokales Relay, `node relay/test/crypto-compat.mjs`, Web-App im Browser (Handy-Ansicht)
-      gegen `relay/test/fake-cockpit.mjs`: Koppeln, Antwort senden, Aufgabe anlegen – auf dem Server nur Chiffretext.
-      07.12.: Relay produktiv auf einem eigenen Server getestet (Container hinter Nginx Proxy Manager, Let's Encrypt,
-      `TRUST_PROXY=1`), `relay_ende_zu_ende` dagegen grün; dabei behoben: Datenordner im Container gehörte root
-      (jeder Auftrag gab 500), Absender-IP hinter Proxy fälschbar.
-      Review (07.12.): Steuerzeichen aus Handy-Text entfernt und immer als „Einfügen“ gesendet (sonst z. B.
-      Umschalt+Tab = Erlaubnis-Modus wechseln), Nachrichten nacheinander statt gleichzeitig, Abholen mit Mindestabstand,
-      Antwortgröße (`curl --max-filesize`) und Anzahl begrenzt, Stand gedeckelt (erledigte Aufgaben: letzte 30),
-      Projekt bei Aufgaben geprüft, `http://` nur für genau localhost/127.0.0.1; Relay nimmt Aufträge nur für
-      Postfächer an, die ein Cockpit schon abholt, und zählt IPv6 je /64-Netz.
-      **Noch offen:** in der Dev-App mit echtem Handy durchspielen (QR-Code, echte Sitzung, `send` per Bracketed Paste bei mehrzeiligem Text
-      mit Claude Code prüfen). Grenzen: Cockpit muss laufen; die Web-App kommt vom Relay (wer den Server übernimmt,
-      könnte veränderten Code ausliefern – deshalb selbst betreiben, siehe `relay/README.md`); kein Push aufs Handy.
-      Mögliche nächste Schritte: Rückfragen per Auswahl vom Handy beantworten, Web-Push bei Rückfrage/fertig,
-      Aufgaben abschließen/zusammenführen vom Handy, Bilder anhängen.
-- [ ] Relay als Dienst mit Store-Apps (07.12., in Arbeit): fester Relay `relay.comanu.de` (seit 08.12. nicht
-      mehr einstellbar, keine Adress-Eingabe im Cockpit), native Apps `mobile/ios` + `mobile/android` (Schnittstelle `mobile/PROTOKOLL.md`,
-      Testvektoren aus der Referenz), verschlüsselte Push-Mitteilungen (Rückfrage / fertig) über APNs/FCM,
-      Tarife beim Relay (kostenlos: 1 Gerät ohne Push; Pro: 5 Geräte + Push) mit Paddle-Abo je Postfach.
-      Entscheidungen: **nativ wie die anderen Apps des Betreibers** (Plattform-Krypto, keine fremde Bibliothek);
-      **Kauf im Cockpit/auf der Website** über Paddle (Merchant of Record), die Handy-Apps zeigen keine Preise;
-      **Kaufseite nicht auf dem Relay** (fremdes Skript nicht neben den Schlüsseln der Web-App); Abo hängt am
-      Postfach statt an einem Konto (kein Login nötig).
-      Erledigt: `relay.comanu.de` mit Proxy-Host und Zertifikat, APNs-Schlüssel auf dem Relay (Anmeldung bei Apple
-      geprüft), Paddle-Sandbox (Produkt, 9,99 €/Monat, Webhook mit Signaturprüfung, Default payment link),
-      Kaufseite `comanu.de/ai-cockpit/abo.html` im Stil der AI-Cockpit-Seite mit eigener CSP, Datenschutztext.
-      **Testkauf in der Sandbox durchgespielt** (Cockpit → Kaufseite → Paddle → Webhook → Pro).
-      Erledigt (08.12.): Relay nutzt einen eingeschränkten Paddle-Schlüssel (nur Kundenportal); Firebase-Projekt
-      mit Android-App, FCM-Dienstkonto auf dem Relay (Anmeldung geprüft); Apple-App-IDs (App + Notify-Extension)
-      mit Push/Associated Domains/App Groups; App „AI-Cockpit Remote“ in App Store Connect, Build 1.0.0 (1) in
-      TestFlight (interne Gruppe; externe Testgruppe, Build in Apples Beta-Prüfung); App „AI-Cockpit Remote“ in der
-      Play Console mit internem Test (Testerliste), App Links über Play-Signatur + Upload-Schlüssel im Relay;
-      Relay-Adresse im Cockpit fest (keine Eingabe mehr). Mehrere Rechner pro Handy gehen schon (Wechsel oben
-      rechts bzw. unter *Mehr*, Push von allen Rechnern).
-      Offen: Test mit echten Geräten (Koppeln, Push bei Rückfrage/fertig, Universal/App Link), Paddle live
-      (Verifizierung, dann Live-Preis/-Token/-Schlüssel und `PADDLE_ENV=live`), Store-Einträge (Beschreibung,
-      Screenshots, App-Datenschutz/Datensicherheit) und Freigabe für alle, rechtliche Prüfung der Abo-Bedingungen.
-      Ideen: Handy-Apps nur Kopplungs-Links von `relay.comanu.de` annehmen lassen (heute warnt nur iOS bei
-      fremdem Relay); gemeinsame Übersicht aller gekoppelten Rechner statt Umschalten. Bekannte Grenze: Abo gilt
-      je Rechner (neues Postfach = neues Abo).
+      Sitzungen und Aufgaben sehen. Kern `remote.rs`, Einstellungen → Smartphone (`RemoteSettings.tsx`, QR-Code).
+      Entscheidungen: **Relay mit Abholen** statt direkter Verbindung (Rechner muss nicht aus dem Internet erreichbar
+      sein; Long-Polling 25 s); P-256-ECDH + HKDF + AES-256-GCM (Rust: RustCrypto `p256` 0.13, `aes-gcm` 0.10,
+      `hkdf` 0.12); Kopplungsdaten nur hinter `#` im QR-Link. Steuerzeichen aus Handy-Text werden entfernt, Text immer
+      als „Einfügen“ gesendet. Getestet: `cargo test remote` (Verschlüsselung, Kopplung, Wiederholung/Alter).
+      Relay-Server und Web-App liegen seit 15.12. im privaten Repo `ai-cockpit-relay` (dort auch Betrieb und Verlauf).
+- [ ] Relay als Dienst mit Store-Apps (07.12., in Arbeit): fester Relay `relay.comanu.de` (nicht einstellbar),
+      native Apps `mobile/ios` + `mobile/android` (Schnittstelle `mobile/PROTOKOLL.md`), verschlüsselte
+      Push-Mitteilungen (Rückfrage / fertig) über APNs/FCM, Tarife beim Relay (kostenlos: 1 Gerät ohne Push; Pro:
+      mehrere Geräte + Push), Kauf im Cockpit/auf der Website, die Handy-Apps zeigen keine Preise. Abo hängt am
+      Postfach statt an einem Konto. Mehrere Rechner pro Handy gehen (Wechsel oben links bzw. unter *Mehr*).
+      Offen: Test mit echten Geräten, Paddle live, Store-Einträge und Freigabe für alle. Betrieb: privates Repo.
 - [x] iPhone-App übersichtlicher (09.12.): Tabs *Jetzt* (nur Rückfrage / fertig / arbeitet, kompakte Zeilen, Suche),
       *Projekte* (aktive oben, nach Ordnern gruppiert, Zähler, Projektseite mit Sitzungen + Aufgaben), *Aufgaben*
       (Projektfilter, Erledigte ausgelagert), Sitzung als eigene Seite mit Antwortfeld unten, „Neu“ als +-Knopf mit
@@ -464,7 +426,7 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Fix: Aufgabe ohne Sitzung stand dauerhaft in „In Arbeit“, jetzt wie am Rechner „Prüfen“.
       Entscheidungen: alles nur in der App, kein Protokoll-Umbau; Ausblenden nur lokal (Archivieren vom Handy wäre ein
       neuer Auftragstyp). Getestet: `xcodebuild test` (neue Tests für Einordnung, Gruppierung, Suche), alle Ansichten
-      im Simulator gegen lokales Relay + `relay/test/fake-cockpit.mjs` (Beispieldaten um Erledigtes ergänzt);
+      im Simulator gegen lokales Relay + `Schein-Cockpit (Relay-Repo)` (Beispieldaten um Erledigtes ergänzt);
       Build 1.0.0 (2) zu TestFlight hochgeladen.
       15.12. erledigt: gleiche Struktur für Android und Web-App; neue Aufträge `archive` (Sitzung am Rechner
       archivieren), `taskDone` (Aufgabe erledigt), `answer` (Rückfrage mit Auswahl vom Handy beantworten – Tastenfolge

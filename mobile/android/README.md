@@ -36,29 +36,11 @@ echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
 ```
 
 Ausprobieren ohne laufendes AI-Cockpit (Emulator, Debug-Build – nur dort ist `http` für
-`localhost`/`10.0.2.2` erlaubt):
-
-```bash
-node relay/server.mjs &                                   # Relay auf Port 8787
-node relay/test/fake-cockpit.mjs http://127.0.0.1:8787    # gibt einen Kopplungs-Link aus
-adb reverse tcp:8787 tcp:8787
-adb shell am start -a android.intent.action.VIEW -d "'<Kopplungs-Link>'" -n de.comanu.aicockpit/.MainActivity
-```
-
-## Firebase (Push) einrichten
-
-1. In der Firebase-Konsole ein Projekt wählen bzw. anlegen und eine Android-App mit dem Paket
-   `de.comanu.aicockpit` registrieren.
-2. Die Werte aus der heruntergeladenen `google-services.json` **nicht** einchecken, sondern in
-   `~/.gradle/gradle.properties` eintragen:
-   ```properties
-   aicFcmProjectId=…      # project_info.project_id
-   aicFcmAppId=…          # client[0].client_info.mobilesdk_app_id
-   aicFcmApiKey=…         # client[0].api_key[0].current_key
-   aicFcmSenderId=…       # project_info.project_number
-   ```
+`localhost`/`10.0.2.2` erlaubt): lokales Relay und Schein-Cockpit aus dem privaten Repo `ai-cockpit-relay`,
+dann `adb reverse tcp:8787 tcp:8787` und den Kopplungs-Link per
+`adb shell am start -a android.intent.action.VIEW -d '<Kopplungs-Link>' -n de.comanu.aicockpit/.MainActivity` öffnen.
    Fehlen sie, baut die App trotzdem; Mitteilungen sind dann aus (Hinweis unter „Mehr“).
-3. Das Relay braucht für dasselbe Firebase-Projekt ein Dienstkonto zum Senden (`FCM_SERVICE_ACCOUNT_FILE`, siehe `relay/README.md`).
+3. Das Relay braucht für dasselbe Firebase-Projekt ein Dienstkonto zum Senden (`FCM_SERVICE_ACCOUNT_FILE`, Betrieb im privaten Relay-Repo).
 
 Die App meldet ihr FCM-Token mit dem Auftrag `push` (`platform: "android"`) an jeden gekoppelten Rechner –
 beim Start, bei neuem Token und nach jeder Kopplung. Push-Inhalte sind Ende-zu-Ende-verschlüsselt; die App
@@ -92,6 +74,6 @@ Prüfung. Für den öffentlichen Store fehlen noch Store-Eintrag, Datensicherhei
   Geräte-Kennung und Chiffretext. Keine Analyse- oder Werbe-Bibliotheken.
 - QR-Scan über Google Play-Dienste (Google Code Scanner): Die App braucht keine Kamera-Berechtigung.
 - Nur HTTPS; im Debug-Build zusätzlich `http` für `localhost`/`10.0.2.2` (lokales Relay).
-- Fremde Relays sind erlaubt (selbst betrieben); die Relay-Adresse steht im Kopplungs-Link.
+- Die Relay-Adresse steht im Kopplungs-Link.
 - Keine Preise oder Kauf-Links in der App. Ist ein Rechner nicht für Mitteilungen freigeschaltet
   (`push.allowed = false`), steht unter „Mehr“ nur ein sachlicher Hinweis.

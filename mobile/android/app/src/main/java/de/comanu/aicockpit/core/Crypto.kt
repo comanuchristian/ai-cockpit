@@ -24,7 +24,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Ende-zu-Ende-Verschlüsselung nach mobile/PROTOKOLL.md (Gegenstück: relay/public/crypto.js, remote.rs).
+ * Ende-zu-Ende-Verschlüsselung nach mobile/PROTOKOLL.md (Gegenstück: crypto.js der Web-App, remote.rs).
  * Nur die Java-Kryptografie der Plattform (JCA), keine Fremdbibliothek:
  *   ECDH auf P-256 → x-Koordinate → HKDF-SHA256 (salt je Paket, info "ai-cockpit/v1/<dir>") → AES-256-GCM.
  * Läuft auf Android und in der JVM (Unit-Tests).

@@ -10,7 +10,7 @@
 //! 3. Status: Das Cockpit lädt je Gerät einen verschlüsselten Stand hoch (Projekte, Sitzungen,
 //!    letzte Antwort von Claude, Aufgaben, Ergebnisse der Aufträge). Das Handy liest ihn.
 //!
-//! Krypto (Gegenstück `relay/public/crypto.js`): P-256-ECDH zwischen den festen Schlüsseln von
+//! Krypto (Gegenstück `crypto.js der Web-App`): P-256-ECDH zwischen den festen Schlüsseln von
 //! Gerät und Cockpit, je Paket HKDF-SHA256 mit Zufalls-Salt → AES-256-GCM. Der Server sieht nur
 //! Chiffretext. Postfach = SHA-256(Zugangs-Token); nur wer das Token hat (das Cockpit), darf
 //! lesen und löschen. Daten: `remote.json` im App-Datenordner.
@@ -216,7 +216,7 @@ pub struct Remote {
     plan_at: u64,
 }
 
-/// Antwort von `GET /api/plan/:box` (relay/plans.mjs).
+/// Antwort von `GET /api/plan/:box` (plans.mjs des Relays).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Plan {
@@ -959,7 +959,7 @@ fn refresh_plan(app: &AppHandle, force: bool) {
     };
     let plan = match http(&base, "GET", &format!("/api/plan/{mailbox}"), Some(&token), None, 15) {
         Ok((200, body)) => serde_json::from_str::<Plan>(&body).ok(),
-        // Relay ohne Tarife (älter oder selbst betrieben): alles erlaubt
+        // Relay ohne Tarife (ältere Version): alles erlaubt
         Ok((404, _)) => None,
         _ => {
             // Relay gestört: in einer Minute erneut, nicht bei jedem Durchlauf
@@ -1535,7 +1535,7 @@ mod tests {
         let _ = fs::remove_dir_all(r.path.parent().unwrap());
     }
 
-    /// Gegen einen laufenden Relay-Server (`node relay/server.mjs`):
+    /// Gegen einen laufenden Relay-Server (`Relay aus dem privaten Repo`):
     /// `AIC_RELAY=http://127.0.0.1:8787 cargo test relay_ende_zu_ende -- --ignored`
     #[test]
     #[ignore]
@@ -1595,8 +1595,8 @@ mod tests {
         assert!(matches!(m.cmd, Order::Send { .. }));
     }
 
-    /// Ein Paket, das die Web-App (WebCrypto, `relay/public/crypto.js`) erzeugt hat, lässt sich hier öffnen.
-    /// Werte erzeugt mit `node relay/test/crypto-compat.mjs --fixture`.
+    /// Ein Paket, das die Web-App (WebCrypto, `crypto.js der Web-App`) erzeugt hat, lässt sich hier öffnen.
+    /// Werte erzeugt mit `node crypto-compat.mjs --fixture (Relay-Repo)`.
     #[test]
     fn kompatibel_mit_webcrypto() {
         let mac = secret_from(FIXTURE_MAC_SECRET).unwrap();
