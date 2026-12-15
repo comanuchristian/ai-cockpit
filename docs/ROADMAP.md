@@ -140,6 +140,14 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       nur lesend, am Ticket ändert das Cockpit nichts. Geprüft: Kern per Echttest (`cargo test pf_echt -- --ignored`)
       gegen eine echte Instanz, Typprüfung, Build. Offen: Oberfläche in der Dev-App ausprobieren; Ticket-Nummer als
       eigenes Feld der Aufgabe (z. B. Link zurück ins Ticket) und Rückmeldung ans Ticket wären mögliche nächste Schritte.
+- [x] Ticketauswahl mit Vorschlägen und Filtern (15.12.): Oben bis zu 5 Vorschläge (höchste Priorität, dann früheste
+      Fälligkeit), Dropdowns Priorität/Kunde/Projekt/Status und Sortierung nach Priorität. Der Kern liefert dafür
+      Priorität, Fälligkeit und Projekt je Ticket. Entscheidungen: Vorschläge in der Ticketauswahl statt eigener
+      Spalte „Backlog“ im Kanban (Tickets gehören keinem Cockpit-Projekt, eine Spalte stünde in jedem Board und müsste
+      ständig projectfacts abfragen); berechnet auf den geladenen 60 zuletzt geänderten Tickets, weil die API nicht nach
+      Priorität sortieren kann. Annahme: höhere Zahl = höhere Priorität (in projectfacts prüfen). Geprüft: Echttest des
+      Kerns, `cargo test`, Typprüfung, Build. Offen: in der Dev-App ausprobieren; eigene Spalte „Backlog“ als Ausbau,
+      falls gewünscht.
 - [x] Rechtsklick auf einen Ordner (03.12.): „Neuer Unterordner“ (klappt den Ordner auf, Namensfeld sofort aktiv) und
       „Neues Projekt hier …“ (Assistent mit diesem Ordner vorausgewählt). Nur bei Ordnern, nicht bei Projekten.
       Technik: `onAdd` gibt bei Ordnern die neue Id zurück, damit die Seitenleiste direkt ins Umbenennen springt.

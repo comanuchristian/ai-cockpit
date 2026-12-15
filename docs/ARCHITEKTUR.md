@@ -282,6 +282,11 @@ gehen über stdin (nicht in der Prozessliste), `-g` wegen `;`, `!` und `*` in de
 - **Nur eigene Tickets:** `pf_ticket` liefert Details nur für Ids, die zuvor in einer eigenen Liste standen (Menge im
   Speicher, gedeckelt). Text der Anfrage aus dem ersten Ticketprozess (`firstProcess` → `content`, HTML → Text,
   max. 4000 Zeichen).
+- **Priorität, Filter, Vorschläge:** `PfTicket` enthält `priority` (Zahl, oft leer; Annahme: höher = wichtiger),
+  `due` (`dueDate`) und `project`. Die API kann nicht nach Priorität sortieren, daher rechnet die Oberfläche
+  (`TicketPicker.tsx`) auf den geladenen max. 60 Tickets: Vorschläge = bis zu 5 Tickets mit Priorität oder Fälligkeit
+  (Priorität absteigend, dann Fälligkeit, dann letzte Änderung); Dropdowns Priorität/Kunde/Projekt/Status aus den
+  vorhandenen Werten (nur wenn es mindestens zwei gibt), Sortierung „Zuletzt geändert“/„Höchste Priorität“.
 - Echttest von Hand: `PF_HOST=… PF_USER=… PF_PASSWORD=… cargo test pf_echt -- --ignored --nocapture`.
 
 ## Anzeige außerhalb des Fensters
