@@ -69,6 +69,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       mehr auf dem Haupt-Thread, sofortige Rückmeldung auf der Karte (Kreisel, gesperrte Buttons, Karte steht schon in
       der Zielspalte, Druckeffekt), überholte Listen werden verworfen. Offen: auf echtem Windows ausprobieren
       (geprüft nur mit Typprüfung, Build und `cargo test` auf dem Mac).
+- [x] Fix (15.12.): Kanban-Karten springen nach einem Klick nicht mehr hin und her (vor allem unter Windows). Die
+      vorläufige Zielspalte endete mit der ersten neuen Aufgabenliste, auch wenn die Sitzungsliste noch fehlte: Beim
+      Start sprang die Karte „In Arbeit“ → „Prüfen“ → „In Arbeit“, und die neue Sitzung stand kurz zusätzlich als
+      „Sitzung ohne Aufgabe“ da (doppelt). Jetzt gilt die Zielspalte, bis die Daten die Karte dort zeigen; die Sitzung
+      einer startenden Aufgabe wird nicht doppelt gezeigt; überholte Sitzungslisten werden verworfen.
+      Offen: auf echtem Windows ausprobieren (geprüft mit Typprüfung und Build auf dem Mac).
 - [x] Kanban zeigt alle Sitzungen (07.12.): Sitzungen ohne Aufgabe erscheinen als eigene Karten (Terminal-Symbol)
       in der Spalte ihres Status (arbeitet → In Arbeit, Rückfrage, fertig → Prüfen, beendet → Erledigt), im Projekt-
       und im Gesamt-Board („Alle Aufgaben und Sitzungen“). Klick öffnet das Terminal rechts, ✕ beendet/entfernt.

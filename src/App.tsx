@@ -187,14 +187,17 @@ export default function App() {
   const activeRef = useRef(activeSession);
   activeRef.current = activeSession;
 
-  const refreshSessions = useCallback(
-    () =>
-      api.listSessions().then((list) => {
-        rememberStatuses(list);
-        setSessions(list);
-      }),
-    []
-  );
+  // Nur die Antwort der jüngsten Anfrage übernehmen (wie bei den Aufgaben): Eine überholte Liste würde eine
+  // gerade gestartete Sitzung wieder entfernen, und ihre Kanban-Karte spränge zwischen den Spalten.
+  const sessionsSeq = useRef(0);
+  const refreshSessions = useCallback(() => {
+    const seq = ++sessionsSeq.current;
+    return api.listSessions().then((list) => {
+      if (seq !== sessionsSeq.current) return;
+      rememberStatuses(list);
+      setSessions(list);
+    });
+  }, []);
 
   useEffect(() => {
     api.getNodes().then((list) => {

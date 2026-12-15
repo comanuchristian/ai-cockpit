@@ -11,6 +11,8 @@ import { ProcessBar, ProcessChips, processLabel, useSessionBrowsers, useSessionP
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 
 type Column = "open" | "working" | "question" | "review" | "done";
+/** Zielspalte einer Karte nach einem Klick; „gone“ = verschwindet (gelöscht, archiviert) */
+type Target = Column | "gone";
 
 const COLUMNS: { id: Column; label: string; hint: string }[] = [
   { id: "open", label: "Offen", hint: "Noch nicht gestartet" },
@@ -131,32 +133,65 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   const [adding, setAdding] = useState(false);
   /** Offenes Terminal-Popup (temporäre Shell im Ordner dieser Sitzung) */
   const [termFor, setTermFor] = useState<{ sessionId: string; projectId: string; where: string } | null>(null);
-  // Rückmeldung nach einem Klick: Unter Windows dauert es, bis der Kern fertig ist und die Liste neu geladen
+  // Rückmeldung nach einem Klick: Unter Windows dauert es, bis der Kern fertig ist und die Listen neu geladen
   // hat (Git je Aufgabe). Bis dahin dreht auf der Karte ein Kreisel, ihre Buttons sind gesperrt, und die Karte
-  // steht schon in der Spalte, in die sie gehört (`moved`). Beides endet erst mit den neuen Daten.
+  // steht schon in der Spalte, in die sie gehört (`moved`).
+  // Die Zielspalte gilt, bis die echten Daten die Karte dort zeigen (`accept`), nicht nur bis zur nächsten Liste:
+  // Aufgaben- und Sitzungsliste kommen getrennt und unterschiedlich schnell. Sonst sprang die Karte beim Start
+  // „In Arbeit“ → „Prüfen“ (Aufgabe schon gestartet, Sitzung noch nicht in der Liste) → „In Arbeit“.
   const [busy, setBusy] = useState<string | null>(null);
-  const [moved, setMoved] = useState<Record<string, Column | "gone">>({});
+  const [moved, setMoved] = useState<Record<string, Target>>({});
+  const accept = useRef<Record<string, Target[]>>({});
+  const movedRef = useRef(moved);
+  movedRef.current = moved;
   const [created, setCreated] = useState<Task[]>([]);
-  const awaiting = useRef<{ id: string; on: "tasks" | "sessions"; timer: number } | null>(null);
+  const awaiting = useRef<{ id: string; on: "tasks" | "sessions"; arrived: boolean; timer: number } | null>(null);
   // Zählt neue Aufgaben- bzw. Sitzungslisten: Kam die neue Liste schon, während die Aktion noch lief
-  // (der Kern meldet „geändert“ vor seiner Antwort), wird nicht mehr lange gewartet.
+  // (der Kern meldet „geändert“ vor seiner Antwort), wird nicht mehr darauf gewartet.
   const versions = useRef({ tasks: 0, sessions: 0 });
   const settle = () => {
     if (awaiting.current) window.clearTimeout(awaiting.current.timer);
     awaiting.current = null;
+    accept.current = {};
     setBusy(null);
     setMoved({});
   };
+  /** Karte sofort in der Zielspalte zeigen, bis die Daten eine der Spalten aus `ok` ergeben. */
+  const moveTo = (entries: [string, Target, Target[]?][]) => {
+    for (const [id, to, ok] of entries) accept.current[id] = ok ?? [to];
+    setMoved((m) => ({ ...m, ...Object.fromEntries(entries.map(([id, to]) => [id, to])) }));
+  };
+  /** Beschäftigt-Anzeige beenden, sobald die Aktion fertig, die Liste da und jede Karte angekommen ist. */
+  const trySettle = (stillMoved: Record<string, Target>) => {
+    const a = awaiting.current;
+    if (a && a.arrived && Object.keys(stillMoved).length === 0) settle();
+  };
   useEffect(() => {
     versions.current.tasks++;
-    if (awaiting.current?.on === "tasks") settle();
+    if (awaiting.current?.on === "tasks") awaiting.current.arrived = true;
     // Neu angelegte Aufgaben, die jetzt in der Liste stehen, nicht mehr zusätzlich zeigen
     setCreated((c) => (c.length ? c.filter((x) => !tasks.some((t) => t.id === x.id)) : c));
   }, [tasks]);
   useEffect(() => {
     versions.current.sessions++;
-    if (awaiting.current?.on === "sessions") settle();
+    if (awaiting.current?.on === "sessions") awaiting.current.arrived = true;
   }, [sessions]);
+  // Zielspalten auflösen, sobald die echten Daten passen; danach ggf. Beschäftigt-Anzeige beenden.
+  useEffect(() => {
+    const real = (id: string): Target => {
+      const t = tasks.find((x) => x.id === id) ?? created.find((x) => x.id === id);
+      if (!t || (t.archived && !showArchived)) return "gone";
+      return columnOf(t, sessions);
+    };
+    const left = Object.fromEntries(
+      Object.entries(moved).filter(([id, to]) => !(accept.current[id] ?? [to]).includes(real(id)))
+    );
+    if (Object.keys(left).length !== Object.keys(moved).length) {
+      for (const id of Object.keys(moved)) if (!(id in left)) delete accept.current[id];
+      setMoved(left);
+    }
+    trySettle(left);
+  }, [tasks, sessions, moved, created, showArchived]);
   useEffect(() => () => {
     if (awaiting.current) window.clearTimeout(awaiting.current.timer);
   }, []);
@@ -164,8 +199,19 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   // Sitzungen aus der Liste, die zu keiner Aufgabe gehören (ohne temporäre Terminals), damit man im Board sieht,
   // wo alle Sitzungen stehen. Im Projekt-Board nur die des Projekts.
   const taskSessions = new Set(tasks.map((t) => t.sessionId).filter(Boolean));
+  // Eine gerade gestartete Aufgabe: Ihre Sitzung kann schon in der Sitzungsliste stehen, bevor die Aufgabenliste
+  // sie der Aufgabe zuordnet. Sie erschiene dann kurz doppelt (Aufgabe + Sitzung ohne Aufgabe).
+  const starting = new Set(
+    [...tasks, ...created]
+      .filter((t) => moved[t.id] === "working")
+      .map((t) => `${t.projectId}\u0000☰ ${t.title}`)
+  );
   const looseSessions = sessions.filter(
-    (s) => !s.temporary && !taskSessions.has(s.id) && (overview || s.projectId === project!.id)
+    (s) =>
+      !s.temporary &&
+      !taskSessions.has(s.id) &&
+      !starting.has(`${s.projectId}\u0000${s.title}`) &&
+      (overview || s.projectId === project!.id)
   );
   const looseSession = looseSessions.find((s) => s.id === selectedSession) ?? null;
 
@@ -184,24 +230,25 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
 
   /**
    * Führt eine Aktion einer Karte aus. `fn` gibt `false` zurück, wenn nichts geschehen ist (Rückfrage
-   * abgebrochen). Sonst bleibt die Karte „beschäftigt“, bis die neuen Aufgaben bzw. Sitzungen da sind
-   * (höchstens 15 s), damit kein Moment ohne Rückmeldung entsteht.
+   * abgebrochen). Sonst bleibt die Karte „beschäftigt“, bis die neuen Aufgaben bzw. Sitzungen da sind und
+   * verschobene Karten laut Daten in ihrer Zielspalte stehen (höchstens 15 s), damit kein Moment ohne
+   * Rückmeldung entsteht und nichts hin- und herspringt.
    */
   const run = async (
     id: string,
     fn: () => Promise<unknown>,
-    opts: { on?: "tasks" | "sessions"; to?: Column | "gone" } = {}
+    opts: { on?: "tasks" | "sessions"; to?: Target; accept?: Target[] } = {}
   ) => {
     if (busy) return; // Doppelklick oder zweite Aktion, solange die erste läuft
     const on = opts.on ?? "tasks";
     const before = versions.current[on];
     setBusy(id);
-    if (opts.to) setMoved({ [id]: opts.to });
+    if (opts.to) moveTo([[id, opts.to, opts.accept]]);
     try {
       if ((await fn()) === false) return settle();
-      const arrived = versions.current[on] !== before;
-      const timer = window.setTimeout(settle, arrived ? 1500 : 15000);
-      awaiting.current = { id, on, timer };
+      const timer = window.setTimeout(settle, 15000);
+      awaiting.current = { id, on, arrived: versions.current[on] !== before, timer };
+      trySettle(movedRef.current);
     } catch (e) {
       settle();
       await message(String(e), { title: "Hinweis", kind: "warning" });
@@ -212,7 +259,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     run(t.id, async () => {
       // Nur beim ersten Start prüfen, ob das Projekt beschreibt, wie Aufgaben abgeschlossen werden.
       if (t.state === "open" && !(await workflowOk(t.projectId))) return false;
-      setMoved({ [t.id]: "working" });
+      // Rückfrage gleich nach dem Start (z. B. Vertrauensfrage) zählt ebenfalls als angekommen
+      moveTo([[t.id, "working", ["working", "question"]]]);
       await api.startTask(t.id);
       setSelected(t.id);
     });
@@ -245,7 +293,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         { title: "Löschen", kind: "warning" }
       );
       if (!ok) return false;
-      setMoved({ [t.id]: "gone" });
+      moveTo([[t.id, "gone"]]);
       for (const p of left) await api.stopSessionProcess(t.sessionId!, p.pid).catch(() => {});
       await api.deleteTask(t.id);
       if (selected === t.id) setSelected(null);
@@ -271,7 +319,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         if (!ok) return false;
         for (const s of live) await api.closeSession(s.id).catch(() => {});
       }
-      if (!showArchived) setMoved(Object.fromEntries(list.map((t) => [t.id, "gone" as const])));
+      if (!showArchived) moveTo(list.map((t) => [t.id, "gone"]));
       await api.setTasksArchived(list.map((t) => t.id), true);
       if (!showArchived && list.some((t) => t.id === selected)) setSelected(null);
     });
@@ -410,6 +458,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               onClick={() =>
                 run(t.id, () => api.setTaskState(t.id, t.sessionId ? "started" : "open"), {
                   to: t.sessionId ? columnOf({ ...t, state: "started" }, sessions) : "open",
+                  // Mit Sitzung: jede Spalte außer „Erledigt“ (der Status der Sitzung kann sich inzwischen ändern)
+                  accept: t.sessionId ? ["working", "question", "review"] : ["open"],
                 })
               }
             >

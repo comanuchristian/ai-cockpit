@@ -206,8 +206,12 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   `list_tasks` prüft `has_changes` (zwei Git-Aufrufe je Aufgabe mit Worktree) parallel in bis zu 8 Threads.
 - **Rückmeldung im Board:** `KanbanBoard.run` markiert die Karte sofort als beschäftigt (Kreisel, Buttons gesperrt,
   `kanban-card.busy`) und stellt sie vorläufig in die Zielspalte (`moved`; neu angelegte Aufgaben über `created`).
-  Das endet erst mit der nächsten Aufgaben- bzw. Sitzungsliste (spätestens nach 15 s). `App.tsx` übernimmt bei
-  `tasks-changed` nur die Antwort der jüngsten `list_tasks`-Anfrage, damit Karten nicht zurückspringen.
+  Die Zielspalte gilt, bis die echten Daten die Karte dort zeigen (`accept`: zulässige Spalten je Karte, z. B. beim
+  Start „In Arbeit“ oder „Rückfrage“), nicht schon bis zur nächsten Liste – Aufgaben- und Sitzungsliste kommen
+  getrennt. Der Kreisel endet, wenn die Aktion fertig, die betroffene Liste da und jede Karte angekommen ist
+  (spätestens 15 s danach). Während des Starts wird die neue Sitzung (Titel `☰ <Aufgabe>`) nicht zusätzlich als
+  „Sitzung ohne Aufgabe“ gezeigt. `App.tsx` übernimmt bei `tasks-changed` und `sessions-changed` nur die Antwort
+  der jüngsten `list_tasks`- bzw. `list_sessions`-Anfrage, damit Karten nicht zurückspringen.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
 - **Archiv** (`archived` in `tasks.json`, fehlt in alten Daten = `false`): nur für erledigte Aufgaben.
   `set_tasks_archived(ids, archived)` setzt es für mehrere auf einmal und überspringt nicht erledigte;
