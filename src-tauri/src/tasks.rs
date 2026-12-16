@@ -10,7 +10,7 @@
 //! Projekt selbst in seinen Vorgaben (CLAUDE.md, AGENTS.md …); das Cockpit führt nichts zusammen.
 //! Ob ein solcher Ablauf beschrieben ist, prüft `workflow.rs` beim Start einer Aufgabe.
 
-use crate::sessions::{claude_transcript_exists, hook_settings_json, SessionInfo, StartOptions};
+use crate::sessions::{claude_transcript_exists, clean_choice, hook_settings_json, valid_mode, valid_model, SessionInfo, StartOptions};
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -70,6 +70,11 @@ pub struct Task {
     /// Gilt nur zusammen mit `Done`; „Wieder öffnen“ hebt es auf.
     #[serde(default)]
     pub archived: bool,
+    /// Modell und Modus für Claude beim Start (None = Standard), siehe `sessions::valid_model`/`valid_mode`
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub mode: Option<String>,
     /// Nur für die Oberfläche, beim Auflisten berechnet: Gibt es im Worktree etwas zu übernehmen
     /// (neue Commits auf dem Branch oder noch nicht committete Änderungen)?
     #[serde(default, skip_deserializing)]
@@ -345,8 +350,24 @@ fn has_changes(t: &Task) -> bool {
 }
 
 #[tauri::command]
-pub async fn create_task(app: AppHandle, project_id: String, title: String, description: String) -> Result<Task, String> {
-    off_main(app, move |app, state| create(app, state, project_id, title, description)).await
+pub async fn create_task(
+    app: AppHandle,
+    project_id: String,
+    title: String,
+    description: String,
+    model: Option<String>,
+    mode: Option<String>,
+) -> Result<Task, String> {
+    off_main(app, move |app, state| {
+        let mut t = create(app, state, project_id, title, description)?;
+        if model.is_some() || mode.is_some() {
+            t.model = clean_choice(model, valid_model);
+            t.mode = clean_choice(mode, valid_mode);
+            state.tasks.lock().unwrap().put(t.clone())?;
+        }
+        Ok(t)
+    })
+    .await
 }
 
 /// Aufgabe anlegen, ohne Oberfläche (Auftrag vom Smartphone, `remote.rs`; läuft schon im Hintergrund).
@@ -375,6 +396,8 @@ fn create(app: &AppHandle, state: &AppState, project_id: String, title: String, 
         base_branch: None,
         merged: false,
         archived: false,
+        model: None,
+        mode: None,
         has_changes: false,
     };
     state.tasks.lock().unwrap().put(t.clone())?;
@@ -384,12 +407,21 @@ fn create(app: &AppHandle, state: &AppState, project_id: String, title: String, 
 }
 
 #[tauri::command]
-pub async fn update_task(app: AppHandle, id: String, title: String, description: String) -> Result<(), String> {
+pub async fn update_task(
+    app: AppHandle,
+    id: String,
+    title: String,
+    description: String,
+    model: Option<String>,
+    mode: Option<String>,
+) -> Result<(), String> {
     off_main(app, move |app, state| {
         let mut store = state.tasks.lock().unwrap();
         let mut t = store.get(&id)?;
         t.title = title.trim().to_string();
         t.description = description.trim().to_string();
+        t.model = clean_choice(model, valid_model);
+        t.mode = clean_choice(mode, valid_mode);
         store.put(t)?;
         drop(store);
         cleanup_images(state);
@@ -512,6 +544,8 @@ fn start(app: &AppHandle, state: &AppState, id: &str) -> Result<SessionInfo, Str
             snoozed_until: 0,
             initial_prompt: if resume.is_some() { None } else { Some(task_prompt(&t)) },
             temporary: false,
+            model: t.model.clone(),
+            mode: t.mode.clone(),
             claude_id: resume,
             project_id: t.project_id.clone(),
             title: format!("☰ {}", t.title),
@@ -581,7 +615,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false,
+            base_branch: None, merged: false, archived: false, model: None, mode: None,
             has_changes: false,
         };
         let (repo, wt, branch, _base, cwd) =
@@ -624,7 +658,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Rest".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false,
+            base_branch: None, merged: false, archived: false, model: None, mode: None,
             has_changes: false,
         };
         // Übrig vom gescheiterten Versuch: Branch und halber Worktree-Ordner
@@ -648,7 +682,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, has_changes: false,
+            base_branch: None, merged: false, archived: false, model: None, mode: None, has_changes: false,
         };
         let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
         assert_ne!(base, "HEAD");

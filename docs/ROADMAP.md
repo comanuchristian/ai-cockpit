@@ -468,29 +468,34 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 8. Windows: Praxistest auf echtem Rechner, Update-Button für Windows, signierter Installer
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
-Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Noch nichts davon umgesetzt;
-Reihenfolge = vom Nutzer betonte Wichtigkeit.
-- [ ] **Modell und Planmodus beim Start wählen:** Beim Starten einer Sitzung/Aufgabe das Claude-Modell auswählen
-      (meist Standard, daher dezent) und optional im Planmodus starten. Technisch naheliegend: `--model` bzw.
-      `--permission-mode plan` beim Start mitgeben; Auswahl je Aufgabe merken (für „Weiter“).
-- [ ] **Chatfenster statt Terminal (prüfen):** Das Terminal wirkt unübersichtlicher als ein Chatfenster wie in
-      VS Code; der Nutzer würde ein Chatfenster bevorzugen. Größerer Umbau (Claude Code im Stream-JSON-Modus statt
-      PTY oder Chat-Ansicht über dem Verlauf); erst als Versuch/Umschalter, Terminal bleibt möglich.
-- [ ] **Ticketauswahl: Filter nach Kanal** (z. B. Projektarbeit / Support). Der Kern liefert das Feld bisher nicht
-      (`projectfacts.rs`), erst prüfen, wie es in der API heißt.
-- [ ] **Ticketauswahl: Status ausschließen statt nur einen wählen:** Der Statusfilter wählt heute genau einen
-      Status. Gewünscht: mehrere Status wegklicken (z. B. alle mit „neues Update“), Rest bleibt sichtbar.
-- [ ] **Titel bei Ticket-Aufgaben:** Als Überschrift nur Ticketnummer und Modul statt des eingefügten Befehls.
-      Mit der Ticketauswahl ist der Titel schon `[Nummer] Betreff`; offen ist das Modul und der Fall, dass jemand den
-      Ticket-Befehl von Hand in den Titel kopiert (Nummer erkennen und Titel kürzen).
-- [ ] **Kanban-Karten kürzer:** In „Prüfen“ werden Karten mit langen Texten unübersichtlich; die zusätzlich
-      gezeigte letzte Nachricht wurde als unnötig empfunden. Karte auf Titel (+ Status) beschränken, Details erst
-      beim Aufklappen. Bei Tickets gehören die Details ohnehin ins Ticket, nicht in die Beschreibung.
-- [ ] **Cockpit-Browser im Alltag ausprobieren und verbessern** (Nachfrage: wie sieht er aus, wann braucht man ihn?).
-      Nutzen erklären: ein Fenster je Sitzung statt mehrerer Chrome-Fenster, die sich die Anmeldung streitig machen.
-- Beobachtung: Bei Ticket-Aufgaben musste der Nutzer Claude mehrfach sagen, Push/Pull-Request selbst zu erledigen.
-  Das regelt der Abschluss-Workflow des Projekts (CLAUDE.md); der Hinweis beim Aufgabenstart (`workflow.rs`) sollte
-  das sichtbar machen – prüfen, ob er hier angeschlagen hätte.
+Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.
+(Priorität laut Entwickler: Chatfenster zuerst).
+- [x] **Chatfenster statt Terminal** (16.12.): Claude-Sitzungen erscheinen als Chat (Umschalter Chat | Terminal,
+      gilt überall). Liest Claudes Gesprächsdatei, schreibt in dieselbe PTY-Sitzung; Rückfragen per Knopf,
+      Erlaubnisse mit Erlauben/Ablehnen, Stopp, Modellwechsel (`/model`), Modus weiterschalten. Technik und Grenzen in
+      ARCHITEKTUR.md („Chatfenster“). Entscheidung: **Ansicht über dem bestehenden PTY** statt Claude im
+      Stream-JSON-Modus – Hooks, Fortsetzen, Handy und Terminal bleiben unverändert, und man kann jederzeit ins Terminal.
+      Geprüft: `cargo test` (Leser, Begrenzung, Kürzen), Echttest gegen ~40 echte Gesprächsdateien
+      (`cargo test chat_echt -- --ignored`), Oberfläche im Browser mit nachgebildetem Kern (Chat, Rückfrage,
+      Erlaubnis, Ticketauswahl). **Offen:** in der echten App ausprobieren, vor allem „Erlauben“ (Enter auf der
+      vorausgewählten ersten Möglichkeit) und „Ablehnen“ (Esc) bei Erlaubnis- und Plan-Abfragen; Anzeige des Modus nach
+      „wechseln“ (Claude schreibt den neuen Modus erst mit der nächsten Nachricht in die Datei).
+- [x] **Markieren = kopieren** (16.12.): im Chat und im Terminal; kurze Bestätigung „Kopiert“. Nicht in Eingabefeldern.
+- [x] **Modell und Modus beim Start** (16.12.): freiwillig (Standard übergibt nichts), neben „Sitzung starten“, im
+      Formular „+ Aufgabe“ und in der Aufgabe; alle Modi von Claude Code (Plan, Jede Änderung fragen, Änderungen
+      annehmen, Automatisch, Ohne Rückfragen). Bleibt beim Fortsetzen nach Neustart erhalten.
+- [x] **Ticketauswahl: Filter nach Kanal** (16.12.): Kanal je Ticket per Abfrage je Kanal (steht nicht im Ticket).
+      Echttest gegen die echte Instanz: Kanäle „Support“, „Projektarbeit“, „Ideendatenbank“ werden zugeordnet.
+- [x] **Ticketauswahl: Status ausblenden** (16.12.): mehrere Status per Häkchen weg, gespeichert.
+- [x] **Titel bei Ticket-Aufgaben** (16.12.): `[Nummer] Modul – Betreff` (Modul = erste Kategorie); Beschreibung nur
+      eine Zeile, Details holt Claude selbst aus dem Ticket. Ticketnummer von Hand im Titel (z. B. kopierter Befehl)
+      wird beim Anlegen erkannt und ebenso umgestellt, der Text wandert in die Beschreibung.
+- [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
+- [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
+      Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.
+- [ ] Beobachtung: Bei Ticket-Aufgaben musste der Nutzer Claude mehrfach sagen, Push/Pull-Request selbst zu erledigen.
+      Das regelt der Abschluss-Workflow des jeweiligen Projekts (CLAUDE.md); ob der Hinweis beim Aufgabenstart
+      (`workflow.rs`) dort anschlägt, lässt sich nur im betroffenen Projekt prüfen.
 - Positiv: Ticketfilter nach Priorität, Archivieren erledigter Sitzungen, dunkles Erscheinungsbild.
 
 ## Bekannte Grenzen v0.1

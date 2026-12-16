@@ -31,6 +31,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
 | `src-tauri/src/drives.rs` | Externe Laufwerke: Erkennung am Pfad (`volume_of`), `usable_folders` (Fehler bei getrenntem Arbeitsverzeichnis, weitere Ordner werden weggelassen), Befehl `drive_status`, Wächter alle 3 s (nur Einhängepunkte) → `drives-changed`, setzt wartende Sitzungen fort |
 | `src-tauri/src/processes.rs` / `src/SessionProcesses.tsx` | Hintergrundprozesse einer Sitzung (Dev-Server mit Port, Browser): Befehle `session_processes(ids)` und `stop_session_process(sessionId, pid)` / Abfrage alle 5 s, Marken auf der Karte, Zeile „Läuft nebenher“ in der Aufgabe |
+| `src-tauri/src/chat.rs`, `src/ChatView.tsx`, `src/SessionView.tsx`, `src/Markdown.tsx`, `src/copy.ts` | Chatfenster: Gespräch aus Claudes JSONL lesen (`session_chat`), senden (`chat_send`), Rückfragen beantworten (`chat_answer`); Umschalter Chat/Terminal; Markieren = kopieren |
+| `src/StartOptions.tsx` | Auswahl Modell/Modus beim Start (Sitzung, Aufgabe) |
 | `src-tauri/src/browser.rs` | Cockpit-Browser: Fenster `browser-<sitzung>` je Sitzung mit externer Adresse und eigenem Profil (`profile_identifier` = erste 16 Byte von SHA-256 über die Sitzungs-Id). Befehle `open_session_browser(sessionId, sessionTitle, url)`, `session_browsers()`, `forget_session_browser(sessionId)`; Ereignis `browsers-changed` |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
 | `src-tauri/src/tasks.rs` | Kanban-Aufgaben, Worktree anlegen, Sitzung mit Aufgabe als Startnachricht, Verwerfen (kein Zusammenführen mehr) |
@@ -264,7 +266,9 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   (`parse_netstat`). Beenden: `taskkill /T /F` auf den obersten Vorfahren, der noch zur Sitzung gehört (`tree_root`,
   nie Claude, die Sitzung selbst oder das Cockpit) – Windows kennt keine Prozessgruppen. Alle Aufrufe ohne Konsolenfenster.
 - **Cockpit-Browser** (`browser.rs`): `WebviewWindowBuilder` mit `WebviewUrl::External`, nur `http`/`https`. Je Sitzung
-  ein Fenster (Kennung `browser-<id>`, erneutes Öffnen navigiert und holt nach vorn). Profil per
+  ein Fenster (Kennung `browser-<id>`, erneutes Öffnen navigiert und holt nach vorn). Das Startskript (`SHORTCUTS`,
+  `initialization_script`) setzt Tastenkürzel und eine Navigationsleiste unten links (Shadow-DOM, nur oberster Rahmen,
+  zurück/vor/neu laden/Adresse kopieren). Profil per
   `profile_identifier(sha256("ai-cockpit-browser:"+id)[..16])`: WKWebsiteDataStore unter macOS ≥ 14 (darunter fällt wry
   still auf das Standardprofil zurück), WebView2-Profil unter Windows. Das Profil bleibt nach dem Schließen erhalten
   und wird von `forget` gelöscht (`remove_profile`, nach 500 ms, wenn das Fenster weg ist) – aufgerufen von
@@ -272,6 +276,44 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   `PageLoadEvent::Finished`, Seitentitel aus `on_document_title_changed`, entfernt bei `Destroyed`), jede Änderung sendet
   `browsers-changed`. Sicherheit: Die Fenster laden fremde Seiten und fallen bewusst nicht unter die Capability
   (`main`, `session-*`), haben also keinen Zugriff auf Kernbefehle. Ein kleines Init-Skript ergänzt ⌘R/⌘[/⌘].
+
+## Chatfenster
+
+`chat.rs` + `src/ChatView.tsx`: Claude-Sitzungen als Chat. Die Sitzung bleibt ein PTY wie bisher (Hooks, Status,
+Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
+
+- **Lesen:** `session_chat(id, rev)` liest Claudes Gesprächsdatei (`claude_transcript_path`, nach `/clear` die neue
+  Gesprächs-ID). Zwischenspeicher je Sitzung: Lesestelle, angefangene Zeile, Einträge. Erstes Lesen nur die letzten
+  3 MB (`FIRST_READ`, angeschnittene erste Zeile wird verworfen), danach nur Neues; wächst die Datei auf einmal um mehr
+  als 16 MB oder schrumpft sie, wird neu begonnen. Zeilen über 24 MB (eingebettete Bilder) werden übersprungen.
+  Höchstens 300 Einträge (`MAX_ITEMS`) à 12.000 Zeichen; Einträge geschlossener Sitzungen werden beim nächsten Aufruf
+  verworfen. `rev` = gelesene Dateigröße, unverändert → `null` (die Oberfläche fragt alle 1,2 s und bei
+  `session-status`).
+- **Einträge** (`ChatItem`): `user` (eigene Texte; Zeilen mit `isMeta`, Sidechain-Einträge von Unteragenten und
+  interne Einschübe, die mit `<` beginnen, entfallen), `assistant` (Text), `tool` (Name + Kurzfassung über
+  `sessions::tool_detail`), `plan` (`ExitPlanMode`), `command` (`<command-name>`/`<local-command-stdout>`,
+  `/compact`). Modell aus `message.model` der Antworten, Modus aus Zeilen `permission-mode`.
+- **Schreiben:** `chat_send` → `Sessions::submit_text` (Bracketed Paste + 300 ms + Enter, Steuerzeichen entfernt, ein
+  Sendevorgang zugleich; dieselbe Funktion nutzt das Handy). Abgelehnt bei beendeter Sitzung und offener Abfrage
+  (`needs_input`), sonst landet der Text in der Abfrage. Während Claude arbeitet, stellt Claude Code die Nachricht
+  selbst in die Warteschlange.
+- **Rückfragen:** `chat_answer` = `remote::answer_question` (Ziffern je Option, wie vom Handy, mit Abgleich der
+  Fragetexte). **Erlaubnisse:** `SessionInfo.pendingTool` kommt aus `PreToolUse` (Name + Kurzfassung), gelöscht bei
+  `PostToolUse`/`Stop`/`UserPromptSubmit`/`SessionStart`/`SessionEnd`. „Erlauben“ sendet Enter (die erste Möglichkeit
+  „Ja“ ist in Claude Code vorausgewählt), „Ablehnen“ Esc; alles andere im Terminal.
+- **Ansicht:** `SessionView.tsx` (Umschalter Chat/Terminal, `localStorage` `aiCockpit.sessionView`, gilt überall). Das
+  Terminal bleibt verbunden und wird nur ausgeblendet. Markdown ohne Bibliothek (`Markdown.tsx`, baut React-Elemente,
+  kein HTML), Links öffnen im Standardbrowser.
+- **Markieren = kopieren** (`copy.ts`): Chat per `mouseup` und `getSelection` (nicht in Eingabefeldern), Terminal per
+  `term.getSelection()` beim Loslassen der Maus.
+
+## Modell und Modus beim Start
+
+`StartOptions.model`/`mode` → `--model` bzw. `--permission-mode`. Nur erlaubte Werte (`valid_model`: Kurznamen oder
+`claude-…`; `valid_mode`: `manual`, `acceptEdits`, `auto`, `plan`, `dontAsk`, `bypassPermissions`, Stand Claude Code
+2.1.348), sonst ohne. Gespeichert in `SavedSession` (Fortsetzen nach Neustart) und an Kanban-Aufgaben (`Task.model`/
+`mode`, `create_task`/`update_task`). Oberfläche: `StartOptions.tsx`. Archivierte Sitzungen starten beim
+Zurückholen ohne diese Wahl (Standard).
 
 ## projectfacts
 
@@ -294,6 +336,11 @@ gehen über stdin (nicht in der Prozessliste), `-g` wegen `;`, `!` und `*` in de
   (`TicketPicker.tsx`) auf den geladenen max. 60 Tickets: Vorschläge = bis zu 5 Tickets mit Priorität oder Fälligkeit
   (Priorität absteigend, dann Fälligkeit, dann letzte Änderung); Dropdowns Priorität/Kunde/Projekt/Status aus den
   vorhandenen Werten (nur wenn es mindestens zwei gibt), Sortierung „Zuletzt geändert“/„Höchste Priorität“.
+- **Kanal und Modul:** Der Kanal steht nicht im Ticket, die Liste lässt sich aber danach filtern. Darum je Kanal
+  (`GET /api/ticketchannel`, 1 h zwischengespeichert) parallel `GET /api/ticket;limit=500;sort=!changedate?owner=<ich>&
+  channel=<id>` (nur Ids) und den geladenen Tickets zuordnen; Fehler dabei ⇒ ohne Kanal. Modul = erste Kategorie
+  (`categories`, kommagetrennt). Status-Filter der Oberfläche: Ausblendliste (mehrere), gespeichert in `localStorage`
+  (`ai-cockpit.pf.hiddenStates`). Beschreibung der Aufgabe nur noch eine Zeile; Details holt Claude selbst.
 - Echttest von Hand: `PF_HOST=… PF_USER=… PF_PASSWORD=… cargo test pf_echt -- --ignored --nocapture`.
 
 ## Anzeige außerhalb des Fensters

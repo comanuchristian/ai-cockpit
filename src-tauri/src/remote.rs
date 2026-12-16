@@ -711,6 +711,7 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
                 "claude".into(),
                 format!("{name} Sitzung {count}"),
                 Some(text.trim().to_string()),
+                (None, None),
                 120,
                 36,
             )?;
@@ -728,38 +729,7 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
             let t = crate::tasks::set_state_blocking(app, &task_id, crate::tasks::TaskState::Done)?;
             Ok(format!("Aufgabe „{}“ erledigt", short(&t.title, 60)))
         }
-        Order::Answer { session_id, questions, answers } => {
-            let (info, _) = state.sessions.meta(&session_id).ok_or("Sitzung nicht gefunden (beendet?)")?;
-            if info.status != Status::NeedsInput || info.questions.is_empty() {
-                return Err("Die Rückfrage ist schon beantwortet.".into());
-            }
-            let keys = answer_keys(&info.questions, &questions, &answers)?;
-            // Dieselbe Rückfrage nur einmal beantworten (doppelt gesendet, zwei Geräte): sonst landen die
-            // Tasten der zweiten Antwort in der nächsten Frage oder im Eingabefeld.
-            {
-                static ANSWERED: Mutex<Vec<(String, Vec<String>, u64)>> = Mutex::new(Vec::new());
-                let mut done = ANSWERED.lock().unwrap_or_else(|e| e.into_inner());
-                let t = now();
-                done.retain(|(_, _, at)| *at + 600 > t);
-                if done.iter().any(|(id, q, _)| *id == session_id && *q == questions) {
-                    return Err("Diese Rückfrage wurde schon beantwortet.".into());
-                }
-                done.push((session_id.clone(), questions.clone(), t));
-            }
-            let sessions = state.sessions.clone();
-            let title = info.title.clone();
-            thread::spawn(move || {
-                // Einzeln mit Pause tippen, sonst verschluckt Claude Code Tasten beim Umschalten der Fragen
-                for k in keys {
-                    if sessions.meta(&session_id).map(|(i, _)| i.status) != Some(Status::NeedsInput) {
-                        return;
-                    }
-                    let _ = sessions.write(&session_id, k);
-                    thread::sleep(Duration::from_millis(400));
-                }
-            });
-            Ok(format!("Antwort an „{title}“ geschickt"))
-        }
+        Order::Answer { session_id, questions, answers } => answer_question(&state.sessions, session_id, questions, answers),
         Order::Send { session_id, text } => {
             check_len(&text)?;
             let text = text.trim().to_string();
@@ -1023,7 +993,7 @@ fn check_len(s: &str) -> Result<(), String> {
 
 /// Steuerzeichen entfernen: Vom Handy kommt nur Text. Escape-Folgen könnten sonst z. B. den
 /// Erlaubnis-Modus von Claude umschalten (Umschalt+Tab), abbrechen (Strg+C) oder das „Einfügen“ beenden.
-fn clean_text(text: &str) -> String {
+pub(crate) fn clean_text(text: &str) -> String {
     text.replace("\r\n", "\n")
         .chars()
         .filter(|&c| c == '\n' || c == '\t' || !(c.is_control() || ('\u{80}'..='\u{9f}').contains(&c)))
@@ -1072,6 +1042,46 @@ fn answer_keys(
     Ok(keys)
 }
 
+/// Rückfrage (AskUserQuestion) beantworten: Handy und Chatfenster. `questions` = die Fragetexte, die der
+/// Antwortende gesehen hat (Schutz gegen eine inzwischen andere Frage), `answers` = gewählte Optionen je Frage.
+pub(crate) fn answer_question(
+    sessions: &crate::sessions::Sessions,
+    session_id: String,
+    questions: Vec<String>,
+    answers: Vec<Vec<usize>>,
+) -> Result<String, String> {
+    let (info, _) = sessions.meta(&session_id).ok_or("Sitzung nicht gefunden (beendet?)")?;
+    if info.status != Status::NeedsInput || info.questions.is_empty() {
+        return Err("Die Rückfrage ist schon beantwortet.".into());
+    }
+    let keys = answer_keys(&info.questions, &questions, &answers)?;
+    // Dieselbe Rückfrage nur einmal beantworten (doppelt gesendet, zwei Geräte): sonst landen die
+    // Tasten der zweiten Antwort in der nächsten Frage oder im Eingabefeld.
+    {
+        static ANSWERED: Mutex<Vec<(String, Vec<String>, u64)>> = Mutex::new(Vec::new());
+        let mut done = ANSWERED.lock().unwrap_or_else(|e| e.into_inner());
+        let t = now();
+        done.retain(|(_, _, at)| *at + 600 > t);
+        if done.iter().any(|(id, q, _)| *id == session_id && *q == questions) {
+            return Err("Diese Rückfrage wurde schon beantwortet.".into());
+        }
+        done.push((session_id.clone(), questions.clone(), t));
+    }
+    let sessions = sessions.clone();
+    let title = info.title.clone();
+    thread::spawn(move || {
+        // Einzeln mit Pause tippen, sonst verschluckt Claude Code Tasten beim Umschalten der Fragen
+        for k in keys {
+            if sessions.meta(&session_id).map(|(i, _)| i.status) != Some(Status::NeedsInput) {
+                return;
+            }
+            let _ = sessions.write(&session_id, k);
+            thread::sleep(Duration::from_millis(400));
+        }
+    });
+    Ok(format!("Antwort an „{title}“ geschickt"))
+}
+
 fn send_when_ready(sessions: &crate::sessions::Sessions, id: &str, text: &str) {
     for _ in 0..3600 {
         match sessions.meta(id).map(|(i, _)| i.status) {
@@ -1083,15 +1093,7 @@ fn send_when_ready(sessions: &crate::sessions::Sessions, id: &str, text: &str) {
     if sessions.meta(id).map(|(i, _)| i.status) != Some(Status::Waiting) {
         return;
     }
-    // Nie zwei Nachrichten gleichzeitig tippen (sonst mischen sich Text und Enter)
-    static SENDING: Mutex<()> = Mutex::new(());
-    let _guard = SENDING.lock().unwrap_or_else(|e| e.into_inner());
-    if sessions.meta(id).map(|(i, _)| i.status) != Some(Status::Waiting) {
-        return;
-    }
-    let _ = sessions.write(id, &format!("\x1b[200~{}\x1b[201~", clean_text(text)));
-    thread::sleep(Duration::from_millis(300));
-    let _ = sessions.write(id, "\r");
+    let _ = sessions.submit_text(id, text);
 }
 
 fn handle(app: &AppHandle, env: &Envelope) {

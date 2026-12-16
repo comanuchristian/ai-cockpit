@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, nodePath, Question, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
-import { TerminalView } from "./TerminalView";
+import { SessionView, useViewMode, ViewToggle } from "./SessionView";
+import { ModelModePicker, modeLabel, modelLabel } from "./StartOptions";
 import { TerminalPopup } from "./TerminalPopup";
 import { modKey, shortcut } from "./platform";
 import { ProjectIcon } from "./ProjectIcon";
-import { TicketPicker, ticketDescription, ticketTitle } from "./TicketPicker";
+import { findTicketNumber, TicketPicker, ticketDescription, ticketTitle } from "./TicketPicker";
 import { Icon } from "./Icons";
 import { ProcessBar, ProcessChips, processLabel, useSessionBrowsers, useSessionProcesses } from "./SessionProcesses";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
@@ -131,6 +132,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     if (id) setSelectedTask(null);
   };
   const [adding, setAdding] = useState(false);
+  // Chat oder Terminal für Claude-Sitzungen (gilt überall)
+  const [viewMode, setViewMode] = useViewMode();
   /** Offenes Terminal-Popup (temporäre Shell im Ordner dieser Sitzung) */
   const [termFor, setTermFor] = useState<{ sessionId: string; projectId: string; where: string } | null>(null);
   // Rückmeldung nach einem Klick: Unter Windows dauert es, bis der Kern fertig ist und die Listen neu geladen
@@ -405,7 +408,14 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         {col === "question" && s?.questions?.length ? (
           <QuestionList questions={s.questions} compact />
         ) : (
-          t.description && <div className="kanban-card-desc">{shortDescription(t.description)}</div>
+          // Nur bei noch offenen Aufgaben: In den anderen Spalten machten lange Texte das Board unübersichtlich,
+          // die Beschreibung steht in der Detailansicht.
+          col === "open" && t.description && <div className="kanban-card-desc">{shortDescription(t.description)}</div>
+        )}
+        {col === "open" && (t.model || t.mode) && (
+          <div className="kanban-card-meta">
+            <span>{[t.model && modelLabel(t.model), t.mode && modeLabel(t.mode)].filter(Boolean).join(" · ")}</span>
+          </div>
         )}
         {projectLine(t.projectId)}
         <div className="kanban-card-meta">
@@ -508,9 +518,9 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
                     projects={overview ? nodes.filter((n) => n.kind === "project") : undefined}
                     projectName={projectName}
                     onCancel={() => setAdding(false)}
-                    onCreate={async (projectId, title, desc, startNow) => {
+                    onCreate={async (projectId, title, desc, startNow, model, mode) => {
                       setAdding(false);
-                      const t = await api.createTask(project?.id ?? projectId, title, desc).catch((e) => {
+                      const t = await api.createTask(project?.id ?? projectId, title, desc, model, mode).catch((e) => {
                         message(String(e), { kind: "warning" });
                         return null;
                       });
@@ -542,6 +552,9 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               {overview && <> · {projectIcon(looseSession.projectId)} {projectName(looseSession.projectId)}</>}
             </span>
             <span style={{ flex: 1 }} />
+            {looseSession.agent === "claude" && looseSession.status !== "exited" && (
+              <ViewToggle mode={viewMode} setMode={setViewMode} />
+            )}
             <button
               title="Temporäres Terminal im Ordner dieser Sitzung (Popup, Schließen beendet die Shell)"
               onClick={() => setTermFor({ sessionId: looseSession.id, projectId: looseSession.projectId, where: looseSession.title })}
@@ -557,14 +570,14 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               <Icon name="x" />
             </button>
           </div>
-          {looseSession.status !== "exited" && looseSession.questions?.length > 0 && (
+          {looseSession.status !== "exited" && looseSession.questions?.length > 0 && !(looseSession.agent === "claude" && viewMode === "chat") && (
             <div className="kanban-questions">
               <QuestionList questions={looseSession.questions} />
               <div className="muted small">Antworten im Terminal darunter: Pfeiltasten oder Zahl, dann Enter.</div>
             </div>
           )}
           <div className="terminals">
-            <TerminalView key={looseSession.id} sessionId={looseSession.id} visible />
+            <SessionView key={looseSession.id} session={looseSession} visible mode={viewMode} setMode={setViewMode} />
           </div>
         </div>
       )}
@@ -580,6 +593,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               {overview && <> · {projectIcon(task.projectId)} {projectName(task.projectId)}</>}
             </span>
             <span style={{ flex: 1 }} />
+            {session && running && session.agent === "claude" && <ViewToggle mode={viewMode} setMode={setViewMode} />}
             {session && (
               <button
                 title="Temporäres Terminal im Ordner der Aufgabe (Popup, Schließen beendet die Shell)"
@@ -611,7 +625,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
               onChanged={reloadProcs}
             />
           )}
-          {running && session!.questions?.length > 0 && (
+          {running && session!.questions?.length > 0 && !(session!.agent === "claude" && viewMode === "chat") && (
             <div className="kanban-questions">
               <QuestionList questions={session!.questions} />
               <div className="muted small">Antworten im Terminal darunter: Pfeiltasten oder Zahl, dann Enter.</div>
@@ -619,7 +633,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
           )}
           {running ? (
             <div className="terminals">
-              <TerminalView key={session!.id} sessionId={session!.id} visible />
+              <SessionView key={session!.id} session={session!} visible mode={viewMode} setMode={setViewMode} />
             </div>
           ) : (
             <TaskEditor
@@ -736,10 +750,13 @@ function NewTask(p: {
   projects?: TreeNode[];
   projectName: (id: string) => string;
   onCancel: () => void;
-  onCreate: (projectId: string, title: string, description: string, startNow: boolean) => void;
+  onCreate: (projectId: string, title: string, description: string, startNow: boolean, model: string, mode: string) => void;
 }) {
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
+  const [model, setModel] = useState("");
+  const [mode, setMode] = useState("");
+  const [checking, setChecking] = useState(false);
   // projectfacts-Ticket als Vorlage: nur sichtbar, wenn der Gerätezugang eingerichtet ist
   const [pfReady, setPfReady] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -762,8 +779,8 @@ function NewTask(p: {
     .sort((a, b) => a.label.localeCompare(b.label));
   const ready = !!title.trim() && (!p.projects || !!projectId);
   const onPaste = imagePasteHandler(setDesc);
-  const create = (startNow: boolean) => {
-    if (!ready) return;
+  const create = async (startNow: boolean) => {
+    if (!ready || checking) return;
     if (p.projects) {
       try {
         localStorage.setItem(LAST_PROJECT_KEY, projectId);
@@ -771,7 +788,24 @@ function NewTask(p: {
         /* egal */
       }
     }
-    p.onCreate(projectId, title, desc, startNow);
+    // Ticketnummer von Hand in den Titel kopiert (oft mit einem ganzen Befehl drumherum): Titel wie bei der
+    // Ticketauswahl („[Nummer] Modul – Betreff“), der eingegebene Text bleibt als Beschreibung erhalten.
+    let t = title;
+    let d = desc;
+    const no = pfReady ? findTicketNumber(title) : null;
+    if (no && !title.trim().startsWith(`[${no}]`)) {
+      setChecking(true);
+      const hit = await api
+        .pfMyTickets(no)
+        .then((l) => l.find((x) => x.number === no))
+        .catch(() => undefined);
+      setChecking(false);
+      if (hit) {
+        t = ticketTitle(hit);
+        d = [title.trim(), desc.trim()].filter(Boolean).join("\n\n");
+      }
+    }
+    p.onCreate(projectId, t, d, startNow, model, mode);
   };
   return (
     <div className="kanban-new">
@@ -815,11 +849,20 @@ function NewTask(p: {
         onKeyDown={(e) => e.key === "Escape" && p.onCancel()}
       />
       <TaskImageStrip text={desc} onRemove={(path) => setDesc((d) => removeImage(d, path))} />
+      <ModelModePicker
+        model={model}
+        mode={mode}
+        compact
+        onChange={(m, md) => {
+          setModel(m);
+          setMode(md);
+        }}
+      />
       <div className="kanban-card-actions">
-        <button disabled={!ready} onClick={() => create(false)}>
+        <button disabled={!ready || checking} onClick={() => create(false)}>
           Anlegen
         </button>
-        <button className="primary" disabled={!ready} onClick={() => create(true)}>
+        <button className="primary" disabled={!ready || checking} onClick={() => create(true)}>
           <Icon name="play" /> Anlegen &amp; starten
         </button>
         <button onClick={p.onCancel}>Abbrechen</button>
@@ -837,12 +880,18 @@ function NewTask(p: {
 function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; busy: boolean }) {
   const [title, setTitle] = useState(task.title);
   const [desc, setDesc] = useState(task.description);
-  const dirty = title !== task.title || desc !== task.description;
+  const [model, setModel] = useState(task.model ?? "");
+  const [mode, setMode] = useState(task.mode ?? "");
+  const dirty =
+    title !== task.title || desc !== task.description || model !== (task.model ?? "") || mode !== (task.mode ?? "");
   const onPaste = imagePasteHandler(setDesc);
   useEffect(() => {
     setTitle(task.title);
     setDesc(task.description);
-  }, [task.title, task.description]);
+    setModel(task.model ?? "");
+    setMode(task.mode ?? "");
+  }, [task.title, task.description, task.model, task.mode]);
+  const save = () => api.updateTask(task.id, title, desc, model, mode);
   return (
     <div className="kanban-editor">
       <input className="big-input" value={title} onChange={(e) => setTitle(e.target.value)} onPaste={onPaste} />
@@ -856,11 +905,20 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
       />
       <TaskImageStrip text={desc} onRemove={(path) => setDesc((d) => removeImage(d, path))} />
       <div className="actions">
-        <button disabled={!dirty} onClick={() => api.updateTask(task.id, title, desc)}>
+        <ModelModePicker
+          model={model}
+          mode={mode}
+          onChange={(m, md) => {
+            setModel(m);
+            setMode(md);
+          }}
+        />
+        <button disabled={!dirty} onClick={save}>
           Speichern
         </button>
         {task.state !== "done" && (
-          <button className="primary" disabled={busy} onClick={onStart}>
+          // Ungespeicherte Änderungen (z. B. Modell) vor dem Start sichern
+          <button className="primary" disabled={busy} onClick={() => (dirty ? save().then(onStart) : onStart())}>
             {busy ? <Spinner /> : <Icon name="play" />} {task.state === "open" ? "Starten" : "Sitzung fortsetzen"}
           </button>
         )}

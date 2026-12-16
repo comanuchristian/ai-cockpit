@@ -41,6 +41,20 @@ export function TicketPicker({
 
   // Filter (Dropdowns) wirken auf die geladene Liste; „Alle“ = leerer Wert
   const [filter, setFilter] = useState<Filter>(NO_FILTER);
+  const [hiddenStates, setHiddenStatesRaw] = useState<string[]>(loadHiddenStates);
+  const setHiddenStates = (h: string[]) => {
+    setHiddenStatesRaw(h);
+    try {
+      localStorage.setItem(HIDDEN_STATES_KEY, JSON.stringify(h));
+    } catch {
+      /* egal */
+    }
+  };
+  const stateCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of tickets ?? []) m.set(t.state, (m.get(t.state) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [tickets]);
   const options = useMemo(() => filterOptions(tickets ?? []), [tickets]);
   // Gewählte Werte, die es in der neuen Liste nicht mehr gibt, zurücksetzen (sonst leere Liste ohne sichtbaren Grund)
   useEffect(() => {
@@ -52,12 +66,13 @@ export function TicketPicker({
       return FILTER_KEYS.some((k) => next[k] !== f[k]) ? next : f;
     });
   }, [options]);
-  const filtered = (tickets ?? []).filter((t) => matches(t, filter));
+  const filtered = (tickets ?? []).filter((t) => matches(t, filter) && !hiddenStates.includes(t.state));
   const sorted =
     sortBy === "priority" ? [...filtered].sort(byPriority) : filtered;
   // Vorschläge: die wichtigsten offenen Tickets oben, solange nicht gesucht/gefiltert wird
+  // Ausgeblendete Status zählen nicht als Filter (bleiben gespeichert), Vorschläge kommen aus dem Rest
   const plain = !query.trim() && FILTER_KEYS.every((k) => !filter[k]);
-  const suggested = plain ? suggestions(tickets ?? []) : [];
+  const suggested = plain ? suggestions((tickets ?? []).filter((t) => !hiddenStates.includes(t.state))) : [];
   const shown = suggested.length
     ? [...suggested, ...sorted.filter((t) => !suggested.includes(t))]
     : sorted;
@@ -126,6 +141,9 @@ export function TicketPicker({
                 </select>
               ) : null,
             )}
+            {stateCounts.length > 1 && (
+              <StateFilter states={stateCounts} hidden={hiddenStates} onChange={setHiddenStates} />
+            )}
             <select
               value={sortBy}
               title="Sortierung"
@@ -136,10 +154,13 @@ export function TicketPicker({
               <option value="changed">Zuletzt geändert</option>
               <option value="priority">Höchste Priorität</option>
             </select>
-            {FILTER_KEYS.some((k) => filter[k]) && (
+            {(FILTER_KEYS.some((k) => filter[k]) || hiddenStates.length > 0) && (
               <button
-                title="Filter zurücksetzen"
-                onClick={() => setFilter(NO_FILTER)}
+                title="Filter zurücksetzen (auch ausgeblendete Status wieder zeigen)"
+                onClick={() => {
+                  setFilter(NO_FILTER);
+                  setHiddenStates([]);
+                }}
               >
                 <Icon name="x" /> Filter
               </button>
@@ -197,7 +218,7 @@ export function TicketPicker({
                     {t.due && (
                       <span className="pf-due">fällig {formatDate(t.due)}</span>
                     )}
-                    {[t.organization, t.project, t.state]
+                    {[t.channel, t.module, t.organization, t.project, t.state]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
@@ -216,26 +237,32 @@ export function TicketPicker({
 /** Wie viele Tickets oben als Vorschlag erscheinen */
 const SUGGESTIONS = 5;
 
-type FilterKey = "priority" | "organization" | "project" | "state";
+// Status ist kein Dropdown, sondern eine Liste zum Ausblenden (mehrere Status wegklicken, siehe StateFilter)
+type FilterKey = "priority" | "channel" | "organization" | "project";
 type Filter = Record<FilterKey, string>;
-const FILTER_KEYS: FilterKey[] = [
-  "priority",
-  "organization",
-  "project",
-  "state",
-];
+const FILTER_KEYS: FilterKey[] = ["priority", "channel", "organization", "project"];
 const FILTER_LABELS: Record<FilterKey, string> = {
   priority: "Priorität",
+  channel: "Kanal",
   organization: "Kunde",
   project: "Projekt",
-  state: "Status",
 };
 const NO_FILTER: Filter = {
   priority: "",
+  channel: "",
   organization: "",
   project: "",
-  state: "",
 };
+/** Ausgeblendete Status bleiben gespeichert (man blendet meist immer dieselben aus) */
+const HIDDEN_STATES_KEY = "ai-cockpit.pf.hiddenStates";
+function loadHiddenStates(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDDEN_STATES_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 /** Platzhalter im Filter für „Feld nicht gesetzt“ (z. B. Ticket ohne Priorität) */
 const NONE = "\u0000ohne";
 
@@ -316,26 +343,72 @@ function formatDate(iso: string): string {
       });
 }
 
-/** Titel der Aufgabe aus dem Ticket */
-export function ticketTitle(t: PfTicketDetail): string {
-  return `[${t.number}] ${t.subject}`.trim();
+/** Titel der Aufgabe aus dem Ticket: Nummer und Modul vorn, damit man die Karte sofort zuordnen kann. */
+export function ticketTitle(t: PfTicket): string {
+  const subject = t.subject.trim();
+  const mod = t.module?.trim();
+  // Modul nicht doppeln, wenn der Betreff schon damit beginnt
+  const head = mod && !subject.toLowerCase().startsWith(mod.toLowerCase()) ? `${mod} – ` : "";
+  return `[${t.number}] ${head}${subject}`.trim();
 }
 
-/** Beschreibung der Aufgabe aus dem Ticket; vorhandener Text bleibt darunter erhalten. */
+/**
+ * Beschreibung der Aufgabe aus dem Ticket: nur eine kurze Zeile. Die Details (Anfrage, Verlauf) bleiben im
+ * Ticket – Claude holt sie nach dem Ablauf des Projekts selbst (z. B. per Skill oder Skript), statt dass lange
+ * Texte die Karten füllen. Vorhandener Text bleibt darunter erhalten.
+ */
 export function ticketDescription(t: PfTicketDetail, existing: string): string {
-  const lines = [
-    `projectfacts-Ticket ${t.number}: ${t.subject}`,
-    [
-      t.organization && `Kunde: ${t.organization}`,
-      t.contact && `Kontakt: ${t.contact}`,
-      t.project && `Projekt: ${t.project}`,
-      `Status: ${t.state}`,
-      t.priority != null && `Priorität: ${t.priority}`,
-    ]
-      .filter(Boolean)
-      .join(" · "),
-  ];
-  if (t.content) lines.push("", "Anfrage:", t.content);
+  const line = [
+    `projectfacts-Ticket ${t.number}`,
+    t.channel && `Kanal: ${t.channel}`,
+    t.organization && `Kunde: ${t.organization}`,
+    t.priority != null && `Priorität: ${t.priority}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const rest = existing.trim();
-  return rest ? `${lines.join("\n")}\n\n${rest}` : lines.join("\n");
+  return rest ? `${line}\n\n${rest}` : line;
+}
+
+/** Ticketnummer im Text, z. B. „IN20-17249“ (auch in eckigen Klammern); null = keine. */
+export function findTicketNumber(text: string): string | null {
+  const m = text.match(/\b([A-Z][A-Z0-9]{1,9}-\d{1,7})\b/);
+  return m ? m[1] : null;
+}
+
+/** Status ausblenden: Liste mit Häkchen, mehrere Status auf einmal wegklicken. */
+function StateFilter({
+  states,
+  hidden,
+  onChange,
+}: {
+  states: [string, number][];
+  hidden: string[];
+  onChange: (h: string[]) => void;
+}) {
+  const shown = states.filter(([s]) => !hidden.includes(s)).length;
+  return (
+    <details className={"pf-states" + (hidden.length ? " active" : "")}>
+      <summary title="Status ein- und ausblenden">
+        Status: {hidden.length ? `${shown} von ${states.length}` : "alle"}
+      </summary>
+      <div className="pf-states-list">
+        {states.map(([s, n]) => (
+          <label key={s}>
+            <input
+              type="checkbox"
+              checked={!hidden.includes(s)}
+              onChange={(e) =>
+                onChange(e.target.checked ? hidden.filter((h) => h !== s) : [...hidden, s])
+              }
+            />
+            {s || "ohne Status"} <span className="muted">({n})</span>
+          </label>
+        ))}
+        {hidden.length > 0 && (
+          <button onClick={() => onChange([])}>Alle zeigen</button>
+        )}
+      </div>
+    </details>
+  );
 }

@@ -69,6 +69,24 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   die Shell läuft weiter, ein Klick auf die Leiste öffnet sie wieder. ✕ (oder `exit`) beendet es. Es erscheint nicht
   in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
   (Stecknadel) wird daraus ein dauerhaftes Terminal.
+- **Modell und Modus wählen (freiwillig):** Neben „Sitzung starten“ stehen zwei Auswahllisten. *Modell* (Fable, Opus,
+  Sonnet, Haiku) und *Modus*: **Planmodus** (Claude plant erst und ändert nichts, bis du freigibst), *Jede Änderung
+  fragen*, *Änderungen annehmen* (Dateien ohne Rückfrage), *Automatisch* und *Ohne Rückfragen* (nur in sicherer
+  Umgebung). „Standard“ lässt alles, wie es in Claude Code eingestellt ist. Die Wahl gilt auch nach einem Neustart
+  der App für diese Sitzung. Bei Kanban-Aufgaben stehen dieselben Listen im Formular „+ Aufgabe“ und in der Aufgabe.
+- **Chat oder Terminal:** Claude-Sitzungen erscheinen als **Chat** – deine Nachrichten rechts, Claudes Antworten
+  links (mit Überschriften, Listen, Tabellen und Code), Arbeitsschritte als kleine graue Zeilen („Befehl npm test“,
+  „Ändert src/…“; mehr als drei klappen zusammen). Unten schreibst du: **Enter** sendet, **Umschalt+Enter** macht eine
+  neue Zeile, Bilder fügst du mit ⌘V ein. Während Claude arbeitet, kommt deine Nachricht dran, sobald Claude fertig ist;
+  **Stopp** bricht ab (wie Esc). **Rückfragen** mit Auswahl beantwortest du per Knopf, **Erlaubnisse** mit
+  „Erlauben“/„Ablehnen“ (bei einem Plan „Plan umsetzen“/„Weiter planen“). Unten stehen Modell und Modus; „wechseln“
+  ändert das Modell (`/model`) bzw. schaltet den Modus weiter (wie Umschalt+Tab). Der Umschalter **Chat | Terminal**
+  über der Sitzung zeigt jederzeit das echte Terminal – dort geht alles, was der Chat nicht kann (z. B. eigene
+  Antworten auf Rückfragen, Menüs von Claude Code). Die Wahl gilt für alle Sitzungen und bleibt gespeichert. Sehr alte
+  Nachrichten langer Gespräche zeigt der Chat nicht (Hinweis oben), sie stehen im Terminal.
+- **Markieren = kopieren:** Text, den du im Chat oder im Terminal mit der Maus markierst, liegt sofort in der
+  Zwischenablage (kurz erscheint „Kopiert“). In Eingabefeldern gilt das nicht. Jede Antwort hat außerdem oben rechts
+  einen Knopf zum Kopieren.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt
   gewählte Sitzung (sonst die erste); hat das Projekt keine Sitzung, bleibt die bisherige stehen. Ein Rechtsklick (Menü) wechselt die Sitzung nicht. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
 - **Bilder einfügen:** Ein Bild in der Zwischenablage (z. B. Bildschirmfoto mit ⌘⇧⌃4) mit **⌘V** (Windows: **Strg+V**)
@@ -190,6 +208,8 @@ ist. Die Karte steht dabei schon in der Spalte, in die sie gehört. Ein zweiter 
 
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
 „Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.
+Die Karte zeigt die Details nur, solange die Aufgabe offen ist; in den anderen Spalten stehen nur Titel (höchstens
+drei Zeilen) und Status – die Details stehen in der geöffneten Aufgabe.
 
 **Screenshots in der Aufgabe:** Ein Bild aus der Zwischenablage (z. B. Bildschirmfoto mit ⌘⇧⌃4) lässt sich mit
 ⌘V (Windows: Strg+V) in Titel oder Details einfügen, auch später beim Bearbeiten einer noch nicht laufenden Aufgabe.
@@ -255,8 +275,9 @@ Solange das Fenster offen ist, steht auf der Karte eine Marke mit Seitentitel; K
 Jede Aufgabe hat **eigene Cookies, Anmeldungen und eigenen Cache**: Man bleibt angemeldet, auch nach Schließen des
 Fensters oder Neustart der App, und zwei Aufgaben können sich mit verschiedenen Benutzern am selben Server anmelden.
 Gelöscht werden diese Daten mit der Aufgabe oder per Papierkorb neben der Browser-Marke in „Läuft nebenher“.
-Tastenkürzel im Fenster: ⌘R neu laden, ⌘[ zurück, ⌘] vor (unter Windows Strg statt ⌘). Eine Adresszeile gibt es nicht – andere Ports öffnet man
-über die Marken. Getrennte Profile brauchen macOS 14 (bzw. unter Windows WebView2); auf älteren Systemen teilen sich
+Unten links liegt eine kleine, halb durchsichtige **Navigationsleiste**: ◀ zurück, ▶ vor, ⟳ neu laden, die Adresse
+(Klick kopiert sie) und ✕ zum Ausblenden bis zum nächsten Laden. Tastenkürzel: ⌘R neu laden, ⌘[ zurück, ⌘] vor (unter
+Windows Strg statt ⌘). Andere Ports öffnet man über die Marken. Getrennte Profile brauchen macOS 14 (bzw. unter Windows WebView2); auf älteren Systemen teilen sich
 alle Fenster ein Profil.
 
 **Abschließen:** Das Cockpit führt nichts selbst zusammen und pusht nicht. Wie eine Aufgabe abgeschlossen wird
@@ -288,15 +309,25 @@ Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repositor
 **projectfacts-Ticket übernehmen:** Ist in den Einstellungen ein projectfacts-Zugang hinterlegt (siehe unten), steht
 bei „+ Aufgabe“ zusätzlich der Button **„Ticket“**. Er zeigt deine offenen Tickets – nur die, bei denen du in
 projectfacts verantwortlich bist, die zuletzt geänderten zuerst. Das Suchfeld sucht nach Nummer oder Betreff direkt in
-projectfacts, findet also auch ältere Tickets. Ein Klick übernimmt das Ticket: Der Titel wird `[Nummer] Betreff`, die
-Beschreibung enthält Kunde, Kontakt, Projekt, Status und den Text der ersten Anfrage (bereits Geschriebenes bleibt
-darunter erhalten). Danach lässt sich alles wie gewohnt anpassen. Am Ticket selbst ändert das Cockpit nichts.
+projectfacts, findet also auch ältere Tickets. Ein Klick übernimmt das Ticket: Der Titel wird `[Nummer] Modul – Betreff`
+(Modul = erste Kategorie des Tickets, falls vorhanden), die Beschreibung nur eine kurze Zeile mit Nummer, Kanal, Kunde
+und Priorität (bereits Geschriebenes bleibt darunter erhalten). Die Details bleiben bewusst im Ticket: Claude holt sie
+nach dem Ablauf deines Projekts selbst (z. B. per Skill), statt dass lange Texte die Karten füllen. Am Ticket selbst
+ändert das Cockpit nichts.
+
+**Ticketnummer von Hand:** Steht im Titel einer neuen Aufgabe eine Ticketnummer (z. B. ein kopierter Befehl mit
+„AB-123“) und ist projectfacts eingerichtet, sucht das Cockpit beim Anlegen das Ticket unter deinen offenen Tickets.
+Gefunden, wird der Titel wie oben `[Nummer] Modul – Betreff`; der eingegebene Text wandert in die Beschreibung und
+geht so weiter an Claude.
 
 Die Ticketauswahl öffnet sich als eigenes Fenster über dem Board. Oben stehen unter **„Vorschläge – höchste Priorität“** bis zu fünf Tickets, die du als Nächstes
 angehen solltest: die mit der höchsten Priorität aus projectfacts, bei gleicher Priorität das früher fällige. Tickets
 ohne Priorität und ohne Fälligkeit erscheinen dort nicht. Darunter folgen die übrigen offenen Tickets. Mit den
-Auswahllisten unter dem Suchfeld filterst du nach **Priorität**, **Kunde**, **Projekt** und **Status** (in Klammern die
-Anzahl); eine Liste erscheint nur, wenn es mindestens zwei verschiedene Werte gibt. Rechts lässt sich die Reihenfolge
+Auswahllisten unter dem Suchfeld filterst du nach **Priorität**, **Kanal** (z. B. Projektarbeit oder Support),
+**Kunde** und **Projekt** (in Klammern die Anzahl); eine Liste erscheint nur, wenn es mindestens zwei verschiedene
+Werte gibt. **Status** funktioniert anders: Ein Klick öffnet alle Status mit Häkchen, und du nimmst die weg, die du
+nicht sehen willst (z. B. „Neues Update“) – auch mehrere. Diese Auswahl bleibt gespeichert; „Alle zeigen“ bzw. „✕
+Filter“ holt alles zurück. Rechts lässt sich die Reihenfolge
 von „Zuletzt geändert“ auf „Höchste Priorität“ umstellen. Solange gesucht oder gefiltert wird, entfallen die Vorschläge.
 
 **Neu in Version …:** Nach einem Update zeigt das Cockpit einmal ein Fenster mit den neuen Funktionen, je mit kurzem
