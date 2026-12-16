@@ -33,6 +33,30 @@ export interface SessionInfo {
   temporary: boolean;
   /** Offene Rückfrage von Claude (AskUserQuestion), sonst leer */
   questions: Question[];
+  /** Werkzeug, das Claude gerade ausführen will (bei Erlaubnis-Abfragen) */
+  pendingTool?: { name: string; detail: string } | null;
+  /** Beim Start gewähltes Modell bzw. gewählter Modus (null = Standard) */
+  model?: string | null;
+  mode?: string | null;
+}
+
+/** Eintrag im Chatfenster (Kern: chat.rs) */
+export type ChatItem =
+  | { kind: "user"; text: string }
+  | { kind: "assistant"; text: string }
+  | { kind: "tool"; name: string; detail: string }
+  | { kind: "plan"; text: string }
+  | { kind: "command"; text: string };
+
+export interface ChatView {
+  /** Stand der Gesprächsdatei; beim nächsten Abruf mitgeben */
+  rev: number;
+  items: ChatItem[];
+  /** Modell und Modus laut Gespräch */
+  model: string | null;
+  mode: string | null;
+  /** Ältere Einträge nicht geladen (stehen im Terminal) */
+  truncated: boolean;
 }
 
 /** Eine Frage, die Claude mit Antwortmöglichkeiten stellt */
@@ -95,6 +119,9 @@ export interface Task {
   archived: boolean;
   /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
   hasChanges: boolean;
+  /** Modell und Modus für Claude beim Start (null = Standard) */
+  model?: string | null;
+  mode?: string | null;
 }
 
 /** Hintergrundprozess einer Sitzung: Dev-Server mit Port oder Browser (siehe src-tauri/src/processes.rs) */
@@ -200,6 +227,10 @@ export interface PfTicket {
   /** Fälligkeit (ISO 8601) */
   due: string | null;
   changed: string | null;
+  /** Ticketkanal, z. B. „Support“ oder „Projektarbeit“ */
+  channel: string | null;
+  /** Modul (erste Kategorie des Tickets) */
+  module: string | null;
 }
 
 export interface PfTicketDetail extends PfTicket {
@@ -256,8 +287,13 @@ export const api = {
   projectLogo: (folders: string[], custom: string | null) =>
     invoke<string | null>("project_logo", { folders, custom }),
   listSessions: () => invoke<SessionInfo[]>("list_sessions"),
-  startSession: (projectId: string, agent: Agent, title: string, cols: number, rows: number) =>
-    invoke<SessionInfo>("start_session", { projectId, agent, title, cols, rows }),
+  startSession: (projectId: string, agent: Agent, title: string, cols: number, rows: number, model?: string | null, mode?: string | null) =>
+    invoke<SessionInfo>("start_session", { projectId, agent, title, cols, rows, model: model || null, mode: mode || null }),
+  /** Chatfenster: Gespräch lesen (null = seit rev nichts Neues), Nachricht schicken, Rückfrage beantworten */
+  sessionChat: (id: string, rev: number | null) => invoke<ChatView | null>("session_chat", { id, rev }),
+  chatSend: (id: string, text: string) => invoke<void>("chat_send", { id, text }),
+  chatAnswer: (id: string, questions: string[], answers: number[][]) =>
+    invoke<string>("chat_answer", { id, questions, answers }),
   writeSession: (id: string, data: string) => invoke<void>("write_session", { id, data }),
   /** Bild aus der Zwischenablage als Temp-Datei ablegen, liefert den einzufügenden Pfad */
   savePastedImage: (data: string, mime: string) =>
@@ -287,10 +323,10 @@ export const api = {
   suggestArchive: (id: string) => invoke<ArchiveSuggestion>("suggest_archive", { id }),
   checkArchiveNow: (id: string) => invoke<void>("check_archive_now", { id }),
   listTasks: () => invoke<Task[]>("list_tasks"),
-  createTask: (projectId: string, title: string, description: string) =>
-    invoke<Task>("create_task", { projectId, title, description }),
-  updateTask: (id: string, title: string, description: string) =>
-    invoke<void>("update_task", { id, title, description }),
+  createTask: (projectId: string, title: string, description: string, model?: string | null, mode?: string | null) =>
+    invoke<Task>("create_task", { projectId, title, description, model: model || null, mode: mode || null }),
+  updateTask: (id: string, title: string, description: string, model?: string | null, mode?: string | null) =>
+    invoke<void>("update_task", { id, title, description, model: model || null, mode: mode || null }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   /** Erledigte Aufgaben archivieren bzw. zurückholen (nicht erledigte überspringt der Kern) */
   setTasksArchived: (ids: string[], archived: boolean) => invoke<void>("set_tasks_archived", { ids, archived }),

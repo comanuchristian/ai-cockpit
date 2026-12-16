@@ -89,6 +89,54 @@ const SHORTCUTS: &str = r#"
     else if (e.key === "[") { e.preventDefault(); history.back(); }
     else if (e.key === "]") { e.preventDefault(); history.forward(); }
   }, true);
+  // Kleine Navigationsleiste unten links (Zurück, Vor, Neu laden, Adresse kopieren). Im Shadow-DOM, damit die
+  // Seite sie nicht umgestaltet; nur im obersten Rahmen; ✕ blendet sie bis zum nächsten Laden aus.
+  if (window.top !== window) return;
+  const add = () => {
+    if (!document.body || document.getElementById("__ai_cockpit_nav")) return;
+    const host = document.createElement("div");
+    host.id = "__ai_cockpit_nav";
+    host.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:2147483647;";
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `<style>
+      .bar{display:flex;gap:2px;align-items:center;font:12px -apple-system,system-ui,sans-serif;background:rgba(30,30,30,.82);
+        color:#fff;border-radius:8px;padding:3px;opacity:.35;transition:opacity .15s;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+      .bar:hover{opacity:1}
+      button{all:unset;cursor:pointer;padding:2px 7px;border-radius:5px;line-height:18px}
+      button:hover{background:rgba(255,255,255,.18)}
+      .url{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;color:#ddd}
+    </style><div class="bar">
+      <button data-a="back" title="Zurück (⌘[)">◀</button><button data-a="fwd" title="Vor (⌘])">▶</button>
+      <button data-a="reload" title="Neu laden (⌘R)">⟳</button>
+      <button class="url" data-a="copy" title="Adresse kopieren"></button>
+      <button data-a="hide" title="Ausblenden">✕</button></div>`;
+    const url = root.querySelector(".url");
+    const show = () => { url.textContent = location.host + location.pathname + location.search; };
+    show();
+    ["popstate", "hashchange"].forEach((e) => window.addEventListener(e, show));
+    for (const k of ["pushState", "replaceState"]) {
+      const orig = history[k];
+      history[k] = function (...a) { const r = orig.apply(this, a); show(); return r; };
+    }
+    root.addEventListener("click", (e) => {
+      const a = e.target.closest && e.target.closest("[data-a]");
+      if (!a) return;
+      const act = a.getAttribute("data-a");
+      if (act === "back") history.back();
+      else if (act === "fwd") history.forward();
+      else if (act === "reload") location.reload();
+      else if (act === "hide") host.remove();
+      else if (act === "copy" && navigator.clipboard) {
+        navigator.clipboard.writeText(location.href).then(() => {
+          url.textContent = "Adresse kopiert";
+          setTimeout(show, 900);
+        });
+      }
+    });
+    document.body.appendChild(host);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", add);
+  else add();
 })();
 "#;
 

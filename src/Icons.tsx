@@ -188,6 +188,15 @@ const PATHS = {
       <rect width="18" height="18" x="3" y="3" rx="2" />
     </>
   ),
+  chat: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
+  send: <path d="m5 12 7-7 7 7M12 19V5" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="1" />,
+  copy: (
+    <>
+      <rect width="14" height="14" x="8" y="8" rx="2" />
+      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+    </>
+  ),
   sleep: (
     <>
       <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />

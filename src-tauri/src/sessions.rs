@@ -54,6 +54,68 @@ pub struct SessionInfo {
     /// Offene Rückfrage von Claude (Werkzeug `AskUserQuestion`) mit ihren Antwortmöglichkeiten
     #[serde(default)]
     pub questions: Vec<Question>,
+    /// Werkzeug, das Claude gerade ausführen will (für Erlaubnis-Abfragen im Chatfenster)
+    #[serde(default)]
+    pub pending_tool: Option<PendingTool>,
+    /// Beim Start gewähltes Modell (`--model`), None = Standard von Claude Code
+    #[serde(default)]
+    pub model: Option<String>,
+    /// Beim Start gewählter Modus (`--permission-mode`), None = Standard
+    #[serde(default)]
+    pub mode: Option<String>,
+}
+
+/// Werkzeugaufruf, der auf Erlaubnis warten kann: Name und Kurzfassung (z. B. der Befehl).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingTool {
+    pub name: String,
+    pub detail: String,
+}
+
+/// Modelle, die man beim Start wählen kann (Kurznamen von Claude Code) – oder ein voller Modellname.
+pub fn valid_model(m: &str) -> bool {
+    matches!(m, "fable" | "opus" | "sonnet" | "haiku" | "opusplan")
+        || (m.starts_with("claude-")
+            && m.len() <= 60
+            && m.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.' | '[' | ']')))
+}
+
+/// Modi von Claude Code (`--permission-mode`, Stand 2.1.348).
+pub fn valid_mode(m: &str) -> bool {
+    matches!(m, "manual" | "acceptEdits" | "auto" | "plan" | "dontAsk" | "bypassPermissions")
+}
+
+/// Leere oder unbekannte Werte verwerfen (nie ungeprüft an Claude übergeben).
+pub fn clean_choice(v: Option<String>, ok: fn(&str) -> bool) -> Option<String> {
+    v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && ok(s))
+}
+
+/// Kurzfassung eines Werkzeugaufrufs aus Name und Eingabe (Befehl, Datei, Suchmuster …), höchstens 300 Zeichen.
+pub fn tool_detail(input: &serde_json::Value) -> String {
+    let s = ["command", "file_path", "notebook_path", "pattern", "url", "query", "skill", "description", "prompt"]
+        .iter()
+        .find_map(|k| input.get(*k).and_then(|v| v.as_str()))
+        .unwrap_or("");
+    let one_line = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one_line.chars().count() > 300 {
+        format!("{}…", one_line.chars().take(300).collect::<String>())
+    } else {
+        one_line
+    }
+}
+
+/// Leitet aus einem Hook-Ereignis das wartende Werkzeug ab: Some(Some) = gesetzt, Some(None) = vorbei, None = bleibt.
+fn pending_for_event(v: &serde_json::Value) -> Option<Option<PendingTool>> {
+    let field = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("");
+    match field("hook_event_name") {
+        "PreToolUse" => Some(Some(PendingTool {
+            name: field("tool_name").to_string(),
+            detail: v.get("tool_input").map(tool_detail).unwrap_or_default(),
+        })),
+        "PostToolUse" | "Stop" | "UserPromptSubmit" | "SessionStart" | "SessionEnd" => Some(None),
+        _ => None,
+    }
 }
 
 /// Eine Frage aus `AskUserQuestion`, wie sie Claude im Terminal zur Auswahl stellt.
@@ -99,6 +161,11 @@ pub struct SavedSession {
     /// Eigene Ordner der Sitzung (z. B. Worktree einer Aufgabe); leer = die des Projekts
     #[serde(default)]
     pub folders: Vec<String>,
+    /// Gewähltes Modell bzw. Modus, beim Fortsetzen wieder mitgegeben
+    #[serde(default)]
+    pub model: Option<String>,
+    #[serde(default)]
+    pub mode: Option<String>,
 }
 
 struct Session {
@@ -291,6 +358,9 @@ pub struct StartOptions {
     pub initial_prompt: Option<String>,
     /// Temporäres Terminal (siehe `SessionInfo::temporary`)
     pub temporary: bool,
+    /// Modell und Modus für Claude (werden geprüft, siehe `valid_model`/`valid_mode`)
+    pub model: Option<String>,
+    pub mode: Option<String>,
     pub cols: u16,
     pub rows: u16,
     pub events_dir: PathBuf,
@@ -441,6 +511,8 @@ impl Sessions {
                     claude_id: s.claude_id.clone(),
                     folders: s.folders.clone(),
                     snoozed_until: s.info.snoozed_until,
+                    model: s.info.model.clone(),
+                    mode: s.info.mode.clone(),
                 })
                 .collect();
             // Wartende Sitzungen (Laufwerk getrennt) nicht vergessen
@@ -503,6 +575,16 @@ impl Sessions {
             claude_args.push("--add-dir".into());
             claude_args.push(extra.clone());
         }
+        let model = clean_choice(opt.model.clone(), valid_model);
+        let mode = clean_choice(opt.mode.clone(), valid_mode);
+        if let Some(m) = &model {
+            claude_args.push("--model".into());
+            claude_args.push(m.clone());
+        }
+        if let Some(m) = &mode {
+            claude_args.push("--permission-mode".into());
+            claude_args.push(m.clone());
+        }
         // Startnachricht (Aufrufer geben beim Fortsetzen nur dann eine mit, wenn sie neu ist,
         // z. B. den Abschluss einer Kanban-Aufgabe).
         if let Some(p) = &opt.initial_prompt {
@@ -532,6 +614,7 @@ impl Sessions {
         let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
 
         let t = now();
+        let is_claude = opt.agent == "claude";
         let info = SessionInfo {
             id: id.clone(),
             project_id: opt.project_id,
@@ -543,6 +626,9 @@ impl Sessions {
             snoozed_until: opt.snoozed_until,
             temporary: opt.temporary,
             questions: Vec::new(),
+            pending_tool: None,
+            model: if is_claude { model } else { None },
+            mode: if is_claude { mode } else { None },
         };
         self.inner.lock().unwrap().insert(
             id.clone(),
@@ -667,6 +753,7 @@ impl Sessions {
                     let mut last = None;
                     let mut new_claude_id = None;
                     let mut questions = None;
+                    let mut tool = None;
                     let mut stream =
                         serde_json::Deserializer::from_str(&pending).into_iter::<serde_json::Value>();
                     while let Some(Ok(v)) = stream.next() {
@@ -681,8 +768,14 @@ impl Sessions {
                         if let Some(q) = questions_for_event(&v) {
                             questions = Some(q);
                         }
+                        if let Some(p) = pending_for_event(&v) {
+                            tool = Some(p);
+                        }
                     }
                     pending.drain(..consumed);
+                    if let Some(p) = tool {
+                        sessions.set_pending_tool(&id, p);
+                    }
                     if let Some(cid) = new_claude_id {
                         sessions.set_claude_id(&id, cid);
                     }
@@ -729,6 +822,7 @@ impl Sessions {
             s.info.last_activity = now();
             if status == Status::Exited {
                 s.info.questions.clear();
+                s.info.pending_tool = None;
             }
             let info = s.info.clone();
             drop(map);
@@ -739,6 +833,25 @@ impl Sessions {
             let _ = app.emit("session-status", info);
             crate::indicators::refresh(app);
         }
+    }
+
+    /// Wartendes Werkzeug merken (gemeldet wird es mit dem folgenden Statuswechsel).
+    fn set_pending_tool(&self, id: &str, tool: Option<PendingTool>) {
+        if let Some(s) = self.inner.lock().unwrap().get_mut(id) {
+            s.info.pending_tool = tool;
+        }
+    }
+
+    /// Text als Nachricht an Claude schicken: als „Einfügen“ (Bracketed Paste), damit Zeilenumbrüche nicht
+    /// vorzeitig abschicken, danach Enter. Steuerzeichen werden entfernt. Blockiert kurz (300 ms),
+    /// deshalb aus einem eigenen Faden aufrufen.
+    pub fn submit_text(&self, id: &str, text: &str) -> Result<(), String> {
+        // Nie zwei Nachrichten gleichzeitig tippen (sonst mischen sich Text und Enter)
+        static SENDING: Mutex<()> = Mutex::new(());
+        let _guard = SENDING.lock().unwrap_or_else(|e| e.into_inner());
+        self.write(id, &format!("\x1b[200~{}\x1b[201~", crate::remote::clean_text(text)))?;
+        thread::sleep(Duration::from_millis(300));
+        self.write(id, "\r")
     }
 
     /// Offene Rückfragen setzen. `emit`: Änderung sofort melden (sonst kommt

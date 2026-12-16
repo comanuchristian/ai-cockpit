@@ -148,6 +148,8 @@ pub fn restore_archive(app: AppHandle, state: State<AppState>, id: String) -> Re
             folders,
             initial_prompt: None,
             temporary: false,
+            model: None,
+            mode: None,
             cols: 120,
             rows: 36,
             events_dir: state.data_dir.join("events"),

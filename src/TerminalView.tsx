@@ -6,6 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { api, b64ToBytes, bytesToB64 } from "./api";
 import { getVariant, subscribeTheme, xtermTheme } from "./theme";
 import { isMac } from "./platform";
+import { copyText, resetCopied } from "./copy";
 
 interface Props {
   sessionId: string;
@@ -81,6 +82,13 @@ export function TerminalView({ sessionId, visible }: Props) {
     };
     ref.current!.addEventListener("paste", onPaste, true);
     const pasteEl = ref.current!;
+    // Markieren kopiert sofort (nach dem Loslassen der Maus), ohne ⌘C/Strg+C
+    const onDown = () => resetCopied();
+    const onUp = (e: MouseEvent) => {
+      if (term.hasSelection()) copyText(term.getSelection(), e.clientX, e.clientY);
+    };
+    pasteEl.addEventListener("mousedown", onDown);
+    pasteEl.addEventListener("mouseup", onUp);
     termRef.current = term;
     fitRef.current = fit;
 
@@ -131,6 +139,8 @@ export function TerminalView({ sessionId, visible }: Props) {
       unsubTheme();
       ro.disconnect();
       pasteEl.removeEventListener("paste", onPaste, true);
+      pasteEl.removeEventListener("mousedown", onDown);
+      pasteEl.removeEventListener("mouseup", onUp);
       dataSub.dispose();
       unlistenP.then((u) => u());
       term.dispose();

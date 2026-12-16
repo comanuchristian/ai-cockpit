@@ -22,7 +22,7 @@ use crate::AppState;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -81,6 +81,10 @@ pub struct PfTicket {
     pub due: Option<String>,
     /// Letzte Änderung (ISO 8601)
     pub changed: Option<String>,
+    /// Ticketkanal, z. B. „Support“ oder „Projektarbeit“ (nicht im Ticket selbst; per Abfrage je Kanal ermittelt)
+    pub channel: Option<String>,
+    /// Modul = erste Kategorie des Tickets, z. B. „Rechnungen“ (Kategorien wie „WIN“ dahinter sind meist Plattformen)
+    pub module: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -96,6 +100,8 @@ pub struct PfTicketDetail {
 /// Zuletzt geladene Liste: (Zeitpunkt, Benutzer, Suchtext, Tickets)
 static LIST_CACHE: Mutex<Option<(Instant, u64, String, Vec<PfTicket>)>> = Mutex::new(None);
 static STATES_CACHE: Mutex<Option<(Instant, String, Vec<u64>)>> = Mutex::new(None);
+/// Ticketkanäle (Id, Name), ändern sich praktisch nie.
+static CHANNELS_CACHE: Mutex<Option<(Instant, String, Vec<(u64, String)>)>> = Mutex::new(None);
 /// Ids der zuletzt geladenen eigenen Tickets – nur für diese gibt es Details.
 static MINE: Mutex<Option<HashSet<u64>>> = Mutex::new(None);
 
@@ -124,6 +130,7 @@ fn info(c: Option<&Config>) -> PfInfo {
 fn clear_caches() {
     *LIST_CACHE.lock().unwrap() = None;
     *STATES_CACHE.lock().unwrap() = None;
+    *CHANNELS_CACHE.lock().unwrap() = None;
     *MINE.lock().unwrap() = None;
 }
 
@@ -312,6 +319,49 @@ fn my_tickets(c: &Config, user: u64, query: &str) -> Result<Vec<PfTicket>, Strin
             out.push(ticket_of(*id, &d));
         }
     }
+    // Kanal: steht nicht im Ticket, die Liste lässt sich aber danach filtern. Fehler hier sind nicht schlimm
+    // (dann eben ohne Kanal).
+    let wanted: HashSet<u64> = out.iter().map(|t| t.id).collect();
+    if let Ok(chan) = channels_of(c, user, &wanted) {
+        for t in &mut out {
+            t.channel = chan.get(&t.id).cloned();
+        }
+    }
+    Ok(out)
+}
+
+/// Alle Ticketkanäle (Id, Name), zwischengespeichert.
+fn channels(c: &Config) -> Result<Vec<(u64, String)>, String> {
+    if let Some((at, host, list)) = CHANNELS_CACHE.lock().unwrap().as_ref() {
+        if *host == c.host && at.elapsed() < STATES_CACHE_FOR {
+            return Ok(list.clone());
+        }
+    }
+    let v = get(c, "/api/ticketchannel;limit=100")?;
+    let list: Vec<(u64, String)> = v["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|i| Some((i["value"].as_u64()?, i["caption"].as_str()?.trim().to_string())))
+        .filter(|(_, n)| !n.is_empty())
+        .collect();
+    *CHANNELS_CACHE.lock().unwrap() = Some((Instant::now(), c.host.clone(), list.clone()));
+    Ok(list)
+}
+
+/// Kanal je Ticket: je Kanal die zuletzt geänderten eigenen Tickets abfragen (nur Ids) und zuordnen.
+fn channels_of(c: &Config, user: u64, wanted: &HashSet<u64>) -> Result<HashMap<u64, String>, String> {
+    let chans = channels(c)?;
+    let lists = parallel(&chans, |(id, _)| get(c, &format!("/api/ticket;limit=500;sort=!changedate?owner={user}&channel={id}")));
+    let mut out = HashMap::new();
+    for ((_, name), l) in chans.iter().zip(lists) {
+        let Ok(l) = l else { continue };
+        for id in ids_of(&l) {
+            if wanted.contains(&id) {
+                out.entry(id).or_insert_with(|| name.clone());
+            }
+        }
+    }
     Ok(out)
 }
 
@@ -345,7 +395,14 @@ fn ticket_of(id: u64, t: &Value) -> PfTicket {
         priority: t["priority"].as_i64(),
         due: t["dueDate"].as_str().map(str::to_string),
         changed: t["changedate"].as_str().map(str::to_string),
+        channel: None,
+        module: module_of(t["categories"].as_str().unwrap_or("")),
     }
+}
+
+/// Erste Kategorie als Modul („Rechnungen,WIN,WEB“ → „Rechnungen“).
+fn module_of(categories: &str) -> Option<String> {
+    categories.split(',').map(str::trim).find(|s| !s.is_empty()).map(str::to_string)
 }
 
 fn caption(v: &Value) -> Option<String> {
@@ -498,7 +555,7 @@ mod tests {
             "ticketNumber": "[IN20-4845]", "subject": " Betreff ",
             "state": {"caption": "In Arbeit"}, "organization": {"caption": "Kunde A"},
             "changedate": "2026-12-01T10:00:00.000+00:00", "priority": 8, "dueDate": null,
-            "project": {"caption": "Webshop"}
+            "project": {"caption": "Webshop"}, "categories": "Rechnungen,WIN,WEB"
         });
         let t = ticket_of(7, &v);
         assert_eq!(t.number, "IN20-4845");
@@ -508,7 +565,10 @@ mod tests {
         assert_eq!(t.project.as_deref(), Some("Webshop"));
         assert_eq!(t.priority, Some(8));
         assert_eq!(t.due, None);
+        assert_eq!(t.module.as_deref(), Some("Rechnungen"));
         assert_eq!(ticket_of(8, &serde_json::json!({})).priority, None);
+        assert_eq!(ticket_of(8, &serde_json::json!({})).module, None);
+        assert_eq!(module_of(" , Fehlzeiten"), Some("Fehlzeiten".into()));
     }
 
     /// Echte Abfrage, nur von Hand: `PF_HOST=… PF_USER=… PF_PASSWORD=… cargo test pf_echt -- --ignored --nocapture`
@@ -524,7 +584,7 @@ mod tests {
         println!("Suche „a“: {}", my_tickets(&c, id, "a").unwrap().len());
         println!("{} offene Tickets", list.len());
         for t in list.iter().take(5) {
-            println!("  {} · {} · {}", t.number, t.state, t.subject);
+            println!("  {} · {} · Kanal {:?} · Modul {:?}", t.number, t.state, t.channel, t.module);
         }
         if let Some(t) = list.first() {
             let d = ticket_detail(&c, t.id).unwrap();

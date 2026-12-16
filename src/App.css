@@ -157,7 +157,9 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .terminal-popup-body { flex: 1; min-height: 0; position: relative; padding: 4px; background: var(--bg); }
 .terminals { flex: 1; min-height: 0; position: relative; }
 .terminal { position: absolute; inset: 0; padding: 6px 0 0 8px; }
-.session-window { height: 100%; position: relative; }
+.session-window { height: 100%; position: relative; display: flex; flex-direction: column; }
+.session-window > .terminals { flex: 1; min-height: 0; position: relative; }
+.session-window-bar { display: flex; justify-content: flex-end; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .workspace-start { margin: auto; text-align: center; padding: 40px; }
 .workspace-start .actions { justify-content: center; }
 .workspace-start button { padding: 10px 18px; font-size: 14px; }
@@ -276,6 +278,9 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-card.archived:hover, .kanban-card.archived.active { opacity: 1; }
 .col-question .kanban-card { border-left: 3px solid var(--orange); }
 .kanban-card-title { font-weight: 600; display: flex; align-items: center; gap: 6px; word-break: break-word; }
+/* Lange Titel (z. B. eingefügte Befehle) höchstens drei Zeilen */
+.kanban-card-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.kanban-card-title > .dot { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .kanban-card-desc { font-size: 12px; color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
 .kanban-card-meta { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: Menlo, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kanban-card-meta:empty { display: none; }
@@ -407,3 +412,82 @@ h2 .h-text { color: var(--text); }
 .task-image-remove { position: absolute; top: 2px; right: 2px; padding: 1px 3px; line-height: 1; opacity: 0.85; }
 .task-image-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.75); display: flex; align-items: center; justify-content: center; cursor: zoom-out; padding: 24px; }
 .task-image-overlay img { max-width: 100%; max-height: 100%; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); }
+
+/* ---------- Chatfenster (ChatView.tsx) ---------- */
+.view-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: none; }
+.view-toggle button { border: none; border-radius: 0; padding: 3px 9px; font-size: 12px; background: var(--panel); color: var(--muted); }
+.view-toggle button + button { border-left: 1px solid var(--line); }
+.view-toggle button.active { background: var(--select); color: var(--text); }
+.chat { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.chat-list { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 8px; display: flex; flex-direction: column; gap: 8px; user-select: text; }
+.chat-empty { margin: auto; text-align: center; }
+.chat-note { font-size: 12px; color: var(--muted); text-align: center; }
+.chat-msg { display: flex; }
+.chat-msg.user { justify-content: flex-end; }
+.chat-bubble { position: relative; max-width: min(760px, 88%); padding: 8px 12px; border-radius: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.chat-msg.user .chat-bubble { background: var(--select); border: 1px solid var(--select-line); white-space: pre-wrap; border-bottom-right-radius: 3px; }
+.chat-msg.user.pending .chat-bubble { opacity: .55; }
+.chat-msg.assistant .chat-bubble { background: var(--panel); border: 1px solid var(--line); border-bottom-left-radius: 3px; }
+.chat-copy { position: absolute; top: 4px; right: 4px; padding: 2px 4px; opacity: 0; background: var(--panel); }
+.chat-bubble:hover .chat-copy { opacity: .8; }
+.chat-plan { border-color: var(--accent) !important; }
+.chat-plan-head { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.chat-command { align-self: center; font-family: Menlo, monospace; font-size: 11px; color: var(--muted); border: 1px dashed var(--line); border-radius: 5px; padding: 2px 8px; max-width: 90%; white-space: pre-wrap; }
+.chat-tools { display: flex; flex-direction: column; gap: 1px; padding-left: 4px; border-left: 2px solid var(--line); margin-left: 6px; }
+.chat-tool { font-size: 12px; color: var(--muted); display: flex; gap: 6px; min-width: 0; padding: 1px 6px; }
+.chat-tool-name { flex: none; font-weight: 600; }
+.chat-tool-detail { font-family: Menlo, monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.chat-tools-more { align-self: flex-start; font-size: 11px; padding: 0 6px; background: none; border: none; color: var(--muted); text-decoration: underline; }
+.chat-working { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 2px 6px; }
+.chat-working button { padding: 1px 8px; font-size: 11px; }
+.chat-ask { border-top: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.chat-ask-head { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.chat-ask-text { font-weight: 600; }
+.chat-ask-detail { display: block; font-weight: normal; margin-top: 4px; font-family: Menlo, monospace; font-size: 11px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; white-space: pre-wrap; max-height: 120px; overflow: auto; }
+.chat-ask-options, .chat-ask-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chat-ask-options input { margin: 0; }
+.chat-input { display: flex; gap: 8px; align-items: flex-end; padding: 8px 12px 4px; border-top: 1px solid var(--line); background: var(--panel); }
+.chat-input textarea { flex: 1; resize: none; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font: inherit; line-height: 1.4; }
+.chat-input textarea:focus { outline: none; border-color: var(--select-line); }
+.chat-send { height: 34px; width: 38px; padding: 0; }
+.chat-footer { display: flex; align-items: center; gap: 6px; padding: 2px 14px 6px; background: var(--panel); }
+.chat-footer select { font-size: 11px; padding: 0 2px; background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; }
+.chat-footer .spacer { flex: 1; }
+.link-button { background: none; border: none; padding: 0; font-size: inherit; color: var(--muted); text-decoration: underline; }
+.link-button:hover { background: none; color: var(--text); }
+.chat-send-error { color: var(--red); font-size: 12px; }
+/* Markdown in Antworten */
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md pre, .md blockquote, .md .md-table { margin: 0 0 8px; }
+.md ul, .md ol { padding-left: 22px; }
+.md h3, .md h4, .md h5, .md h6 { margin: 10px 0 6px; font-size: 14px; }
+.md h3 { font-size: 15px; }
+.md code { font-family: Menlo, monospace; font-size: 12px; background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 3px; padding: 0 3px; }
+.md pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; white-space: pre; }
+.md blockquote { border-left: 3px solid var(--line); padding-left: 10px; color: var(--muted); }
+.md .md-table { overflow-x: auto; }
+.md table { border-collapse: collapse; font-size: 13px; }
+.md th, .md td { border: 1px solid var(--line); padding: 3px 8px; text-align: left; vertical-align: top; }
+.md hr { border: none; border-top: 1px solid var(--line); }
+.md a { color: var(--accent); cursor: pointer; }
+/* „Kopiert“ beim Markieren (copy.ts) */
+.copy-toast { position: fixed; z-index: 1000; pointer-events: none; font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--text); color: var(--bg); opacity: 0; transition: opacity .15s; }
+.copy-toast.show { opacity: .9; }
+/* Modell/Modus beim Start (StartOptions.tsx) */
+.start-options { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.start-options select { background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; }
+.start-options select.active { color: var(--text); border-color: var(--select-line); }
+.start-options.compact select { flex: 1 1 0; min-width: 0; padding: 3px 4px; }
+.start-options.compact { display: flex; }
+.actions { flex-wrap: wrap; align-items: center; }
+/* Ticketauswahl: Status ausblenden */
+.pf-states { position: relative; flex: 1 1 120px; min-width: 0; font-size: 12px; }
+.pf-states summary { list-style: none; cursor: pointer; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-states summary::-webkit-details-marker { display: none; }
+.pf-states.active summary { border-color: var(--accent); }
+.pf-states-list { position: absolute; z-index: 5; top: calc(100% + 2px); left: 0; min-width: 220px; max-height: 300px; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 6px 18px rgba(0,0,0,.15); }
+.pf-states-list label { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.pf-states-list label:hover { background: var(--hover); }
+.pf-states-list button { margin-top: 4px; font-size: 12px; padding: 2px 8px; align-self: flex-start; }

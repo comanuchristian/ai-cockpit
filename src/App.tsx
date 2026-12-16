@@ -19,6 +19,8 @@ import {
 } from "./api";
 import { Sidebar } from "./Sidebar";
 import { TerminalView } from "./TerminalView";
+import { SessionView, useViewMode, ViewToggle } from "./SessionView";
+import { ModelModePicker } from "./StartOptions";
 import { ProjectWizard, WizardResult } from "./ProjectWizard";
 import { SettingsDialog } from "./SettingsDialog";
 import { onStatusChange, rememberStatuses } from "./notify";
@@ -97,6 +99,11 @@ export default function App() {
   const [wizardParent, setWizardParent] = useState<string | null | undefined>(undefined);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [updateOpen, setUpdateOpen] = useState(false);
+  // Chat oder Terminal für Claude-Sitzungen (gilt überall, gespeichert)
+  const [viewMode, setViewMode] = useViewMode();
+  // Modell/Modus für „Sitzung starten“ (freiwillig, leer = Standard von Claude Code)
+  const [startModel, setStartModel] = useState("");
+  const [startMode, setStartMode] = useState("");
   // Update-Prüfung nur im Hauptfenster
   const update = useUpdate(!windowSessionId);
   // Popup „Neu in Version X“: einmalig nach einem Update, nur im Hauptfenster
@@ -393,7 +400,7 @@ export default function App() {
     const count = sessions.filter((s) => s.projectId === project.id).length + 1;
     const title = `${project.name} ${agent === "claude" ? "Sitzung" : "Terminal"} ${count}`;
     try {
-      const s = await api.startSession(project.id, agent, title, 120, 36);
+      const s = await api.startSession(project.id, agent, title, 120, 36, startModel, startMode);
       setSessions((prev) => [...prev, s]);
       setActiveSession(s.id);
     } catch (e) {
@@ -561,9 +568,21 @@ export default function App() {
 
   // Eigenes Fenster für genau eine Sitzung
   if (windowSessionId) {
+    const ws = sessions.find((s) => s.id === windowSessionId);
     return (
       <div className="session-window">
-        <TerminalView sessionId={windowSessionId} visible />
+        {ws?.agent === "claude" && (
+          <div className="session-window-bar">
+            <ViewToggle mode={viewMode} setMode={setViewMode} />
+          </div>
+        )}
+        <div className="terminals">
+          {ws ? (
+            <SessionView session={ws} visible mode={viewMode} setMode={setViewMode} />
+          ) : (
+            <TerminalView sessionId={windowSessionId} visible />
+          )}
+        </div>
       </div>
     );
   }
@@ -1017,6 +1036,14 @@ export default function App() {
               >
                 <Icon name="terminal" /> Terminal
               </button>
+              <ModelModePicker
+                model={startModel}
+                mode={startMode}
+                onChange={(m, md) => {
+                  setStartModel(m);
+                  setStartMode(md);
+                }}
+              />
             </div>
             <h3>Verknüpfte Ordner</h3>
             {selected.folders.length === 0 && (
@@ -1073,6 +1100,7 @@ export default function App() {
               {nodePath(nodes, active.projectId)} · {statusLabel(active)}
             </span>
             <span className="spacer" />
+            {active.agent === "claude" && <ViewToggle mode={viewMode} setMode={setViewMode} />}
             {tempButton}
           </div>
         ) : nodes.length === 0 ? (
@@ -1096,7 +1124,7 @@ export default function App() {
         )}
         <div className="terminals">
           {sessions.map((s) => (
-            <TerminalView key={s.id} sessionId={s.id} visible={s.id === activeSession} />
+            <SessionView key={s.id} session={s} visible={s.id === activeSession} mode={viewMode} setMode={setViewMode} />
           ))}
         </div>
         {temp && (

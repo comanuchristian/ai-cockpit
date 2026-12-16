@@ -1,4 +1,5 @@
 mod archive;
+mod chat;
 mod browser;
 mod drives;
 mod indicators;
@@ -105,8 +106,10 @@ fn start_session(
     title: String,
     cols: u16,
     rows: u16,
+    model: Option<String>,
+    mode: Option<String>,
 ) -> Result<SessionInfo, String> {
-    start_project_session(app, &state, project_id, agent, title, None, cols, rows)
+    start_project_session(app, &state, project_id, agent, title, None, (model, mode), cols, rows)
 }
 
 /// Neue Sitzung im Projekt starten, optional mit erster Nachricht an Claude
@@ -119,6 +122,7 @@ pub(crate) fn start_project_session(
     agent: String,
     title: String,
     initial_prompt: Option<String>,
+    (model, mode): (Option<String>, Option<String>),
     cols: u16,
     rows: u16,
 ) -> Result<SessionInfo, String> {
@@ -148,6 +152,8 @@ pub(crate) fn start_project_session(
             folders,
             initial_prompt,
             temporary: false,
+            model,
+            mode,
             cols,
             rows,
             events_dir: state.data_dir.join("events"),
@@ -193,6 +199,8 @@ fn start_temp_terminal(
             folders,
             initial_prompt: None,
             temporary: true,
+            model: None,
+            mode: None,
             cols,
             rows,
             events_dir: state.data_dir.join("events"),
@@ -305,6 +313,8 @@ fn resume_saved_sessions(app: &AppHandle, saved: Vec<sessions::SavedSession>) {
                 folders,
                 initial_prompt: None,
                 temporary: false,
+                model: s.model,
+                mode: s.mode,
                 cols: 120,
                 rows: 36,
                 events_dir: state.data_dir.join("events"),
@@ -354,6 +364,9 @@ pub fn run() {
             project_logo,
             list_sessions,
             start_session,
+            chat::session_chat,
+            chat::chat_send,
+            chat::chat_answer,
             start_temp_terminal,
             keep_session,
             rename_session,
