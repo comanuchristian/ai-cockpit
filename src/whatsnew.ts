@@ -3,6 +3,7 @@
  * Je Version die neuen Funktionen: kurzer Text + Screenshot (neutrale Beispieldaten, keine echten Projekte/Kunden).
  * Screenshots liegen in `src/assets/whatsnew/` und werden mitgebaut. Neueste Version oben.
  */
+import bewegung0111 from "./assets/whatsnew/0.1.11-bewegung.png";
 import kopieren0110 from "./assets/whatsnew/0.1.10-kopieren.png";
 import diff0110 from "./assets/whatsnew/0.1.10-diff.png";
 import dateisuche0110 from "./assets/whatsnew/0.1.10-dateisuche.png";
@@ -27,6 +28,20 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: WhatsNewRelease[] = [
+  {
+    version: "0.1.11",
+    items: [
+      {
+        title: "Mehr Bewegung in der Oberfläche",
+        text:
+          "Knöpfe heben sich beim Überfahren leicht an, Symbole wachsen mit, Einträge in Listen rücken ein Stück nach rechts. " +
+          "Antwortmöglichkeiten bei Rückfragen leuchten auf, Dialoge und neue Nachrichten gleiten weich herein. Wer in den " +
+          "Bedienungshilfen „Bewegung reduzieren“ eingestellt hat, bekommt keine Animationen.",
+        image: bewegung0111,
+      },
+    ],
+    also: ["Vollbild auf dem Mac: Das Fenster holt sich beim Wechsel den Tastaturfokus zurück (für Schreibmarke und Hover-Effekte)."],
+  },
   {
     version: "0.1.10",
     items: [

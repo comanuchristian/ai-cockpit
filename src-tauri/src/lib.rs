@@ -334,6 +334,20 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .on_window_event(|window, event| {
+            // macOS: Nach dem Wechsel ins Vollbild (oder zurück) ist die Web-Ansicht nicht mehr „First Responder“
+            // des Fensters. WebKit hält die Seite dann für inaktiv: keine Schreibmarke im Eingabefeld, keine
+            // Hover-Effekte. Bei Fokus und Größenänderung die Web-Ansicht wieder zum Empfänger machen.
+            #[cfg(target_os = "macos")]
+            if matches!(event, tauri::WindowEvent::Focused(true) | tauri::WindowEvent::Resized(_)) {
+                if let Some(w) = window.app_handle().get_webview_window(window.label()) {
+                    let webview: &tauri::Webview = w.as_ref();
+                    let _ = webview.set_focus();
+                }
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (window, event);
+        })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             let store = Store::load(&data_dir.join("projects.json"));
