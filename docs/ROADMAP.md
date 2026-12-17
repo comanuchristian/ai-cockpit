@@ -223,6 +223,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (Installer). Screenshots entstehen im Browser mit nachgebildetem Kern (`@tauri-apps/api/mocks`) und neutralen
       Daten, die Handy-Ansicht aus der Web-App mit Beispielstand. Offen: Testaufbau für Screenshots als Skript ins Repo
       legen (diesmal nur vorübergehend angelegt).
+- [x] Release **0.1.10** (17.12.): Version angehoben, Tag `v0.1.10` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
+      danach `scripts/release.sh --upload` für comanu.de. Enthält Chatfenster wie in VS Code (Kopieren an Code und
+      Befehlen, Kürzel, @-Dateisuche, Dateien im Editor, Diff, Gedanken, Zurückspulen, Reiter).
 - [x] Release **0.1.9** (17.12.): Version angehoben, Tag `v0.1.9` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
       danach `scripts/release.sh --upload` für comanu.de. Enthält Chatfenster, Markieren = kopieren, Modell/Modus beim
       Start, Ticket-Filter Kanal/Status, Ticket-Titel mit Modul, kürzere Karten, Navigationsleiste im Cockpit-Browser.
