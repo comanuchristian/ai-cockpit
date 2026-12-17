@@ -3,6 +3,9 @@
  * Je Version die neuen Funktionen: kurzer Text + Screenshot (neutrale Beispieldaten, keine echten Projekte/Kunden).
  * Screenshots liegen in `src/assets/whatsnew/` und werden mitgebaut. Neueste Version oben.
  */
+import chat019 from "./assets/whatsnew/0.1.9-chat.png";
+import tickets019 from "./assets/whatsnew/0.1.9-tickets.png";
+import start019 from "./assets/whatsnew/0.1.9-start.png";
 import tickets018 from "./assets/whatsnew/0.1.8-tickets.png";
 import browser018 from "./assets/whatsnew/0.1.8-browser.png";
 import mobile018 from "./assets/whatsnew/0.1.8-mobile.png";
@@ -21,6 +24,38 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: WhatsNewRelease[] = [
+  {
+    version: "0.1.9",
+    items: [
+      {
+        title: "Chat statt Terminal",
+        text:
+          "Claude-Sitzungen erscheinen jetzt als Chat: deine Nachrichten rechts, Claudes Antworten links, Arbeitsschritte als " +
+          "kleine Zeilen dazwischen. Rückfragen und Erlaubnisse beantwortest du per Knopf. Oben rechts schaltest du jederzeit " +
+          "ins Terminal. Markierter Text wird sofort kopiert – im Chat und im Terminal.",
+        image: chat019,
+      },
+      {
+        title: "Modell und Modus wählen",
+        text:
+          "Neben „Sitzung starten“ und bei „+ Aufgabe“ wählst du auf Wunsch das Modell (Fable, Opus, Sonnet, Haiku) und den " +
+          "Modus, z. B. den Planmodus. „Standard“ lässt alles wie in Claude Code eingestellt.",
+        image: start019,
+      },
+      {
+        title: "Tickets: Kanal, Status ausblenden, kurze Titel",
+        text:
+          "In der Ticketauswahl filterst du nach Kanal (z. B. Projektarbeit oder Support) und blendest mehrere Status auf " +
+          "einmal aus. Übernommene Tickets heißen „[Nummer] Modul – Betreff“; die Details bleiben im Ticket.",
+        image: tickets019,
+      },
+    ],
+    also: [
+      "Kanban-Karten zeigen die Beschreibung nur noch in „Offen“ – die anderen Spalten bleiben übersichtlich.",
+      "Eine Ticketnummer im Titel einer neuen Aufgabe wird erkannt und der Titel entsprechend gesetzt.",
+      "Der Cockpit-Browser hat unten links eine kleine Leiste: zurück, vor, neu laden, Adresse kopieren.",
+    ],
+  },
   {
     version: "0.1.8",
     items: [

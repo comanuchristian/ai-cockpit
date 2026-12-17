@@ -64,7 +64,7 @@ function ToolGroup({ items }: { items: { name: string; detail: string }[] }) {
     <div className="chat-tools">
       {items.length > 3 && (
         <button className="chat-tools-more" onClick={() => setOpen((o) => !o)}>
-          {open ? "Weniger zeigen" : `+ ${items.length - 3} weitere Schritte`}
+          {open ? "Weniger zeigen" : items.length === 4 ? "+ 1 weiterer Schritt" : `+ ${items.length - 3} weitere Schritte`}
         </button>
       )}
       {shown.map((t, i) => (
