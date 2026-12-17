@@ -223,6 +223,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (Installer). Screenshots entstehen im Browser mit nachgebildetem Kern (`@tauri-apps/api/mocks`) und neutralen
       Daten, die Handy-Ansicht aus der Web-App mit Beispielstand. Offen: Testaufbau für Screenshots als Skript ins Repo
       legen (diesmal nur vorübergehend angelegt).
+- [x] Release **0.1.11** (17.12.): Animationen (Telio-Stil) und Vollbild-Korrektur; Tag `v0.1.11`, danach
+      `scripts/release.sh --upload`. 0.1.10 wurde nur als GitHub-Release gebaut, nicht auf comanu.de geladen (0.1.11
+      folgte direkt; das Popup zeigt beim Sprung von 0.1.9 beide Versionen).
+- [x] **Bewegung** (17.12.): Hover/Animationen nach Telio-Vorbild, zentral am Ende von `App.css` (Knöpfe heben sich,
+      Symbole federn, Listeneinträge rücken, Dialoge/Popups/Chat-Einträge gleiten herein, Rückfrage-Knöpfe leuchten);
+      `prefers-reduced-motion` schaltet ab. Geprüft in WebKit (Playwright).
+- [x] **Vollbild auf dem Mac** (17.12.): Schreibmarke und Hover fehlten im Vollbild. Vermutete Ursache: Web-Ansicht ist
+      nach dem Wechsel nicht mehr First Responder, WebKit hält die Seite für inaktiv. Abhilfe: `on_window_event` in
+      `lib.rs` ruft bei `Focused(true)`/`Resized` `Webview::set_focus` (= `makeFirstResponder`). **Offen:** in der
+      echten App im Vollbild bestätigen.
 - [x] Release **0.1.10** (17.12.): Version angehoben, Tag `v0.1.10` auf GitHub (Workflow baut `.dmg` + Windows-Installer),
       danach `scripts/release.sh --upload` für comanu.de. Enthält Chatfenster wie in VS Code (Kopieren an Code und
       Befehlen, Kürzel, @-Dateisuche, Dateien im Editor, Diff, Gedanken, Zurückspulen, Reiter).

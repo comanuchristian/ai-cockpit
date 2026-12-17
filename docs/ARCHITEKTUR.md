@@ -277,6 +277,13 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   `browsers-changed`. Sicherheit: Die Fenster laden fremde Seiten und fallen bewusst nicht unter die Capability
   (`main`, `session-*`), haben also keinen Zugriff auf Kernbefehle. Ein kleines Init-Skript ergänzt ⌘R/⌘[/⌘].
 
+## Fenster-Fokus (macOS-Vollbild)
+
+`lib.rs`, `on_window_event`: Bei `Focused(true)` und `Resized` wird die Web-Ansicht per `Webview::set_focus` wieder
+First Responder des Fensters. Ohne das fehlten nach dem Wechsel ins Vollbild Schreibmarke und Hover-Effekte (WebKit
+hält die Seite für inaktiv). Animationen/Hover zentral am Ende von `App.css` („Bewegung“), mit
+`prefers-reduced-motion`.
+
 ## Chatfenster
 
 `chat.rs` + `src/ChatView.tsx`: Claude-Sitzungen als Chat. Die Sitzung bleibt ein PTY wie bisher (Hooks, Status,

@@ -543,3 +543,67 @@ a.chat-tool-detail:hover { text-decoration: underline; }
 .pf-states-list label { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
 .pf-states-list label:hover { background: var(--hover); }
 .pf-states-list button { margin-top: 4px; font-size: 12px; padding: 2px 8px; align-self: flex-start; }
+
+/* ── Bewegung (angelehnt an Telio): Knöpfe heben sich leicht an, Symbole wachsen federnd, Einträge rücken beim
+   Überfahren etwas nach rechts, Popups und neue Nachrichten gleiten weich herein. Alles kurz (≤ 0,3 s);
+   mit „Bewegung reduzieren“ (macOS-Bedienungshilfen) entfällt es. ── */
+:root {
+  --spring: cubic-bezier(.3, 1.35, .5, 1);
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
+}
+button {
+  transition: background .18s, border-color .18s, color .18s, box-shadow .2s, opacity .2s, transform .15s var(--ease-out);
+}
+button > svg { transition: transform .3s var(--spring); }
+button:hover:not(:disabled) > svg { transform: scale(1.12); }
+/* Anheben nur bei „richtigen“ Knöpfen, nicht bei Text-Links, Reitern und Umschaltern */
+button:not(:disabled):not(:where(.link-button, .view-toggle button, .session-tabs button, .chat-tools-more,
+  .chat-thinking button, .md-code-copy, .chat-tool-copy, .chat-tool-diff, .chat-actions button, .chat-copy,
+  .rename-button)):hover { transform: translateY(-1px); }
+button:not(:disabled):active { transform: translateY(0) scale(.97); transition-duration: .06s; }
+button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px -8px var(--accent); }
+
+.tree-row, .session-row, .archive-entry { transition: background .18s, border-color .18s, transform .25s var(--ease-out); }
+.tree-row:hover, .session-row:hover, .archive-entry:hover { transform: translateX(2px); }
+.session-row.active:hover, .tree-row.selected:hover { transform: none; }
+.tree-row .icon, .session-row .dot { transition: transform .3s var(--spring); }
+.tree-row:hover .icon { transform: scale(1.15); }
+
+.kanban-card { transition: transform .15s var(--ease-out), border-color .18s, box-shadow .2s; }
+.kanban-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px -14px rgba(0, 0, 0, .35); }
+.kanban-card.active:hover { box-shadow: 0 0 0 1px var(--accent), 0 8px 22px -14px rgba(0, 0, 0, .35); }
+
+.session-row button, .chat-copy, .chat-actions, .chat-tool-copy { transition: opacity .18s, background .18s, color .18s; }
+.session-tabs button { transition: color .18s, border-color .25s var(--ease-out), background .18s; }
+.session-tabs button:hover { background: var(--hover); }
+.view-toggle button:hover:not(.active) { color: var(--text); background: var(--hover); }
+
+/* Popups und Dialoge */
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
+.modal-backdrop { animation: fade-in .2s ease-out; }
+.modal { animation: pop-in .28s var(--spring); }
+.chat-slash, .chat-help { animation: rise-in .18s var(--ease-out); transform-origin: bottom; }
+.copy-toast.show { animation: pop-in .2s var(--spring); }
+
+/* Chat: neue Einträge gleiten herein, Rückfrage-Bereich fährt hoch */
+.chat-msg, .chat-tools, .chat-thinking, .chat-command, .chat-working { animation: rise-in .25s var(--ease-out); }
+.chat-diff, .chat-thinking-text { animation: rise-in .2s var(--ease-out); }
+.chat-ask { animation: rise-in .25s var(--spring); }
+.chat-ask-options button { transition: background .18s, border-color .18s, transform .15s var(--ease-out), box-shadow .2s; }
+.chat-ask-options button:hover:not(:disabled):not(.primary) {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--button));
+}
+.chat-slash > div { transition: background .12s, transform .2s var(--ease-out); }
+.chat-slash > div:hover { background: var(--hover); transform: translateX(2px); }
+.chat-tool { transition: background .15s; border-radius: 4px; }
+.chat-tool:hover { background: var(--hover); }
+.chat-input textarea { transition: border-color .2s, box-shadow .2s; }
+.chat-input textarea:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.md code.md-inline-copy, .md a { transition: background .15s, color .15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
