@@ -226,6 +226,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Release **0.1.11** (17.12.): Animationen (Telio-Stil) und Vollbild-Korrektur; Tag `v0.1.11`, danach
       `scripts/release.sh --upload`. 0.1.10 wurde nur als GitHub-Release gebaut, nicht auf comanu.de geladen (0.1.11
       folgte direkt; das Popup zeigt beim Sprung von 0.1.9 beide Versionen).
+- [x] **Release-Workflow robuster** (17.12.): Jeder Build (Mac, Windows) legt das GitHub-Release an bzw. ergänzt es
+      selbst; der gemeinsame Release-Schritt entfiel. Vorher fiel das ganze Release aus, wenn der Mac-Build in GitHubs
+      Warteschlange abgebrochen wurde (0.1.8, 0.1.10) – Windows-Geräte bekamen dann kein Update. Wirkt ab dem nächsten
+      Tag.
 - [x] **Bewegung** (17.12.): Hover/Animationen nach Telio-Vorbild, zentral am Ende von `App.css` (Knöpfe heben sich,
       Symbole federn, Listeneinträge rücken, Dialoge/Popups/Chat-Einträge gleiten herein, Rückfrage-Knöpfe leuchten);
       `prefers-reduced-motion` schaltet ab. Geprüft in WebKit (Playwright).

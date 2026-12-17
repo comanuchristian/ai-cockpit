@@ -53,7 +53,11 @@ GitHub-Release, das es noch nicht gab → 404).
 
 Reihenfolge für ein Release mit Windows:
 1. Version hochzählen, committen, `main` und Tag pushen: `git push origin main && git tag v0.1.0 && git push origin v0.1.0`
-2. Auf GitHub warten, bis der Workflow „Release“ grün ist (`gh run watch`).
+2. Auf GitHub warten, bis der **Windows-Teil** des Workflows „Release“ grün ist (`gh run watch`). Jeder Build lädt
+   seine Datei selbst ins Release; ab dem Windows-Installer bekommen Windows-Geräte das Update. Hängt der Mac-Teil in
+   GitHubs Warteschlange (kam mehrfach vor, er wird dann nach ~15 Min. abgebrochen), lokal bauen und nachreichen:
+   `npx tauri build --target universal-apple-darwin --bundles dmg --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'`,
+   dann die DMG als `AI-Cockpit-macOS.dmg` mit `gh release upload v<Version> … --clobber` hochladen (so bei 0.1.11).
 3. `scripts/release.sh --upload` – lädt Mac-ZIP, Windows-Installer und `latest.txt` hoch.
 4. Geänderte Seite ins Website-Repo kopieren (Schritt 1 unten), dort committen und pushen.
 

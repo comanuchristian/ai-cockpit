@@ -1,4 +1,5 @@
 # Baut die Installationspakete für macOS und Windows und veröffentlicht sie als GitHub-Release.
+# Jeder Build lädt seine Datei unabhängig hoch; Windows-Geräte bekommen das Update, sobald der Windows-Build fertig ist.
 #
 # Auslöser: ein Versions-Tag (z. B. `git tag v0.1.0 && git push origin v0.1.0`) oder von Hand
 # unter „Actions → Release → Run workflow“ (dann mit Angabe des Tags).
@@ -77,22 +78,19 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  release:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: out
-          merge-multiple: true
-
+      # Jeder Build lädt seine Datei selbst ins Release (wer zuerst fertig ist, legt es an). So steht das Update für
+      # Windows nicht still, wenn GitHub lange keinen Mac-Rechner frei hat – früher wartete ein gemeinsamer
+      # Release-Schritt auf beide Builds und entfiel, wenn der Mac-Build abgebrochen wurde (0.1.8, 0.1.10).
       - name: Release anlegen oder ergänzen
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           ls -l out
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "AI-Cockpit $TAG" --generate-notes --target "$GITHUB_SHA"
+            # Legen beide Builds gleichzeitig an, scheitert einer – dann gibt es das Release eben schon.
+            gh release create "$TAG" --title "AI-Cockpit $TAG" --generate-notes --target "$GITHUB_SHA" \
+              || gh release view "$TAG" >/dev/null
           fi
           gh release upload "$TAG" out/* --clobber
