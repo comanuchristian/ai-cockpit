@@ -1,5 +1,6 @@
 mod archive;
 mod chat;
+mod editor;
 mod browser;
 mod drives;
 mod indicators;
@@ -367,6 +368,9 @@ pub fn run() {
             chat::session_chat,
             chat::chat_send,
             chat::chat_answer,
+            editor::session_files,
+            editor::files_exist,
+            editor::open_in_editor,
             start_temp_terminal,
             keep_session,
             rename_session,

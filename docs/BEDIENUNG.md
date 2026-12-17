@@ -91,8 +91,18 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Wort bzw. diesen Befehl.
 - **Kürzel im Chat** (Tastatur-Symbol unten rechts zeigt sie): **↑/↓** holt frühere Nachrichten zurück (im leeren
   Feld bzw. mit der Schreibmarke am Anfang), **/** schlägt Befehle vor (`/compact`, `/clear`, `/context`, `/review`,
-  `/model …`; Tab oder Enter übernimmt), **Esc** stoppt Claude, **Umschalt+Tab** wechselt den Modus. Die
+  `/model …`; Tab oder Enter übernimmt), **@** sucht Dateien im Projekt (unscharf: „chv“ findet `ChatView.tsx`;
+  Tab oder Enter fügt `@Pfad` ein), **Esc** stoppt Claude, **Umschalt+Tab** wechselt den Modus. Die
   **Büroklammer** hängt Dateien an: Claude bekommt sie als `@Pfad` und liest sie.
+- **Dateien, Änderungen, Gedanken:** Dateipfade in Antworten und Arbeitsschritten (farbig) öffnen per Klick im
+  Editor – in VS Code an der genannten Zeile, sonst im Standard-Texteditor (⌥-Klick kopiert den Pfad). Bei
+  „Ändert …“/„Schreibt …“ zeigt **Änderung** die Änderung rot/grün wie ein Diff. **Gedanken** klappt Claudes
+  Denkschritte auf (nur, wo Claude Code sie mitschreibt).
+- **Zurückspulen:** Das Pfeil-Symbol an deinen Nachrichten (beim Überfahren, wenn Claude wartet) oder `/rewind`
+  öffnet im Terminal die Auswahl, auf welche Nachricht zurückgesetzt wird und ob auch der Code zurück soll.
+  Befehle mit Auswahlmenü (`/model` ohne Namen, `/config`, `/resume` …) wechseln ebenso ins Terminal.
+- **Reiter:** Über der Sitzung stehen alle Sitzungen desselben Projekts als Reiter (mit Status); „+“ startet eine
+  weitere.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt
   gewählte Sitzung (sonst die erste); hat das Projekt keine Sitzung, bleibt die bisherige stehen. Ein Rechtsklick (Menü) wechselt die Sitzung nicht. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
 - **Bilder einfügen:** Ein Bild in der Zwischenablage (z. B. Bildschirmfoto mit ⌘⇧⌃4) mit **⌘V** (Windows: **Strg+V**)

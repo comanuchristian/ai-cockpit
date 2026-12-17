@@ -78,6 +78,8 @@ Technik und Weg zu den Screenshots: `docs/ROADMAP.md` (Popup „Neu in Version X
 | `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt und in der Gesamtübersicht (Umschalter Liste/Kanban) |
 | `src/TaskImages.tsx` | Screenshots in Aufgaben: ⌘V ins Detailfeld, `[Bild: …]`-Markierung, Vorschau |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
+| `src-tauri/src/chat.rs`, `src/ChatView.tsx`, `src/ChatParts.tsx`, `src/Markdown.tsx` | Chatfenster (Gespräch aus Claudes JSONL, Diff, Gedanken, Kopieren, Kürzel) |
+| `src-tauri/src/editor.rs` | Chatfenster: `@`-Dateisuche, Dateien im Editor öffnen |
 | `src/TerminalPopup.tsx` | Temporäres Terminal als Popup (Button „Terminal“ im Kanban), Schließen beendet die Shell |
 | `src/SessionTitle.tsx` | Sitzungstitel per Doppelklick/Stift umbenennen (Kern: `rename_session`) |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns |

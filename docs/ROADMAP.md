@@ -490,10 +490,13 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
       Nachrichten, „/“-Befehlsvorschläge, Esc stoppt, Umschalt+Tab Modus, Büroklammer hängt Dateien als `@Pfad` an;
       Übersicht über das Tastatur-Symbol. Geprüft: `tsc`, `vite build`, Ansicht im Browser mit nachgebildetem Kern.
       **Offen:** Eingabe-Kürzel in der echten App ausprobieren (Esc/Umschalt+Tab gehen an die PTY).
-- [ ] Weitere Ideen aus Claude in VS Code (noch nicht umgesetzt): `@`-Dateisuche beim Tippen (unscharfe Suche im
-      Projekt), Dateipfade in Antworten anklickbar (im Editor öffnen), Änderungen als Diff ansehen, Zurückspulen auf
-      einen früheren Stand (Checkpoints, in Claude Code `/rewind` bzw. zweimal Esc), mehrere Gespräche als Reiter,
-      Denkschritte (Thinking) aufklappbar.
+- [x] **Weitere Funktionen aus Claude in VS Code** (17.12.): `@`-Dateisuche beim Tippen (unscharf, `editor.rs`),
+      Dateipfade in Antworten und Arbeitsschritten öffnen im Editor (VS Code an der Zeile, sonst Texteditor),
+      Änderungen (Edit/Write) als Diff, Denkschritte aufklappbar, Zurückspulen über `/rewind` (Auswahl im Terminal),
+      Sitzungen des Projekts als Reiter über der Sitzung. Geprüft: `cargo test` (Suche, Pfade, Diff/Gedanken im
+      Leser), Echttest gegen echte Gesprächsdateien, `tsc`, `vite build`, Ansicht im Browser mit nachgebildetem Kern
+      (Diff, Gedanken, Dateilinks, @-Liste). **Offen:** in der echten App ausprobieren – Öffnen in VS Code, Reiter,
+      `/rewind` per Einfügen. Zurückspulen direkt im Chat (ohne Terminal) ginge nur mit eigener Checkpoint-Technik.
 - [x] **Modell und Modus beim Start** (16.12.): freiwillig (Standard übergibt nichts), neben „Sitzung starten“, im
       Formular „+ Aufgabe“ und in der Aufgabe; alle Modi von Claude Code (Plan, Jede Änderung fragen, Änderungen
       annehmen, Automatisch, Ohne Rückfragen). Bleibt beim Fortsetzen nach Neustart erhalten.

@@ -31,7 +31,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
 | `src-tauri/src/drives.rs` | Externe Laufwerke: Erkennung am Pfad (`volume_of`), `usable_folders` (Fehler bei getrenntem Arbeitsverzeichnis, weitere Ordner werden weggelassen), Befehl `drive_status`, Wächter alle 3 s (nur Einhängepunkte) → `drives-changed`, setzt wartende Sitzungen fort |
 | `src-tauri/src/processes.rs` / `src/SessionProcesses.tsx` | Hintergrundprozesse einer Sitzung (Dev-Server mit Port, Browser): Befehle `session_processes(ids)` und `stop_session_process(sessionId, pid)` / Abfrage alle 5 s, Marken auf der Karte, Zeile „Läuft nebenher“ in der Aufgabe |
-| `src-tauri/src/chat.rs`, `src/ChatView.tsx`, `src/SessionView.tsx`, `src/Markdown.tsx`, `src/copy.ts` | Chatfenster: Gespräch aus Claudes JSONL lesen (`session_chat`), senden (`chat_send`), Rückfragen beantworten (`chat_answer`); Umschalter Chat/Terminal; Markieren = kopieren |
+| `src-tauri/src/chat.rs`, `src-tauri/src/editor.rs`, `src/ChatView.tsx`, `src/ChatParts.tsx`, `src/SessionView.tsx`, `src/Markdown.tsx`, `src/copy.ts` | Chatfenster: Gespräch aus Claudes JSONL lesen (`session_chat`), senden (`chat_send`), Rückfragen beantworten (`chat_answer`); Umschalter Chat/Terminal; Markieren = kopieren |
 | `src/StartOptions.tsx` | Auswahl Modell/Modus beim Start (Sitzung, Aufgabe) |
 | `src-tauri/src/browser.rs` | Cockpit-Browser: Fenster `browser-<sitzung>` je Sitzung mit externer Adresse und eigenem Profil (`profile_identifier` = erste 16 Byte von SHA-256 über die Sitzungs-Id). Befehle `open_session_browser(sessionId, sessionTitle, url)`, `session_browsers()`, `forget_session_browser(sessionId)`; Ereignis `browsers-changed` |
 | `src-tauri/src/reminders.rs` | Archiv-Befehle und Wächter-Thread (Wiedervorlagen, Prüfaufträge) |
@@ -311,7 +311,20 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   macht eine Zeile daraus und kürzt auf 300 Zeichen mit „…“).
 - **Eingabe** (`ChatView.tsx`, nur Oberfläche): ↑/↓-Verlauf aus den `user`-Einträgen plus eben Gesendetem (≤ 100);
   „/“-Vorschläge aus `SLASH` (nur Befehle ohne Auswahlmenü); Esc → `\x1b`, Umschalt+Tab → `\x1b[Z` an die PTY;
-  Büroklammer → Dateidialog, fügt `@Pfad` ein.
+  Büroklammer → Dateidialog, fügt `@Pfad` ein; „@“ vor der Schreibmarke → `session_files` (nach 120 ms).
+  `INTERACTIVE`-Befehle (`/rewind`, `/model` ohne Namen …) schalten nach dem Senden ins Terminal.
+- **Denkschritte und Änderungen** (`chat.rs`): `thinking`-Blöcke mit Text → `ChatItem::Thinking` (leere, nur
+  signierte entfallen); `Tool.diff` aus den Eingaben von Edit/MultiEdit/Write (`diff_of`, je Seite höchstens
+  `MAX_DIFF` = 6.000 Zeichen). Anzeige `ChatParts.tsx` (`lineDiff`: längste gemeinsame Teilfolge, über 250.000
+  Zellen nur alt/neu).
+- **Dateien** (`editor.rs`): `session_files(id, query)` – Dateien im Arbeitsverzeichnis per `git ls-files` (sonst
+  Ordnerlauf ohne `node_modules`/`.git`/`target` …, Tiefe 12), höchstens 50.000, zwischengespeichert 20 s für
+  höchstens 4 Ordner; unscharfe Suche, 30 Treffer. `files_exist(id, paths)` (≤ 200) macht Pfade anklickbar
+  (Oberfläche merkt sich ≤ 2.000, nicht gefundene alle 10 s neu). `open_in_editor(id, path, line)`: nur
+  vorhandene Dateien (absolut, `~/` oder relativ zum Arbeitsverzeichnis); VS Code (`code -g datei:zeile`), sonst
+  `open -t` (macOS) bzw. Notepad – nie das Öffnen des Systems, das Programme ausführen würde.
+- **Reiter** (`App.tsx`, `.session-tabs`): Sitzungen des Projekts der aktiven Sitzung (ohne temporäre), „+“ =
+  `startSession`.
 
 ## Modell und Modus beim Start
 
