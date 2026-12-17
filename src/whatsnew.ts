@@ -3,6 +3,9 @@
  * Je Version die neuen Funktionen: kurzer Text + Screenshot (neutrale Beispieldaten, keine echten Projekte/Kunden).
  * Screenshots liegen in `src/assets/whatsnew/` und werden mitgebaut. Neueste Version oben.
  */
+import kopieren0110 from "./assets/whatsnew/0.1.10-kopieren.png";
+import diff0110 from "./assets/whatsnew/0.1.10-diff.png";
+import dateisuche0110 from "./assets/whatsnew/0.1.10-dateisuche.png";
 import chat019 from "./assets/whatsnew/0.1.9-chat.png";
 import tickets019 from "./assets/whatsnew/0.1.9-tickets.png";
 import start019 from "./assets/whatsnew/0.1.9-start.png";
@@ -24,6 +27,38 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: WhatsNewRelease[] = [
+  {
+    version: "0.1.10",
+    items: [
+      {
+        title: "Chat wie in VS Code, Code mit einem Klick kopieren",
+        text:
+          "Claudes Antworten stehen als Text, deine Nachrichten als Kasten. Codeblöcke haben oben „Kopieren“, ein Klick auf " +
+          "`Code` im Text kopiert genau dieses Wort oder diesen Befehl, Befehle in den Arbeitsschritten haben ein Kopier-Symbol.",
+        image: kopieren0110,
+      },
+      {
+        title: "Änderungen, Dateien und Gedanken",
+        text:
+          "„Änderung“ zeigt, was Claude an einer Datei geändert hat – rot entfernt, grün neu. Dateipfade öffnen per Klick im " +
+          "Editor (VS Code an der richtigen Zeile). „Gedanken“ klappt Claudes Überlegungen auf.",
+        image: diff0110,
+      },
+      {
+        title: "Dateien mit @ finden, Kürzel wie in VS Code",
+        text:
+          "Tipp @ und ein paar Buchstaben – das Cockpit sucht passende Dateien im Projekt. Außerdem: ↑/↓ holt frühere " +
+          "Nachrichten, / schlägt Befehle vor, Esc stoppt Claude, Umschalt+Tab wechselt den Modus. Das Tastatur-Symbol " +
+          "unten rechts zeigt alle Kürzel.",
+        image: dateisuche0110,
+      },
+    ],
+    also: [
+      "Über einer Sitzung stehen alle Sitzungen desselben Projekts als Reiter; „+“ startet eine weitere.",
+      "Zurückspulen: Das Pfeil-Symbol an deinen Nachrichten (oder /rewind) setzt Gespräch und auf Wunsch den Code zurück.",
+      "Die Büroklammer neben „Senden“ hängt Dateien an – Claude bekommt sie als @Pfad.",
+    ],
+  },
   {
     version: "0.1.9",
     items: [
