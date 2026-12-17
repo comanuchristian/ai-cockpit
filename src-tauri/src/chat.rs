@@ -30,6 +30,8 @@ const FIRST_READ: u64 = 3 * 1024 * 1024;
 const MAX_STEP: u64 = 16 * 1024 * 1024;
 /// Längere Zeilen (z. B. eingebettete Bilder) werden übersprungen.
 const MAX_LINE: usize = 24 * 1024 * 1024;
+/// Höchstens so viele Zeichen je Seite einer Änderung (Diff).
+const MAX_DIFF: usize = 6_000;
 /// Höchstlänge einer Nachricht aus dem Chatfenster.
 const MAX_SEND: usize = 100_000;
 
@@ -41,12 +43,60 @@ pub enum ChatItem {
     User { text: String },
     /// Antworttext von Claude (Markdown)
     Assistant { text: String },
-    /// Arbeitsschritt (Werkzeug), z. B. `Bash` mit Befehl
-    Tool { name: String, detail: String },
+    /// Arbeitsschritt (Werkzeug), z. B. `Bash` mit Befehl; bei Edit/Write die Änderung
+    Tool {
+        name: String,
+        detail: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        diff: Option<Diff>,
+    },
+    /// Denkschritte von Claude (nur, wenn Claude Code den Text mitschreibt)
+    Thinking { text: String },
     /// Plan zur Freigabe (Planmodus)
     Plan { text: String },
     /// Befehl wie `/model opus` oder Hinweis wie „Gespräch zusammengefasst“
     Command { text: String },
+}
+
+/// Änderung einer Datei (Edit, MultiEdit, Write): alter und neuer Text, je gekürzt.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Diff {
+    pub file: String,
+    pub old: String,
+    pub new: String,
+    /// Neue Datei (Write)
+    pub created: bool,
+    /// Ein Teil wurde abgeschnitten
+    pub truncated: bool,
+}
+
+fn clip(s: &str) -> (String, bool) {
+    if s.chars().count() > MAX_DIFF {
+        (s.chars().take(MAX_DIFF).collect(), true)
+    } else {
+        (s.to_string(), false)
+    }
+}
+
+/// Änderung aus den Eingaben von Edit/MultiEdit/Write.
+fn diff_of(name: &str, input: &serde_json::Value) -> Option<Diff> {
+    let file = input["file_path"].as_str()?.to_string();
+    let (old, new, created) = match name {
+        "Edit" => (input["old_string"].as_str()?.to_string(), input["new_string"].as_str()?.to_string(), false),
+        "MultiEdit" => {
+            let edits = input["edits"].as_array()?;
+            let pick = |k: &str| {
+                edits.iter().filter_map(|e| e[k].as_str()).collect::<Vec<_>>().join("\n…\n")
+            };
+            (pick("old_string"), pick("new_string"), false)
+        }
+        "Write" => (String::new(), input["content"].as_str()?.to_string(), true),
+        _ => return None,
+    };
+    let (old, t1) = clip(&old);
+    let (new, t2) = clip(&new);
+    Some(Diff { file, old, new, created, truncated: t1 || t2 })
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -230,6 +280,12 @@ fn parse_line(v: &serde_json::Value) -> Parsed {
                             p.items.push(ChatItem::Assistant { text: cut(t) });
                         }
                     }
+                    Some("thinking") => {
+                        let t = c["thinking"].as_str().unwrap_or("").trim();
+                        if !t.is_empty() {
+                            p.items.push(ChatItem::Thinking { text: cut(t) });
+                        }
+                    }
                     Some("tool_use") => {
                         let name = c["name"].as_str().unwrap_or("").to_string();
                         let input = &c["input"];
@@ -242,9 +298,9 @@ fn parse_line(v: &serde_json::Value) -> Parsed {
                                 .flatten()
                                 .filter_map(|q| q["question"].as_str())
                                 .collect();
-                            p.items.push(ChatItem::Tool { name: "Rückfrage".into(), detail: cut(&qs.join(" · ")) });
+                            p.items.push(ChatItem::Tool { name: "Rückfrage".into(), detail: cut(&qs.join(" · ")), diff: None });
                         } else {
-                            p.items.push(ChatItem::Tool { detail: tool_detail(input), name });
+                            p.items.push(ChatItem::Tool { detail: tool_detail(input), diff: diff_of(&name, input), name });
                         }
                     }
                     _ => {}
@@ -375,9 +431,10 @@ mod tests {
             r#"{"type":"user","message":{"role":"user","content":"Bitte prüfen"}}"#,
             r#"{"type":"user","isMeta":true,"message":{"role":"user","content":"intern"}}"#,
             r#"{"type":"user","message":{"role":"user","content":"<system-reminder>x</system-reminder>"}}"#,
-            r#"{"type":"assistant","message":{"model":"claude-opus-5-5","content":[{"type":"thinking","thinking":"…"}]}}"#,
+            r#"{"type":"assistant","message":{"model":"claude-opus-5-5","content":[{"type":"thinking","thinking":"Erst lesen."},{"type":"thinking","thinking":"","signature":"x"}]}}"#,
             r#"{"type":"assistant","message":{"model":"claude-opus-5-5","content":[{"type":"text","text":"Mache ich."}]}}"#,
             r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"npm  test\n--watch=false"}}]}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"/p/a.ts","old_string":"x = 1","new_string":"x = 2"}}]}}"#,
             r#"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok"}]}}"#,
             r#"{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"text","text":"Unteragent"}]}}"#,
             r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"ExitPlanMode","input":{"plan":"1. A\n2. B"}}]}}"#,
@@ -391,8 +448,20 @@ mod tests {
             it,
             vec![
                 ChatItem::User { text: "Bitte prüfen".into() },
+                ChatItem::Thinking { text: "Erst lesen.".into() },
                 ChatItem::Assistant { text: "Mache ich.".into() },
-                ChatItem::Tool { name: "Bash".into(), detail: "npm test --watch=false".into() },
+                ChatItem::Tool { name: "Bash".into(), detail: "npm test --watch=false".into(), diff: None },
+                ChatItem::Tool {
+                    name: "Edit".into(),
+                    detail: "/p/a.ts".into(),
+                    diff: Some(Diff {
+                        file: "/p/a.ts".into(),
+                        old: "x = 1".into(),
+                        new: "x = 2".into(),
+                        created: false,
+                        truncated: false
+                    })
+                },
                 ChatItem::Plan { text: "1. A\n2. B".into() },
                 ChatItem::Command { text: "/model sonnet".into() },
                 ChatItem::User { text: "Mit Bild\n[1 Bild]".into() },

@@ -4,14 +4,16 @@
  * in dieselbe Sitzung wie das Terminal (`chat_send`). Rückfragen und Erlaubnisse lassen sich per Knopf
  * beantworten; alles andere geht weiter im Terminal (Umschalter oben).
  * Bedienung angelehnt an Claude in VS Code: Kopieren an Code und Befehlen, ↑/↓ frühere Nachrichten,
- * „/“ schlägt Befehle vor, Esc stoppt, Umschalt+Tab wechselt den Modus, Büroklammer hängt Dateien an (@Pfad).
+ * „/“ schlägt Befehle vor, „@“ sucht Dateien, Esc stoppt, Umschalt+Tab wechselt den Modus, Büroklammer hängt
+ * Dateien an (@Pfad), Dateipfade öffnen im Editor, Änderungen als Diff, Denkschritte aufklappbar, Zurückspulen.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { api, bytesToB64, ChatItem, ChatView as ChatData, SessionInfo } from "./api";
 import { Icon } from "./Icons";
-import { Markdown } from "./Markdown";
+import { FileLinkContext, FileLinks, Markdown, pathCandidates } from "./Markdown";
+import { FILE_TOOLS, ThinkingRow, ToolGroup, ToolStep, toolLabel } from "./ChatParts";
 import { copySelectionIn, copyText, resetCopied } from "./copy";
 import { MODELS, modeLabel, modelLabel } from "./StartOptions";
 import { shortcut } from "./platform";
@@ -22,29 +24,6 @@ interface Props {
   onShowTerminal: () => void;
 }
 
-/** Werkzeugnamen verständlich */
-const TOOL_LABEL: Record<string, string> = {
-  Bash: "Befehl",
-  Read: "Liest",
-  Edit: "Ändert",
-  MultiEdit: "Ändert",
-  Write: "Schreibt",
-  Grep: "Sucht",
-  Glob: "Sucht Dateien",
-  WebFetch: "Lädt Seite",
-  WebSearch: "Sucht im Web",
-  Task: "Unteragent",
-  Agent: "Unteragent",
-  TodoWrite: "Aufgabenliste",
-  Skill: "Skill",
-};
-
-function toolLabel(name: string): string {
-  if (TOOL_LABEL[name]) return TOOL_LABEL[name];
-  if (name.startsWith("mcp__")) return name.split("__").slice(1).join(" · ");
-  return name;
-}
-
 /** Vorschläge beim Tippen von „/“ (nur Befehle, die ohne Auswahlmenü im Terminal auskommen) */
 const SLASH: { cmd: string; text: string }[] = [
   { cmd: "/compact", text: "Gespräch zusammenfassen – spart Kontext (optional mit Hinweis, was wichtig ist)" },
@@ -53,6 +32,7 @@ const SLASH: { cmd: string; text: string }[] = [
   { cmd: "/review", text: "Änderungen prüfen lassen (Code-Review)" },
   { cmd: "/security-review", text: "Änderungen auf Sicherheitslücken prüfen" },
   { cmd: "/init", text: "CLAUDE.md mit Projekt-Hinweisen anlegen" },
+  { cmd: "/rewind", text: "Zurückspulen auf eine frühere Nachricht (Auswahl im Terminal)" },
   ...MODELS.filter((m) => m.value).map((m) => ({ cmd: `/model ${m.value}`, text: `Modell wechseln: ${m.label}` })),
 ];
 
@@ -62,20 +42,31 @@ const SHORTCUTS: [string, string][] = [
   ["Umschalt+Enter", "Neue Zeile"],
   ["↑ / ↓", "Frühere Nachrichten zurückholen (im leeren Feld bzw. am Anfang/Ende)"],
   ["/", "Befehle vorschlagen (Tab oder Enter übernimmt)"],
+  ["@", "Datei im Projekt suchen und als @Pfad einfügen"],
   ["Esc", "Claude stoppen (wie im Terminal)"],
   ["Umschalt+Tab", "Modus wechseln (Standard → Änderungen annehmen → Planmodus …)"],
   [shortcut("V"), "Bild aus der Zwischenablage einfügen"],
   ["Büroklammer", "Datei anhängen – Claude bekommt sie als @Pfad"],
   ["Klick auf `Code`", "Kopiert das Wort/den Befehl; Codeblöcke haben „Kopieren“"],
+  ["Klick auf Dateipfad", "Öffnet die Datei im Editor (VS Code, sonst Texteditor); ⌥-Klick kopiert"],
   ["Markieren", "Kopiert sofort"],
 ];
+
+/** Befehle, die in Claude Code ein Auswahlmenü öffnen: nach dem Senden ins Terminal wechseln */
+const INTERACTIVE = new Set(["/rewind", "/model", "/config", "/resume", "/memory", "/agents", "/mcp", "/permissions", "/hooks"]);
+
+/** Angefangener Dateiverweis vor der Schreibmarke („… @src/Ap“) */
+function atToken(text: string, caret: number): { start: number; query: string } | null {
+  const m = text.slice(0, caret).match(/(^|\s)@([^\s@"]*)$/);
+  return m ? { start: caret - m[2].length - 1, query: m[2] } : null;
+}
 
 /** Pfad als Dateiverweis für Claude (@Pfad; mit Leerzeichen in Anführungszeichen) */
 function fileRef(path: string): string {
   return /\s/.test(path) ? `@"${path}"` : `@${path}`;
 }
 
-type Row = { kind: "item"; item: ChatItem } | { kind: "tools"; items: { name: string; detail: string }[] };
+type Row = { kind: "item"; item: ChatItem } | { kind: "tools"; items: ToolStep[] };
 
 /** Aufeinanderfolgende Arbeitsschritte zu einer Gruppe zusammenfassen. */
 function rows(items: ChatItem[]): Row[] {
@@ -88,39 +79,6 @@ function rows(items: ChatItem[]): Row[] {
     } else out.push({ kind: "item", item: it });
   }
   return out;
-}
-
-function ToolGroup({ items }: { items: { name: string; detail: string }[] }) {
-  const [open, setOpen] = useState(false);
-  const shown = open ? items : items.slice(-3);
-  return (
-    <div className="chat-tools">
-      {items.length > 3 && (
-        <button className="chat-tools-more" onClick={() => setOpen((o) => !o)}>
-          {open ? "Weniger zeigen" : items.length === 4 ? "+ 1 weiterer Schritt" : `+ ${items.length - 3} weitere Schritte`}
-        </button>
-      )}
-      {shown.map((t, i) => (
-        <div key={i} className="chat-tool" title={t.detail}>
-          <span className="chat-tool-name">{toolLabel(t.name)}</span>
-          {t.detail && <span className="chat-tool-detail">{t.detail}</span>}
-          {/* Befehle kopierbar – nur ungekürzte (der Kern kürzt lange auf 300 Zeichen mit „…“) */}
-          {t.name === "Bash" && t.detail && !t.detail.endsWith("…") && (
-            <button
-              className="chat-tool-copy"
-              title="Befehl kopieren"
-              onClick={(e) => {
-                resetCopied();
-                copyText(t.detail, e.clientX, e.clientY);
-              }}
-            >
-              <Icon name="copy" size={11} />
-            </button>
-          )}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 export function ChatView({ session, onShowTerminal }: Props) {
@@ -143,6 +101,15 @@ export function ChatView({ session, onShowTerminal }: Props) {
   const histPos = useRef<number | null>(null);
   const draft = useRef("");
   const sent = useRef<string[]>([]);
+  /** Dateipfade aus dem Gespräch: existiert die Datei? (zum Anklicken) */
+  const known = useRef(new Map<string, boolean>());
+  const [knownRev, setKnownRev] = useState(0);
+  const lastCheck = useRef(0);
+  /** @-Dateisuche */
+  const [caret, setCaret] = useState(0);
+  const [atHits, setAtHits] = useState<string[]>([]);
+  const [atSel, setAtSel] = useState(0);
+  const [atOff, setAtOff] = useState(false);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -184,6 +151,41 @@ export function ChatView({ session, onShowTerminal }: Props) {
 
   // Gesendete Nachricht ist im Gespräch angekommen: Platzhalter weg
   const items = data?.items ?? [];
+
+  // Dateipfade in Antworten und Arbeitsschritten prüfen (je Pfad einmal), damit sie anklickbar werden
+  useEffect(() => {
+    const want = new Set<string>();
+    for (const it of items) {
+      if (it.kind === "assistant" || it.kind === "plan") pathCandidates(it.text).forEach((p) => want.add(p));
+      else if (it.kind === "tool" && FILE_TOOLS.has(it.name) && it.detail) want.add(it.detail);
+    }
+    // Neue Pfade sofort; nicht gefundene höchstens alle 10 s erneut (Claude nennt Dateien oft, bevor es sie anlegt)
+    const recheck = Date.now() - lastCheck.current > 10_000;
+    const todo = [...want].filter((p) => !known.current.has(p) || (recheck && !known.current.get(p))).slice(0, 200);
+    if (recheck) lastCheck.current = Date.now();
+    if (!todo.length) return;
+    todo.forEach((p) => known.current.set(p, false)); // nicht doppelt fragen
+    api
+      .filesExist(id, todo)
+      .then((r) => {
+        todo.forEach((p, i) => known.current.set(p, !!r[i]));
+        if (r.some(Boolean)) setKnownRev((v) => v + 1);
+      })
+      .catch(() => {});
+    // Speicher begrenzen
+    if (known.current.size > 2000) known.current.clear();
+  }, [items, id]);
+
+  const fileLinks = useMemo<FileLinks>(
+    () => ({
+      exists: (p) => known.current.get(p) === true,
+      open: (p, line) => {
+        api.openInEditor(id, p, line).catch((e) => setSendError(String(e)));
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [id, knownRev],
+  );
   useEffect(() => {
     if (!pending) return;
     const last = [...items].reverse().find((i) => i.kind === "user");
@@ -228,6 +230,7 @@ export function ChatView({ session, onShowTerminal }: Props) {
     requestAnimationFrame(() => {
       const el = inputRef.current;
       if (el) el.selectionStart = el.selectionEnd = v.length;
+      setCaret(v.length);
     });
   };
 
@@ -246,6 +249,8 @@ export function ChatView({ session, onShowTerminal }: Props) {
     setSendError(null);
     try {
       await api.chatSend(id, t);
+      // Befehle mit Auswahlmenü (z. B. /rewind, /model ohne Namen) gehen im Terminal weiter
+      if (INTERACTIVE.has(t)) onShowTerminal();
       setText("");
       setPending(t);
       histPos.current = null;
@@ -257,6 +262,59 @@ export function ChatView({ session, onShowTerminal }: Props) {
   };
 
   const key = (k: string) => api.writeSession(id, k).catch(() => {});
+
+  // Zurückspulen: Claude Code zeigt mit /rewind die Liste der Nachrichten (im Terminal) und fragt, ob auch
+  // der Code zurückgesetzt werden soll
+  const rewind = () => {
+    api
+      .chatSend(id, "/rewind")
+      .then(onShowTerminal)
+      .catch((e) => setSendError(String(e)));
+  };
+  const canRewind = running && session.status === "waiting";
+
+  // @-Dateisuche: Treffer laden, solange ein angefangener Verweis vor der Schreibmarke steht
+  const at = atOff ? null : atToken(text, caret);
+  const atQuery = at?.query ?? null;
+  useEffect(() => {
+    if (atQuery === null) {
+      setAtHits([]);
+      return;
+    }
+    let alive = true;
+    const t = window.setTimeout(() => {
+      api
+        .sessionFiles(id, atQuery)
+        .then((r) => {
+          if (alive) {
+            setAtHits(r);
+            setAtSel(0);
+          }
+        })
+        .catch(() => alive && setAtHits([]));
+    }, 120);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [atQuery, id]);
+  const atList = at ? atHits : [];
+
+  const pickFile = (path: string) => {
+    if (!at) return;
+    const ref = fileRef(path) + " ";
+    const v = text.slice(0, at.start) + ref + text.slice(caret);
+    const pos = at.start + ref.length;
+    setText(v);
+    setAtHits([]);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (el) {
+        el.selectionStart = el.selectionEnd = pos;
+        setCaret(pos);
+      }
+    });
+  };
 
   // Bild aus der Zwischenablage: als Datei ablegen, Pfad einfügen (wie im Terminal)
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
@@ -283,6 +341,7 @@ export function ChatView({ session, onShowTerminal }: Props) {
       onMouseDown={() => resetCopied()}
       onMouseUp={(e) => rootRef.current && copySelectionIn(rootRef.current, e.nativeEvent)}
     >
+      <FileLinkContext.Provider value={fileLinks}>
       <div className="chat-list" ref={listRef} onScroll={onScroll}>
         {data?.truncated && <div className="chat-note">Ältere Nachrichten stehen im Terminal.</div>}
         {error && <div className="chat-note error">Gespräch nicht lesbar: {error}</div>}
@@ -296,20 +355,31 @@ export function ChatView({ session, onShowTerminal }: Props) {
         {rows(items).map((r, i) =>
           r.kind === "tools" ? (
             <ToolGroup key={i} items={r.items} />
+          ) : r.item.kind === "thinking" ? (
+            <ThinkingRow key={i} text={r.item.text} />
           ) : r.item.kind === "user" ? (
             <div key={i} className="chat-msg user">
               <div className="chat-bubble">
                 {r.item.text}
-                <button
-                  className="chat-copy"
-                  title="Nachricht kopieren"
-                  onClick={(e) => {
-                    resetCopied();
-                    copyText((r.item as { text: string }).text, e.clientX, e.clientY);
-                  }}
-                >
-                  <Icon name="copy" size={12} />
-                </button>
+                <span className="chat-actions">
+                  {canRewind && (
+                    <button
+                      title="Zurückspulen: Gespräch (und auf Wunsch den Code) auf den Stand vor einer Nachricht zurücksetzen. Die Auswahl erscheint im Terminal."
+                      onClick={rewind}
+                    >
+                      <Icon name="undo" size={12} />
+                    </button>
+                  )}
+                  <button
+                    title="Nachricht kopieren"
+                    onClick={(e) => {
+                      resetCopied();
+                      copyText((r.item as { text: string }).text, e.clientX, e.clientY);
+                    }}
+                  >
+                    <Icon name="copy" size={12} />
+                  </button>
+                </span>
               </div>
             </div>
           ) : r.item.kind === "assistant" ? (
@@ -353,6 +423,7 @@ export function ChatView({ session, onShowTerminal }: Props) {
           </div>
         )}
       </div>
+      </FileLinkContext.Provider>
 
       {asking && (
         <AskPanel session={session} onShowTerminal={onShowTerminal} onKey={key} />
@@ -373,8 +444,11 @@ export function ChatView({ session, onShowTerminal }: Props) {
                   ? "Nachricht – kommt dran, sobald Claude fertig ist (Enter sendet, Umschalt+Enter neue Zeile)"
                   : `Nachricht an Claude (Enter sendet, Umschalt+Enter neue Zeile, Bilder mit ${shortcut("V")})`
           }
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onChange={(e) => {
             setText(e.target.value);
+            setCaret(e.target.selectionStart);
+            setAtOff(false);
             setSlashSel(0);
             if (!e.target.value.startsWith("/")) setSlashOff(false);
             histPos.current = null;
@@ -383,6 +457,25 @@ export function ChatView({ session, onShowTerminal }: Props) {
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             const el = e.currentTarget;
+            // Dateisuche (@)
+            if (atList.length) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const n = atList.length;
+                setAtSel((s) => (s + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                return;
+              }
+              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+                e.preventDefault();
+                pickFile(atList[Math.min(atSel, atList.length - 1)]);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setAtOff(true);
+                return;
+              }
+            }
             // Befehlsvorschläge
             if (slashList.length) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -442,6 +535,28 @@ export function ChatView({ session, onShowTerminal }: Props) {
             }
           }}
         />
+        {atList.length > 0 && (
+          <div className="chat-slash" role="listbox">
+            {atList.map((f, i) => {
+              const cut = f.lastIndexOf("/");
+              return (
+                <div
+                  key={f}
+                  role="option"
+                  aria-selected={i === atSel}
+                  className={i === atSel ? "active" : undefined}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    pickFile(f);
+                  }}
+                >
+                  <code>{f.slice(cut + 1)}</code>
+                  <span className="muted">{cut > 0 ? f.slice(0, cut) : ""}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {slashList.length > 0 && (
           <div className="chat-slash" role="listbox">
             {slashList.map((c, i) => (

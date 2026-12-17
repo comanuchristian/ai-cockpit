@@ -1122,6 +1122,38 @@ export default function App() {
             {tempButton}
           </div>
         )}
+        {active && !active.temporary && (() => {
+          // Reiter: alle Sitzungen des Projekts (wie mehrere Gespräche in VS Code), „+“ startet eine neue
+          const tabs = sessions.filter((s) => s.projectId === active.projectId && !s.temporary);
+          const project = nodes.find((n) => n.id === active.projectId);
+          return (
+            <div className="session-tabs" role="tablist">
+              {tabs.map((s) => (
+                <button
+                  key={s.id}
+                  role="tab"
+                  aria-selected={s.id === active.id}
+                  className={s.id === active.id ? "active" : undefined}
+                  title={`${s.title} · ${statusLabel(s)}`}
+                  onClick={() => setActiveSession(s.id)}
+                >
+                  <StatusDot s={s} />
+                  <span className="session-tab-title">{s.title}</span>
+                </button>
+              ))}
+              {project && (
+                <button
+                  className="session-tab-new"
+                  title="Neue Sitzung in diesem Projekt"
+                  disabled={drives[project.id]?.offline}
+                  onClick={() => startSession(project, "claude")}
+                >
+                  <Icon name="plus" size={12} />
+                </button>
+              )}
+            </div>
+          );
+        })()}
         <div className="terminals">
           {sessions.map((s) => (
             <SessionView key={s.id} session={s} visible={s.id === activeSession} mode={viewMode} setMode={setViewMode} />

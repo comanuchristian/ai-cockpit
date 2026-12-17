@@ -3,12 +3,48 @@
  * Zitate, Codeblöcke, Tabellen und im Text `Code`, **fett**, *kursiv*, Links.
  * Baut React-Elemente (kein innerHTML) – Text aus dem Gespräch kann so nie als HTML wirken.
  * Codeblöcke haben (wie in VS Code) eine Kopfzeile mit Sprache und Knopf „Kopieren“;
- * `Code` im Text kopiert ein einfacher Klick.
+ * `Code` im Text kopiert ein einfacher Klick. Dateipfade (als `Code` oder Link) öffnen per Klick im Editor,
+ * wenn die Datei im Arbeitsverzeichnis existiert (`FileLinks` über den Kontext, sonst nur Kopieren).
  */
-import { ReactNode, useState } from "react";
+import { createContext, ReactNode, useContext, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Icon } from "./Icons";
 import { copyText, resetCopied } from "./copy";
+
+/** Dateiverweise: welche Pfade existieren, und wie man sie öffnet (vom Chatfenster gesetzt) */
+export interface FileLinks {
+  exists: (path: string) => boolean;
+  open: (path: string, line: number | null) => void;
+}
+export const FileLinkContext = createContext<FileLinks | null>(null);
+
+/** „src/a.ts:12“, „src/a.ts:12-20“, „src/a.ts#L12“ → Pfad und Zeile; null, wenn es nicht nach Pfad aussieht. */
+export function parsePathRef(s: string): { path: string; line: number | null } | null {
+  const t = s.trim();
+  if (!t || t.length > 300 || /\s/.test(t) || /^[a-z]+:\/\//i.test(t)) return null;
+  const m = t.match(/^(.+?)(?::(\d+)(?:[-:]\d+)?|#L(\d+)(?:-L?\d+)?)?$/);
+  if (!m) return null;
+  const path = m[1];
+  // Pfad: enthält „/“ oder hat eine Dateiendung; keine Optionen wie „--watch“
+  if (path.startsWith("-") || !(/\//.test(path) || /\.[A-Za-z0-9]{1,8}$/.test(path))) return null;
+  if (!/^[\w@~.\/\\:-]+$/.test(path)) return null;
+  const line = m[2] ?? m[3];
+  return { path, line: line ? Number(line) : null };
+}
+
+/** Mögliche Dateipfade in einem Markdown-Text (`Code` und Links ohne http), zum Vorab-Prüfen. */
+export function pathCandidates(text: string): string[] {
+  const out = new Set<string>();
+  for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+    const r = parsePathRef(m[1]);
+    if (r) out.add(r.path);
+  }
+  for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const r = parsePathRef(decodeURI(m[1]));
+    if (r) out.add(r.path);
+  }
+  return [...out];
+}
 
 type Block =
   | { t: "code"; lang: string; text: string }
@@ -96,6 +132,7 @@ const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*|__[^_\n]+__)|(\*[^*\s][^*\n]*\*|_[^
 
 function link(href: string, label: ReactNode, key: number) {
   const ok = /^https?:\/\//.test(href);
+  if (!ok) return <FileLink key={key} href={href} label={label} />;
   return (
     <a
       key={key}
@@ -157,8 +194,55 @@ function CodeBlock({ lang, text }: { lang: string; text: string }) {
   );
 }
 
-/** `Code` im Text: ein Klick kopiert (Markieren eines Teils bleibt möglich) */
+/** Link auf eine Datei (z. B. [App.tsx](src/App.tsx#L12)): öffnet im Editor, wenn vorhanden */
+function FileLink({ href, label }: { href: string; label: ReactNode }) {
+  const files = useContext(FileLinkContext);
+  let ref: ReturnType<typeof parsePathRef> = null;
+  try {
+    ref = parsePathRef(decodeURI(href));
+  } catch {
+    ref = null;
+  }
+  if (!files || !ref || !files.exists(ref.path)) return <span title={href}>{label}</span>;
+  const r = ref;
+  return (
+    <a
+      href={href}
+      title={`Im Editor öffnen: ${href}`}
+      onClick={(e) => {
+        e.preventDefault();
+        files.open(r.path, r.line);
+      }}
+    >
+      {label}
+    </a>
+  );
+}
+
+/** `Code` im Text: ein Klick kopiert (Markieren eines Teils bleibt möglich). Vorhandene Dateien öffnen
+ *  stattdessen im Editor; ⌥-Klick (Alt) kopiert sie. */
 function InlineCode({ text }: { text: string }) {
+  const files = useContext(FileLinkContext);
+  const ref = files ? parsePathRef(text) : null;
+  if (files && ref && files.exists(ref.path)) {
+    const r = ref;
+    return (
+      <code
+        className="md-inline-copy md-file"
+        title="Im Editor öffnen (⌥-Klick kopiert)"
+        onClick={(e) => {
+          const sel = window.getSelection();
+          if (sel && !sel.isCollapsed) return;
+          if (e.altKey) {
+            resetCopied();
+            copyText(text, e.clientX, e.clientY);
+          } else files.open(r.path, r.line);
+        }}
+      >
+        {text}
+      </code>
+    );
+  }
   return (
     <code
       className="md-inline-copy"

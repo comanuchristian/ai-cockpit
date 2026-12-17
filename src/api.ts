@@ -44,9 +44,19 @@ export interface SessionInfo {
 export type ChatItem =
   | { kind: "user"; text: string }
   | { kind: "assistant"; text: string }
-  | { kind: "tool"; name: string; detail: string }
+  | { kind: "tool"; name: string; detail: string; diff?: ChatDiff }
+  | { kind: "thinking"; text: string }
   | { kind: "plan"; text: string }
   | { kind: "command"; text: string };
+
+/** Änderung einer Datei (Edit/Write), je Seite gekürzt */
+export interface ChatDiff {
+  file: string;
+  old: string;
+  new: string;
+  created: boolean;
+  truncated: boolean;
+}
 
 export interface ChatView {
   /** Stand der Gesprächsdatei; beim nächsten Abruf mitgeben */
@@ -292,6 +302,9 @@ export const api = {
   /** Chatfenster: Gespräch lesen (null = seit rev nichts Neues), Nachricht schicken, Rückfrage beantworten */
   sessionChat: (id: string, rev: number | null) => invoke<ChatView | null>("session_chat", { id, rev }),
   chatSend: (id: string, text: string) => invoke<void>("chat_send", { id, text }),
+  sessionFiles: (id: string, query: string) => invoke<string[]>("session_files", { id, query }),
+  filesExist: (id: string, paths: string[]) => invoke<boolean[]>("files_exist", { id, paths }),
+  openInEditor: (id: string, path: string, line: number | null) => invoke<void>("open_in_editor", { id, path, line }),
   chatAnswer: (id: string, questions: string[], answers: number[][]) =>
     invoke<string>("chat_answer", { id, questions, answers }),
   writeSession: (id: string, data: string) => invoke<void>("write_session", { id, data }),

@@ -135,6 +135,12 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .workspace-header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .workspace-empty { padding: 12px; }
 .workspace-header .spacer { flex: 1; }
+.session-tabs { display: flex; align-items: stretch; gap: 0; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--panel); overflow-x: auto; scrollbar-width: none; flex: none; }
+.session-tabs button { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; padding: 4px 10px; font-size: 12px; background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted); flex: none; }
+.session-tabs button:hover { color: var(--text); }
+.session-tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+.session-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-tab-new { padding: 4px 8px !important; }
 /* Sitzung umbenennen: Stift in der Kopfzeile (dezent) und Eingabefeld statt Titel */
 .workspace-header .rename-button { padding: 2px 5px; background: none; border-color: transparent; color: var(--muted); opacity: 0.6; }
 .workspace-header .rename-button:hover { opacity: 1; border-color: var(--line); }
@@ -444,6 +450,25 @@ h2 .h-text { color: var(--text); }
 .chat-tool-detail { font-family: Menlo, monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .chat-tool-copy { flex: none; padding: 0 4px; opacity: 0; background: none; border: none; color: var(--muted); }
 .chat-tool:hover .chat-tool-copy { opacity: .9; }
+.chat-actions { position: absolute; top: 4px; right: 4px; display: flex; gap: 2px; opacity: 0; }
+.chat-actions button { padding: 2px 4px; background: var(--panel); }
+.chat-bubble:hover .chat-actions { opacity: .85; }
+a.chat-tool-detail { color: var(--accent); cursor: pointer; }
+a.chat-tool-detail:hover { text-decoration: underline; }
+.chat-tool-diff { flex: none; font-size: 11px; padding: 0 6px; background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
+.chat-tool-diff:hover { color: var(--text); }
+.chat-diff { margin: 2px 0 6px 18px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--bg); }
+.chat-diff-head { font-size: 11px; padding: 2px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.chat-diff-add { color: var(--green); font-weight: 600; }
+.chat-diff-del { color: var(--red); font-weight: 600; }
+.chat-diff pre { margin: 0; padding: 4px 0; max-height: 360px; overflow: auto; font-family: Menlo, monospace; font-size: 11px; line-height: 1.45; }
+.chat-diff pre > div { white-space: pre; padding: 0 8px 0 0; min-width: max-content; }
+.chat-diff pre > div.add { background: color-mix(in srgb, var(--green) 16%, transparent); }
+.chat-diff pre > div.del { background: color-mix(in srgb, var(--red) 16%, transparent); }
+.chat-diff-sign { display: inline-block; width: 18px; text-align: center; color: var(--muted); user-select: none; }
+.chat-thinking button { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-style: italic; padding: 0 6px 0 14px; background: none; border: none; color: var(--muted); }
+.chat-thinking button:hover { color: var(--text); }
+.chat-thinking-text { margin: 4px 0 2px 18px; padding-left: 10px; border-left: 2px solid var(--line); font-size: 12px; color: var(--muted); white-space: pre-wrap; line-height: 1.5; }
 .chat-tools-more { align-self: flex-start; font-size: 11px; padding: 0 6px 0 18px; background: none; border: none; color: var(--muted); text-decoration: underline; }
 .chat-working { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 2px 6px; }
 .chat-working button { padding: 1px 8px; font-size: 11px; }
@@ -490,6 +515,7 @@ h2 .h-text { color: var(--text); }
 .md-code-copy { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 1px 6px; background: none; border: none; color: var(--muted); }
 .md-code-copy:hover { color: var(--text); }
 .md code.md-inline-copy { cursor: pointer; }
+.md code.md-file { color: var(--accent); }
 .md code.md-inline-copy:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .md pre code { background: none; padding: 0; white-space: pre; }
 .md blockquote { border-left: 3px solid var(--line); padding-left: 10px; color: var(--muted); }
