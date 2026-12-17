@@ -3,9 +3,12 @@
  * Liest Claudes Gesprächsdatei über den Kern (`session_chat`, nur Neues seit dem letzten Stand) und schreibt
  * in dieselbe Sitzung wie das Terminal (`chat_send`). Rückfragen und Erlaubnisse lassen sich per Knopf
  * beantworten; alles andere geht weiter im Terminal (Umschalter oben).
+ * Bedienung angelehnt an Claude in VS Code: Kopieren an Code und Befehlen, ↑/↓ frühere Nachrichten,
+ * „/“ schlägt Befehle vor, Esc stoppt, Umschalt+Tab wechselt den Modus, Büroklammer hängt Dateien an (@Pfad).
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { api, bytesToB64, ChatItem, ChatView as ChatData, SessionInfo } from "./api";
 import { Icon } from "./Icons";
 import { Markdown } from "./Markdown";
@@ -42,6 +45,36 @@ function toolLabel(name: string): string {
   return name;
 }
 
+/** Vorschläge beim Tippen von „/“ (nur Befehle, die ohne Auswahlmenü im Terminal auskommen) */
+const SLASH: { cmd: string; text: string }[] = [
+  { cmd: "/compact", text: "Gespräch zusammenfassen – spart Kontext (optional mit Hinweis, was wichtig ist)" },
+  { cmd: "/clear", text: "Neues Gespräch beginnen, Verlauf leeren" },
+  { cmd: "/context", text: "Zeigen, wie voll der Kontext ist" },
+  { cmd: "/review", text: "Änderungen prüfen lassen (Code-Review)" },
+  { cmd: "/security-review", text: "Änderungen auf Sicherheitslücken prüfen" },
+  { cmd: "/init", text: "CLAUDE.md mit Projekt-Hinweisen anlegen" },
+  ...MODELS.filter((m) => m.value).map((m) => ({ cmd: `/model ${m.value}`, text: `Modell wechseln: ${m.label}` })),
+];
+
+/** Tastenkürzel (Hilfe-Knopf unten rechts) */
+const SHORTCUTS: [string, string][] = [
+  ["Enter", "Senden"],
+  ["Umschalt+Enter", "Neue Zeile"],
+  ["↑ / ↓", "Frühere Nachrichten zurückholen (im leeren Feld bzw. am Anfang/Ende)"],
+  ["/", "Befehle vorschlagen (Tab oder Enter übernimmt)"],
+  ["Esc", "Claude stoppen (wie im Terminal)"],
+  ["Umschalt+Tab", "Modus wechseln (Standard → Änderungen annehmen → Planmodus …)"],
+  [shortcut("V"), "Bild aus der Zwischenablage einfügen"],
+  ["Büroklammer", "Datei anhängen – Claude bekommt sie als @Pfad"],
+  ["Klick auf `Code`", "Kopiert das Wort/den Befehl; Codeblöcke haben „Kopieren“"],
+  ["Markieren", "Kopiert sofort"],
+];
+
+/** Pfad als Dateiverweis für Claude (@Pfad; mit Leerzeichen in Anführungszeichen) */
+function fileRef(path: string): string {
+  return /\s/.test(path) ? `@"${path}"` : `@${path}`;
+}
+
 type Row = { kind: "item"; item: ChatItem } | { kind: "tools"; items: { name: string; detail: string }[] };
 
 /** Aufeinanderfolgende Arbeitsschritte zu einer Gruppe zusammenfassen. */
@@ -71,6 +104,19 @@ function ToolGroup({ items }: { items: { name: string; detail: string }[] }) {
         <div key={i} className="chat-tool" title={t.detail}>
           <span className="chat-tool-name">{toolLabel(t.name)}</span>
           {t.detail && <span className="chat-tool-detail">{t.detail}</span>}
+          {/* Befehle kopierbar – nur ungekürzte (der Kern kürzt lange auf 300 Zeichen mit „…“) */}
+          {t.name === "Bash" && t.detail && !t.detail.endsWith("…") && (
+            <button
+              className="chat-tool-copy"
+              title="Befehl kopieren"
+              onClick={(e) => {
+                resetCopied();
+                copyText(t.detail, e.clientX, e.clientY);
+              }}
+            >
+              <Icon name="copy" size={11} />
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -90,6 +136,17 @@ export function ChatView({ session, onShowTerminal }: Props) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
   const loading = useRef(false);
+  const [slashSel, setSlashSel] = useState(0);
+  const [slashOff, setSlashOff] = useState(false);
+  const [help, setHelp] = useState(false);
+  /** Blättern in früheren Nachrichten: Stelle (null = neue Nachricht) und der Entwurf davor */
+  const histPos = useRef<number | null>(null);
+  const draft = useRef("");
+  const sent = useRef<string[]>([]);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [id]);
 
   // Gespräch laden: beim Öffnen, bei Statuswechseln und regelmäßig (der Kern liest nur, was neu ist)
   useEffect(() => {
@@ -152,6 +209,37 @@ export function ChatView({ session, onShowTerminal }: Props) {
   const asking = session.status === "needs_input";
   const canSend = running && !asking;
 
+  // Frühere Nachrichten: aus dem Gespräch, dazu eben Gesendetes, das dort noch nicht steht (höchstens 100)
+  const history = (() => {
+    const h: string[] = [];
+    for (const it of items) if (it.kind === "user" && it.text.trim() && h[h.length - 1] !== it.text) h.push(it.text);
+    for (const t of sent.current) if (!h.includes(t)) h.push(t);
+    return h.slice(-100);
+  })();
+
+  const slashOpen = !slashOff && /^\/[\w-]*( [\w.-]*)?$/.test(text) && !text.includes("\n");
+  const slashList = slashOpen ? SLASH.filter((c) => c.cmd.startsWith(text) && c.cmd !== text.trimEnd()) : [];
+
+  /** Feld setzen, Schreibmarke ans Ende; `fromHistory`: keine Befehlsvorschläge (↑/↓ blättert weiter) */
+  const setInput = (v: string, fromHistory = false) => {
+    setText(v);
+    setSlashOff(fromHistory);
+    setSlashSel(0);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (el) el.selectionStart = el.selectionEnd = v.length;
+    });
+  };
+
+  const attach = async () => {
+    const picked = await openDialog({ multiple: true, title: "Dateien für Claude anhängen" }).catch(() => null);
+    const paths = picked == null ? [] : Array.isArray(picked) ? picked : [picked];
+    if (!paths.length) return;
+    const refs = paths.map(fileRef).join(" ");
+    setInput((text && !text.endsWith(" ") ? text + " " : text) + refs + " ");
+    inputRef.current?.focus();
+  };
+
   const send = async () => {
     const t = text.trim();
     if (!t || !canSend) return;
@@ -160,6 +248,8 @@ export function ChatView({ session, onShowTerminal }: Props) {
       await api.chatSend(id, t);
       setText("");
       setPending(t);
+      histPos.current = null;
+      sent.current = [...sent.current.filter((x) => x !== t), t].slice(-20);
       stick.current = true;
     } catch (e) {
       setSendError(String(e));
@@ -208,7 +298,19 @@ export function ChatView({ session, onShowTerminal }: Props) {
             <ToolGroup key={i} items={r.items} />
           ) : r.item.kind === "user" ? (
             <div key={i} className="chat-msg user">
-              <div className="chat-bubble">{r.item.text}</div>
+              <div className="chat-bubble">
+                {r.item.text}
+                <button
+                  className="chat-copy"
+                  title="Nachricht kopieren"
+                  onClick={(e) => {
+                    resetCopied();
+                    copyText((r.item as { text: string }).text, e.clientX, e.clientY);
+                  }}
+                >
+                  <Icon name="copy" size={12} />
+                </button>
+              </div>
             </div>
           ) : r.item.kind === "assistant" ? (
             <div key={i} className="chat-msg assistant">
@@ -217,7 +319,10 @@ export function ChatView({ session, onShowTerminal }: Props) {
                 <button
                   className="chat-copy"
                   title="Antwort kopieren"
-                  onClick={(e) => copyText((r.item as { text: string }).text, e.clientX, e.clientY)}
+                  onClick={(e) => {
+                    resetCopied();
+                    copyText((r.item as { text: string }).text, e.clientX, e.clientY);
+                  }}
                 >
                   <Icon name="copy" size={12} />
                 </button>
@@ -268,15 +373,97 @@ export function ChatView({ session, onShowTerminal }: Props) {
                   ? "Nachricht – kommt dran, sobald Claude fertig ist (Enter sendet, Umschalt+Enter neue Zeile)"
                   : `Nachricht an Claude (Enter sendet, Umschalt+Enter neue Zeile, Bilder mit ${shortcut("V")})`
           }
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setSlashSel(0);
+            if (!e.target.value.startsWith("/")) setSlashOff(false);
+            histPos.current = null;
+          }}
           onPaste={onPaste}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (e.nativeEvent.isComposing) return;
+            const el = e.currentTarget;
+            // Befehlsvorschläge
+            if (slashList.length) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const n = slashList.length;
+                setSlashSel((s) => (s + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                return;
+              }
+              if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
+                e.preventDefault();
+                setInput(slashList[Math.min(slashSel, slashList.length - 1)].cmd + " ");
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setSlashOff(true);
+                return;
+              }
+            }
+            if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               send();
+              return;
+            }
+            if (e.key === "Escape" && session.status === "working") {
+              e.preventDefault();
+              key("\x1b");
+              return;
+            }
+            if (e.key === "Tab" && e.shiftKey && running && !asking) {
+              e.preventDefault();
+              key("\x1b[Z");
+              return;
+            }
+            // ↑ am Anfang des Felds: frühere Nachricht; ↓ am Ende: wieder neuere
+            const noSel = el.selectionStart === el.selectionEnd;
+            if (e.key === "ArrowUp" && noSel && el.selectionStart === 0 && history.length) {
+              const pos = histPos.current === null ? history.length : histPos.current;
+              if (pos === 0) return;
+              e.preventDefault();
+              if (histPos.current === null) draft.current = text;
+              histPos.current = pos - 1;
+              setInput(history[pos - 1], true);
+              requestAnimationFrame(() => el.setSelectionRange(0, 0));
+              return;
+            }
+            if (e.key === "ArrowDown" && noSel && el.selectionEnd === text.length && histPos.current !== null) {
+              e.preventDefault();
+              const pos = histPos.current + 1;
+              if (pos >= history.length) {
+                histPos.current = null;
+                setInput(draft.current, true);
+              } else {
+                histPos.current = pos;
+                setInput(history[pos], true);
+              }
             }
           }}
         />
+        {slashList.length > 0 && (
+          <div className="chat-slash" role="listbox">
+            {slashList.map((c, i) => (
+              <div
+                key={c.cmd}
+                role="option"
+                aria-selected={i === slashSel}
+                className={i === slashSel ? "active" : undefined}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setInput(c.cmd + " ");
+                }}
+              >
+                <code>{c.cmd}</code>
+                <span className="muted">{c.text}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <button className="chat-attach" title="Datei anhängen (Claude bekommt sie als @Pfad)" disabled={!running} onClick={attach}>
+          <Icon name="paperclip" />
+        </button>
         <button className="primary chat-send" title="Senden (Enter)" disabled={!canSend || !text.trim()} onClick={send}>
           <Icon name="send" />
         </button>
@@ -312,7 +499,24 @@ export function ChatView({ session, onShowTerminal }: Props) {
         )}
         <span className="spacer" />
         {sendError && <span className="chat-send-error">{sendError}</span>}
+        <button
+          className={"link-button chat-help-toggle" + (help ? " active" : "")}
+          title="Tastenkürzel"
+          onClick={() => setHelp((h) => !h)}
+        >
+          <Icon name="keyboard" size={13} />
+        </button>
       </div>
+      {help && (
+        <div className="chat-help" onClick={() => setHelp(false)}>
+          {SHORTCUTS.map(([k, t]) => (
+            <div key={k}>
+              <kbd>{k}</kbd>
+              <span>{t}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

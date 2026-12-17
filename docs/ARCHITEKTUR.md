@@ -306,6 +306,12 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   kein HTML), Links öffnen im Standardbrowser.
 - **Markieren = kopieren** (`copy.ts`): Chat per `mouseup` und `getSelection` (nicht in Eingabefeldern), Terminal per
   `term.getSelection()` beim Loslassen der Maus.
+- **Kopieren per Klick:** Codeblöcke (`CodeBlock` in `Markdown.tsx`, Kopfzeile mit Sprache), `Code` im Text
+  (`InlineCode`, nur ohne Markierung), Nachrichten, Bash-Befehle der Arbeitsschritte (nur ungekürzte – `tool_detail`
+  macht eine Zeile daraus und kürzt auf 300 Zeichen mit „…“).
+- **Eingabe** (`ChatView.tsx`, nur Oberfläche): ↑/↓-Verlauf aus den `user`-Einträgen plus eben Gesendetem (≤ 100);
+  „/“-Vorschläge aus `SLASH` (nur Befehle ohne Auswahlmenü); Esc → `\x1b`, Umschalt+Tab → `\x1b[Z` an die PTY;
+  Büroklammer → Dateidialog, fügt `@Pfad` ein.
 
 ## Modell und Modus beim Start
 
