@@ -484,6 +484,16 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
       vorausgewählten ersten Möglichkeit) und „Ablehnen“ (Esc) bei Erlaubnis- und Plan-Abfragen; Anzeige des Modus nach
       „wechseln“ (Claude schreibt den neuen Modus erst mit der nächsten Nachricht in die Datei).
 - [x] **Markieren = kopieren** (16.12.): im Chat und im Terminal; kurze Bestätigung „Kopiert“. Nicht in Eingabefeldern.
+- [x] **Chatfenster wie in VS Code** (17.12.): Antworten als Fließtext, eigene Nachrichten als Kasten, Arbeitsschritte
+      als Punktliste, Inhalt mittig begrenzt. Kopieren per Klick: Codeblöcke (Kopfzeile mit Sprache + „Kopieren“),
+      `Code` im Text, Nachrichten, Bash-Befehle der Arbeitsschritte. Kürzel nach VS-Code-Vorbild: ↑/↓ frühere
+      Nachrichten, „/“-Befehlsvorschläge, Esc stoppt, Umschalt+Tab Modus, Büroklammer hängt Dateien als `@Pfad` an;
+      Übersicht über das Tastatur-Symbol. Geprüft: `tsc`, `vite build`, Ansicht im Browser mit nachgebildetem Kern.
+      **Offen:** Eingabe-Kürzel in der echten App ausprobieren (Esc/Umschalt+Tab gehen an die PTY).
+- [ ] Weitere Ideen aus Claude in VS Code (noch nicht umgesetzt): `@`-Dateisuche beim Tippen (unscharfe Suche im
+      Projekt), Dateipfade in Antworten anklickbar (im Editor öffnen), Änderungen als Diff ansehen, Zurückspulen auf
+      einen früheren Stand (Checkpoints, in Claude Code `/rewind` bzw. zweimal Esc), mehrere Gespräche als Reiter,
+      Denkschritte (Thinking) aufklappbar.
 - [x] **Modell und Modus beim Start** (16.12.): freiwillig (Standard übergibt nichts), neben „Sitzung starten“, im
       Formular „+ Aufgabe“ und in der Aufgabe; alle Modi von Claude Code (Plan, Jede Änderung fragen, Änderungen
       annehmen, Automatisch, Ohne Rückfragen). Bleibt beim Fortsetzen nach Neustart erhalten.

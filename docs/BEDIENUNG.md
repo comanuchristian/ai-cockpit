@@ -74,9 +74,9 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   fragen*, *Änderungen annehmen* (Dateien ohne Rückfrage), *Automatisch* und *Ohne Rückfragen* (nur in sicherer
   Umgebung). „Standard“ lässt alles, wie es in Claude Code eingestellt ist. Die Wahl gilt auch nach einem Neustart
   der App für diese Sitzung. Bei Kanban-Aufgaben stehen dieselben Listen im Formular „+ Aufgabe“ und in der Aufgabe.
-- **Chat oder Terminal:** Claude-Sitzungen erscheinen als **Chat** – deine Nachrichten rechts, Claudes Antworten
-  links (mit Überschriften, Listen, Tabellen und Code), Arbeitsschritte als kleine graue Zeilen („Befehl npm test“,
-  „Ändert src/…“; mehr als drei klappen zusammen). Unten schreibst du: **Enter** sendet, **Umschalt+Enter** macht eine
+- **Chat oder Terminal:** Claude-Sitzungen erscheinen als **Chat**, ähnlich wie Claude in VS Code – deine Nachrichten
+  als Kasten, Claudes Antworten als Text darunter (mit Überschriften, Listen, Tabellen und Code), Arbeitsschritte als
+  kleine Punktzeilen („Befehl npm test“, „Ändert src/…“; mehr als drei klappen zusammen). Unten schreibst du: **Enter** sendet, **Umschalt+Enter** macht eine
   neue Zeile, Bilder fügst du mit ⌘V ein. Während Claude arbeitet, kommt deine Nachricht dran, sobald Claude fertig ist;
   **Stopp** bricht ab (wie Esc). **Rückfragen** mit Auswahl beantwortest du per Knopf, **Erlaubnisse** mit
   „Erlauben“/„Ablehnen“ (bei einem Plan „Plan umsetzen“/„Weiter planen“). Unten stehen Modell und Modus; „wechseln“
@@ -85,8 +85,14 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Antworten auf Rückfragen, Menüs von Claude Code). Die Wahl gilt für alle Sitzungen und bleibt gespeichert. Sehr alte
   Nachrichten langer Gespräche zeigt der Chat nicht (Hinweis oben), sie stehen im Terminal.
 - **Markieren = kopieren:** Text, den du im Chat oder im Terminal mit der Maus markierst, liegt sofort in der
-  Zwischenablage (kurz erscheint „Kopiert“). In Eingabefeldern gilt das nicht. Jede Antwort hat außerdem oben rechts
-  einen Knopf zum Kopieren.
+  Zwischenablage (kurz erscheint „Kopiert“). In Eingabefeldern gilt das nicht. Jede Nachricht hat außerdem oben rechts
+  einen Knopf zum Kopieren, **Codeblöcke** einen Knopf „Kopieren“ in ihrer Kopfzeile, **Befehle** in den
+  Arbeitsschritten ein Kopier-Symbol (beim Überfahren), und ein **Klick auf `Code` im Text** kopiert genau dieses
+  Wort bzw. diesen Befehl.
+- **Kürzel im Chat** (Tastatur-Symbol unten rechts zeigt sie): **↑/↓** holt frühere Nachrichten zurück (im leeren
+  Feld bzw. mit der Schreibmarke am Anfang), **/** schlägt Befehle vor (`/compact`, `/clear`, `/context`, `/review`,
+  `/model …`; Tab oder Enter übernimmt), **Esc** stoppt Claude, **Umschalt+Tab** wechselt den Modus. Die
+  **Büroklammer** hängt Dateien an: Claude bekommt sie als `@Pfad` und liest sie.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt
   gewählte Sitzung (sonst die erste); hat das Projekt keine Sitzung, bleibt die bisherige stehen. Ein Rechtsklick (Menü) wechselt die Sitzung nicht. Das Pfeil-Symbol (↗) öffnet sie in einem eigenen Fenster (z. B. zweiter Monitor).
 - **Bilder einfügen:** Ein Bild in der Zwischenablage (z. B. Bildschirmfoto mit ⌘⇧⌃4) mit **⌘V** (Windows: **Strg+V**)

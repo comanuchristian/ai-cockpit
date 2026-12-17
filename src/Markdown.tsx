@@ -2,9 +2,13 @@
  * Kleine Markdown-Anzeige für Claudes Antworten im Chatfenster: Überschriften, Absätze, Listen,
  * Zitate, Codeblöcke, Tabellen und im Text `Code`, **fett**, *kursiv*, Links.
  * Baut React-Elemente (kein innerHTML) – Text aus dem Gespräch kann so nie als HTML wirken.
+ * Codeblöcke haben (wie in VS Code) eine Kopfzeile mit Sprache und Knopf „Kopieren“;
+ * `Code` im Text kopiert ein einfacher Klick.
  */
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { Icon } from "./Icons";
+import { copyText, resetCopied } from "./copy";
 
 type Block =
   | { t: "code"; lang: string; text: string }
@@ -107,6 +111,71 @@ function link(href: string, label: ReactNode, key: number) {
   );
 }
 
+/** Sprache des Codeblocks lesbar; Befehle erkennt man an sh/bash/zsh … */
+const LANG_LABEL: Record<string, string> = {
+  sh: "Befehl",
+  bash: "Befehl",
+  zsh: "Befehl",
+  shell: "Befehl",
+  console: "Befehl",
+  powershell: "PowerShell",
+  ps1: "PowerShell",
+  ts: "TypeScript",
+  tsx: "TypeScript",
+  js: "JavaScript",
+  jsx: "JavaScript",
+  rs: "Rust",
+  py: "Python",
+  cs: "C#",
+};
+
+/** Codeblock mit Kopfzeile (Sprache, Kopieren) wie in VS Code */
+function CodeBlock({ lang, text }: { lang: string; text: string }) {
+  const [done, setDone] = useState(false);
+  const label = LANG_LABEL[lang.toLowerCase()] ?? (lang || "Code");
+  return (
+    <div className="md-code">
+      <div className="md-code-head">
+        <span>{label}</span>
+        <button
+          className="md-code-copy"
+          title="Code kopieren"
+          onClick={(e) => {
+            resetCopied();
+            copyText(text, e.clientX, e.clientY);
+            setDone(true);
+            window.setTimeout(() => setDone(false), 1200);
+          }}
+        >
+          <Icon name={done ? "check" : "copy"} size={12} /> {done ? "Kopiert" : "Kopieren"}
+        </button>
+      </div>
+      <pre data-lang={lang || undefined}>
+        <code>{text}</code>
+      </pre>
+    </div>
+  );
+}
+
+/** `Code` im Text: ein Klick kopiert (Markieren eines Teils bleibt möglich) */
+function InlineCode({ text }: { text: string }) {
+  return (
+    <code
+      className="md-inline-copy"
+      title="Klicken zum Kopieren"
+      onClick={(e) => {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed) return; // markiert – das kopiert schon „Markieren = kopieren“
+        if ((e.target as HTMLElement).closest("a")) return; // Teil eines Links: der Link öffnet
+        resetCopied();
+        copyText(text, e.clientX, e.clientY);
+      }}
+    >
+      {text}
+    </code>
+  );
+}
+
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
@@ -115,7 +184,7 @@ function inline(text: string): ReactNode[] {
     const at = m.index ?? 0;
     if (at > last) out.push(text.slice(last, at));
     const s = m[0];
-    if (m[1]) out.push(<code key={k++}>{s.slice(1, -1)}</code>);
+    if (m[1]) out.push(<InlineCode key={k++} text={s.slice(1, -1)} />);
     else if (m[2]) out.push(<strong key={k++}>{inline(s.slice(2, -2))}</strong>);
     else if (m[3]) out.push(<em key={k++}>{inline(s.slice(1, -1))}</em>);
     else if (m[4]) {
@@ -137,11 +206,7 @@ export function Markdown({ text }: { text: string }) {
       {blocks(text).map((b, i) => {
         switch (b.t) {
           case "code":
-            return (
-              <pre key={i} data-lang={b.lang || undefined}>
-                <code>{b.text}</code>
-              </pre>
-            );
+            return <CodeBlock key={i} lang={b.lang} text={b.text} />;
           case "h": {
             const H = `h${Math.min(b.level + 2, 6)}` as "h3";
             return <H key={i}>{inline(b.text)}</H>;
