@@ -226,6 +226,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Release **0.1.11** (17.12.): Animationen (Telio-Stil) und Vollbild-Korrektur; Tag `v0.1.11`, danach
       `scripts/release.sh --upload`. 0.1.10 wurde nur als GitHub-Release gebaut, nicht auf comanu.de geladen (0.1.11
       folgte direkt; das Popup zeigt beim Sprung von 0.1.9 beide Versionen).
+- [x] **Spracheingabe** (18.12.): Mikrofon-Knopf im Chat (⌘⇧M) und bei Aufgaben, Erkennung offline mit Whisper
+      (whisper.cpp über `whisper-rs`, Aufnahme mit `cpal`), Modelle bei Bedarf laden, Einstellungen „Spracheingabe“.
+      Am Remotedesktop über durchgereichtes Mikrofon. Geprüft: `cargo test` mit und ohne Feature, echte Erkennung
+      (`whisper_echt`: deutscher Satz per `say`, Modell base, 0,5 s), Intel-Teil der Mac-App baut, WebKit-Test des
+      Ablaufs mit nachgestelltem Kern. **Offen:** echte Mikrofon-Aufnahme in der App (Mac und Windows/Remotedesktop),
+      Windows-Build mit whisper.cpp (erst im Release-Workflow), Mikrofon-Erlaubnis nach Updates aus dem Quellcode.
 - [x] **Aufgabe mit Skill starten** (18.12.): „Skill“ bei „+ Aufgabe“ und in der offenen Aufgabe; Startnachricht
       beginnt mit `/<skill>`. Geprüft: `cargo test` (Namensprüfung), WebKit-Test mit Beispieldaten (Auswahl,
       Anzeige auf der Karte), echter Claude-Start mit `/context` als Startnachricht führt den Befehl aus.

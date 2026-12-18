@@ -10,6 +10,7 @@ import { findTicketNumber, TicketPicker, ticketDescription, ticketTitle } from "
 import { Icon } from "./Icons";
 import { ProcessBar, ProcessChips, processLabel, useSessionBrowsers, useSessionProcesses } from "./SessionProcesses";
 import { SkillsDialog } from "./SkillsDialog";
+import { DictateButton, insertText, useDictation } from "./voice";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 
 type Column = "open" | "working" | "question" | "review" | "done";
@@ -771,6 +772,16 @@ function NewTask(p: {
   const [model, setModel] = useState("");
   const [mode, setMode] = useState("");
   const [skill, setSkill] = useState("");
+  // Spracheingabe: ohne Titel wird der erste Satz zum Titel, der Rest zu Details; sonst kommt alles zu den Details
+  const dictation = useDictation((t) => {
+    if (!title.trim()) {
+      const m = t.match(/^(.{8,120}?[.!?])\s+(.+)$/s);
+      if (m && t.length > 100) {
+        setTitle(m[1].replace(/[.]$/, ""));
+        setDesc((d) => insertText(d, null, m[2]));
+      } else setTitle(t.replace(/[.]$/, ""));
+    } else setDesc((d) => insertText(d, null, t));
+  });
   const [checking, setChecking] = useState(false);
   // projectfacts-Ticket als Vorlage: nur sichtbar, wenn der Gerätezugang eingerichtet ist
   const [pfReady, setPfReady] = useState(false);
@@ -872,6 +883,7 @@ function NewTask(p: {
       />
       <TaskImageStrip text={desc} onRemove={(path) => setDesc((d) => removeImage(d, path))} />
       <div className="kanban-new-opts">
+        <DictateButton d={dictation} className="skill-choice-add" hint="ohne Titel wird der erste Satz zum Titel" />
         <SkillChoice projectId={p.projectId ?? projectId} skill={skill} onChange={setSkill} />
         <ModelModePicker
           model={model}
@@ -908,6 +920,7 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
   const [model, setModel] = useState(task.model ?? "");
   const [mode, setMode] = useState(task.mode ?? "");
   const [skill, setSkill] = useState(task.skill ?? "");
+  const dictation = useDictation((t) => setDesc((d) => insertText(d, null, t)));
   const dirty =
     title !== task.title ||
     desc !== task.description ||
@@ -936,6 +949,7 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
       />
       <TaskImageStrip text={desc} onRemove={(path) => setDesc((d) => removeImage(d, path))} />
       <div className="actions">
+        <DictateButton d={dictation} hint="an die Beschreibung anhängen" />
         {task.state === "open" && <SkillChoice projectId={task.projectId} skill={skill} onChange={setSkill} />}
         <ModelModePicker
           model={model}

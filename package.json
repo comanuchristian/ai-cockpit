@@ -8,9 +8,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "app:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
-    "app:build": "tauri build --bundles app",
-    "app:build:windows": "tauri build --bundles nsis"
+    "app:dev": "node scripts/tauri-voice.mjs dev --config src-tauri/tauri.dev.conf.json",
+    "app:build": "node scripts/tauri-voice.mjs build --bundles app",
+    "app:build:windows": "node scripts/tauri-voice.mjs build --bundles nsis"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

@@ -45,7 +45,8 @@ echo "◆ AI-Cockpit $VERSION"
 
 rustup target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null
 npm ci --no-audit --no-fund
-npm run tauri -- build --bundles app --target universal-apple-darwin
+command -v cmake >/dev/null || { echo "✗ cmake fehlt (Spracheingabe): brew install cmake"; exit 1; }
+npm run tauri -- build --bundles app --target universal-apple-darwin --features voice
 
 APP="$ROOT/src-tauri/target/universal-apple-darwin/release/bundle/macos/AI-Cockpit.app"
 [ -d "$APP" ] || { echo "✗ $APP fehlt"; exit 1; }

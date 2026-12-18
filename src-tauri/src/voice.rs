@@ -1,0 +1,582 @@
+//! Spracheingabe: Mikrofon aufnehmen und offline mit Whisper (whisper.cpp) in Text umwandeln.
+//!
+//! - Aufnahme (`cpal`) in einem eigenen Thread vom Standard-Eingabegerät. Am Remotedesktop ist das das
+//!   durchgereichte Mikrofon des eigenen Rechners. Mono, höchstens `MAX_SECS` Sekunden.
+//! - Erkennung erst nach dem Stopp: Modell laden, erkennen, Modell wieder freigeben – der Speicher
+//!   (je nach Modell 0,3–1 GB) ist nur während der Erkennung belegt.
+//! - Modelle lädt die App bei Bedarf von Hugging Face (`ggerganov/whisper.cpp`) nach
+//!   `<App-Daten>/whisper/`, geprüft per SHA-256.
+//!
+//! Gebaut wird das nur mit dem Cargo-Feature `voice` (whisper.cpp braucht cmake). Ohne meldet
+//! `voice_state` `available: false`, und die Oberfläche blendet die Spracheingabe aus.
+
+use serde::Serialize;
+use std::path::PathBuf;
+use tauri::{AppHandle, Manager};
+
+/// Längste Aufnahme (danach endet sie von selbst): 5 Minuten ≈ 19 MB bei 16 kHz.
+#[cfg_attr(not(feature = "voice"), allow(dead_code))]
+const MAX_SECS: usize = 300;
+
+/// Whisper-Modelle zur Auswahl: Kennung, Datei, Anzeige, Bytes, SHA-256.
+struct Model {
+    id: &'static str,
+    file: &'static str,
+    label: &'static str,
+    hint: &'static str,
+    bytes: u64,
+    sha256: &'static str,
+}
+
+const MODELS: &[Model] = &[
+    Model {
+        id: "base",
+        file: "ggml-base.bin",
+        label: "Klein (schnell)",
+        hint: "Für langsame Rechner; macht bei Deutsch öfter Fehler.",
+        bytes: 147_951_465,
+        sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+    },
+    Model {
+        id: "small",
+        file: "ggml-small.bin",
+        label: "Mittel (empfohlen)",
+        hint: "Gute Erkennung bei kurzer Wartezeit.",
+        bytes: 487_601_967,
+        sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+    },
+    Model {
+        id: "turbo",
+        file: "ggml-large-v3-turbo-q5_0.bin",
+        label: "Groß (beste Erkennung)",
+        hint: "Am genauesten, braucht aber mehr Rechenzeit (schnelle Rechner).",
+        bytes: 574_041_195,
+        sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+    },
+];
+
+fn model(id: &str) -> Result<&'static Model, String> {
+    MODELS.iter().find(|m| m.id == id).ok_or_else(|| format!("Unbekanntes Sprachmodell „{id}“."))
+}
+
+fn models_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("whisper"))
+}
+
+fn model_path(app: &AppHandle, m: &Model) -> Result<PathBuf, String> {
+    Ok(models_dir(app)?.join(m.file))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelInfo {
+    id: &'static str,
+    label: &'static str,
+    hint: &'static str,
+    /// Größe in MB (Anzeige)
+    size_mb: u64,
+    installed: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceState {
+    /// In diesen Build eingebaut (Feature `voice`)?
+    available: bool,
+    models: Vec<ModelInfo>,
+    recording: bool,
+}
+
+#[tauri::command]
+pub fn voice_state(app: AppHandle) -> VoiceState {
+    VoiceState {
+        available: cfg!(feature = "voice"),
+        models: MODELS
+            .iter()
+            .map(|m| ModelInfo {
+                id: m.id,
+                label: m.label,
+                hint: m.hint,
+                size_mb: m.bytes / 1_000_000,
+                installed: model_path(&app, m).map(|p| p.is_file()).unwrap_or(false),
+            })
+            .collect(),
+        recording: imp::is_recording(),
+    }
+}
+
+/// Modell löschen (Speicherplatz freigeben).
+#[tauri::command]
+pub fn voice_delete(app: AppHandle, model_id: String) -> Result<(), String> {
+    let p = model_path(&app, model(&model_id)?)?;
+    for f in [p.clone(), p.with_extension("part")] {
+        if f.exists() {
+            std::fs::remove_file(&f).map_err(|e| format!("Löschen fehlgeschlagen: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+// ---------- Herunterladen ----------
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Progress {
+    model: String,
+    done: u64,
+    total: u64,
+}
+
+/// Läuft gerade ein Download? (Prozess, um ihn abbrechen zu können)
+static DOWNLOAD: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+
+/// Lädt ein Modell (curl, setzt abgebrochene Downloads fort), meldet den Fortschritt per Ereignis
+/// `voice-download` und prüft die Prüfsumme, bevor die Datei ihren endgültigen Namen bekommt.
+#[tauri::command]
+pub async fn voice_download(app: AppHandle, model_id: String) -> Result<(), String> {
+    let m = model(&model_id)?;
+    let dest = model_path(&app, m)?;
+    if dest.is_file() {
+        return Ok(());
+    }
+    tauri::async_runtime::spawn_blocking(move || download(&app, m, &dest))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn download(app: &AppHandle, m: &'static Model, dest: &std::path::Path) -> Result<(), String> {
+    use std::process::{Command, Stdio};
+    use tauri::Emitter;
+    std::fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
+    let part = dest.with_extension("part");
+    {
+        let mut slot = DOWNLOAD.lock().unwrap();
+        if slot.is_some() {
+            return Err("Es wird schon ein Sprachmodell geladen.".into());
+        }
+        let url = format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}", m.file);
+        let mut cmd = Command::new("curl");
+        cmd.args(["-sS", "-L", "--fail", "-C", "-", "--retry", "3", "-o"])
+            .arg(&part)
+            .arg(&url)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped());
+        crate::platform::no_console_window(&mut cmd);
+        *slot = Some(cmd.spawn().map_err(|e| format!("curl nicht startbar: {e}"))?);
+    }
+    // Fortschritt aus der Dateigröße, bis curl fertig ist
+    let status = loop {
+        let size = std::fs::metadata(&part).map(|x| x.len()).unwrap_or(0);
+        let _ = app.emit("voice-download", Progress { model: m.id.into(), done: size, total: m.bytes });
+        let mut slot = DOWNLOAD.lock().unwrap();
+        let Some(child) = slot.as_mut() else {
+            return Err("Abgebrochen.".into());
+        };
+        match child.try_wait() {
+            Ok(Some(st)) => {
+                let child = slot.take().unwrap();
+                let err = child
+                    .stderr
+                    .map(|mut e| {
+                        let mut s = String::new();
+                        let _ = std::io::Read::read_to_string(&mut e, &mut s);
+                        s
+                    })
+                    .unwrap_or_default();
+                break if st.success() { Ok(()) } else { Err(err.trim().to_string()) };
+            }
+            Ok(None) => {}
+            Err(e) => {
+                slot.take();
+                break Err(e.to_string());
+            }
+        }
+        drop(slot);
+        std::thread::sleep(std::time::Duration::from_millis(400));
+    };
+    if let Err(e) = status {
+        return Err(if e.is_empty() { "Download fehlgeschlagen (offline?).".into() } else { format!("Download fehlgeschlagen: {e}") });
+    }
+    let _ = app.emit("voice-download", Progress { model: m.id.into(), done: m.bytes, total: m.bytes });
+    if sha256_file(&part)? != m.sha256 {
+        let _ = std::fs::remove_file(&part);
+        return Err("Das geladene Sprachmodell ist beschädigt. Bitte noch einmal versuchen.".into());
+    }
+    std::fs::rename(&part, dest).map_err(|e| e.to_string())
+}
+
+/// Laufenden Download abbrechen (die Teildatei bleibt und wird beim nächsten Mal fortgesetzt).
+#[tauri::command]
+pub fn voice_cancel_download() {
+    if let Some(mut c) = DOWNLOAD.lock().unwrap().take() {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+}
+
+fn sha256_file(p: &std::path::Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut f = std::fs::File::open(p).map_err(|e| e.to_string())?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = f.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+// ---------- Aufnahme und Erkennung ----------
+
+/// Aufnahme starten (Standard-Mikrofon).
+#[tauri::command]
+pub fn voice_start() -> Result<(), String> {
+    imp::start()
+}
+
+/// Lautstärke der letzten Millisekunden (0…1) für die Pegelanzeige.
+#[tauri::command]
+pub fn voice_level() -> f32 {
+    imp::level()
+}
+
+/// Aufnahme verwerfen.
+#[tauri::command]
+pub fn voice_cancel() {
+    let _ = imp::stop();
+}
+
+/// Aufnahme beenden und erkennen. `language`: „de“, „en“ … oder „auto“.
+#[tauri::command]
+pub async fn voice_stop(app: AppHandle, model_id: String, language: String) -> Result<String, String> {
+    let m = model(&model_id)?;
+    let path = model_path(&app, m)?;
+    let (samples, rate) = imp::stop()?;
+    if !path.is_file() {
+        return Err("Das Sprachmodell fehlt – bitte in den Einstellungen herunterladen.".into());
+    }
+    let lang = clean_language(&language);
+    tauri::async_runtime::spawn_blocking(move || {
+        let audio = resample(&samples, rate, 16_000);
+        drop(samples);
+        imp::transcribe(&path, audio, lang)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Nur bekannte Sprachkürzel weitergeben (sonst automatisch erkennen).
+fn clean_language(l: &str) -> &'static str {
+    match l {
+        "de" => "de",
+        "en" => "en",
+        "fr" => "fr",
+        "es" => "es",
+        "it" => "it",
+        "nl" => "nl",
+        "pl" => "pl",
+        _ => "auto",
+    }
+}
+
+/// Lineare Umrechnung der Abtastrate (z. B. 48 kHz → 16 kHz); für Sprache ausreichend.
+fn resample(input: &[f32], from: u32, to: u32) -> Vec<f32> {
+    if from == to || input.is_empty() || from == 0 {
+        return input.to_vec();
+    }
+    let ratio = from as f64 / to as f64;
+    let n = ((input.len() as f64) / ratio).floor() as usize;
+    (0..n)
+        .map(|i| {
+            let pos = i as f64 * ratio;
+            let j = pos as usize;
+            let frac = (pos - j as f64) as f32;
+            let a = input[j];
+            let b = *input.get(j + 1).unwrap_or(&a);
+            a + (b - a) * frac
+        })
+        .collect()
+}
+
+/// Typische Whisper-„Halluzinationen“ bei Stille oder Rauschen (Untertitel-Abspann aus den Trainingsdaten).
+#[cfg_attr(not(feature = "voice"), allow(dead_code))]
+fn is_hallucination(s: &str) -> bool {
+    let l = s.to_lowercase();
+    ["untertitel", "vielen dank fürs zuschauen", "subtitles by", "thanks for watching", "amara.org"]
+        .iter()
+        .any(|p| l.contains(p))
+}
+
+#[cfg(feature = "voice")]
+mod imp {
+    use super::MAX_SECS;
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use cpal::{FromSample, Sample, SampleFormat, SizedSample};
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use std::sync::{mpsc, Arc, Mutex};
+    use std::time::Duration;
+
+    struct Recording {
+        stop: Arc<AtomicBool>,
+        handle: std::thread::JoinHandle<Result<(Vec<f32>, u32), String>>,
+    }
+
+    static REC: Mutex<Option<Recording>> = Mutex::new(None);
+    static LEVEL: AtomicU32 = AtomicU32::new(0);
+    /// Nur eine Erkennung zur Zeit (jede belegt das ganze Modell im Speicher).
+    static BUSY: Mutex<()> = Mutex::new(());
+
+    pub fn is_recording() -> bool {
+        REC.lock().unwrap().is_some()
+    }
+
+    pub fn level() -> f32 {
+        f32::from_bits(LEVEL.load(Ordering::Relaxed))
+    }
+
+    pub fn start() -> Result<(), String> {
+        let mut slot = REC.lock().unwrap();
+        if slot.is_some() {
+            return Ok(());
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let (tx, rx) = mpsc::channel();
+        let s = stop.clone();
+        let handle = std::thread::Builder::new()
+            .name("spracheingabe".into())
+            .spawn(move || record(s, tx))
+            .map_err(|e| e.to_string())?;
+        match rx.recv_timeout(Duration::from_secs(10)) {
+            Ok(Ok(())) => {
+                *slot = Some(Recording { stop, handle });
+                Ok(())
+            }
+            Ok(Err(e)) => {
+                let _ = handle.join();
+                Err(e)
+            }
+            Err(_) => {
+                stop.store(true, Ordering::Relaxed);
+                Err("Das Mikrofon reagiert nicht.".into())
+            }
+        }
+    }
+
+    pub fn stop() -> Result<(Vec<f32>, u32), String> {
+        let rec = REC.lock().unwrap().take().ok_or("Es läuft keine Aufnahme.")?;
+        rec.stop.store(true, Ordering::Relaxed);
+        rec.handle.join().map_err(|_| "Aufnahme abgestürzt.".to_string())?
+    }
+
+    fn record(stop: Arc<AtomicBool>, ready: mpsc::Sender<Result<(), String>>) -> Result<(Vec<f32>, u32), String> {
+        let fail = |e: String| {
+            let _ = ready.send(Err(e.clone()));
+            Err(e)
+        };
+        let host = cpal::default_host();
+        let Some(device) = host.default_input_device() else {
+            return fail(
+                "Kein Mikrofon gefunden. Am Remotedesktop: in der Verbindung die Audioaufnahme vom eigenen Rechner \
+                 erlauben."
+                    .into(),
+            );
+        };
+        let config = match device.default_input_config() {
+            Ok(c) => c,
+            Err(e) => return fail(format!("Mikrofon nicht nutzbar: {e}")),
+        };
+        let channels = (config.channels() as usize).max(1);
+        let rate = config.sample_rate();
+        let max = rate as usize * MAX_SECS;
+        let buf = Arc::new(Mutex::new(Vec::<f32>::with_capacity(rate as usize * 20)));
+        let format = config.sample_format();
+        let cfg: cpal::StreamConfig = config.into();
+        let stream = match format {
+            SampleFormat::F32 => build::<f32>(&device, cfg, channels, buf.clone(), max),
+            SampleFormat::I16 => build::<i16>(&device, cfg, channels, buf.clone(), max),
+            SampleFormat::U16 => build::<u16>(&device, cfg, channels, buf.clone(), max),
+            SampleFormat::I32 => build::<i32>(&device, cfg, channels, buf.clone(), max),
+            SampleFormat::I8 => build::<i8>(&device, cfg, channels, buf.clone(), max),
+            SampleFormat::U8 => build::<u8>(&device, cfg, channels, buf.clone(), max),
+            f => Err(format!("Nicht unterstütztes Tonformat des Mikrofons ({f}).")),
+        };
+        let stream = match stream {
+            Ok(s) => s,
+            Err(e) => return fail(e),
+        };
+        if let Err(e) = stream.play() {
+            return fail(format!("Aufnahme nicht startbar: {e}"));
+        }
+        let _ = ready.send(Ok(()));
+        while !stop.load(Ordering::Relaxed) && buf.lock().unwrap().len() < max {
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        drop(stream);
+        LEVEL.store(0, Ordering::Relaxed);
+        let samples = std::mem::take(&mut *buf.lock().unwrap());
+        Ok((samples, rate))
+    }
+
+    fn build<T>(
+        device: &cpal::Device,
+        cfg: cpal::StreamConfig,
+        channels: usize,
+        buf: Arc<Mutex<Vec<f32>>>,
+        max: usize,
+    ) -> Result<cpal::Stream, String>
+    where
+        T: SizedSample,
+        f32: FromSample<T>,
+    {
+        device
+            .build_input_stream(
+                cfg,
+                move |data: &[T], _: &cpal::InputCallbackInfo| {
+                    let mut b = buf.lock().unwrap();
+                    let (mut sum, mut n) = (0f32, 0usize);
+                    for frame in data.chunks(channels) {
+                        let v = frame.iter().map(|s| f32::from_sample(*s)).sum::<f32>() / frame.len() as f32;
+                        sum += v * v;
+                        n += 1;
+                        if b.len() < max {
+                            b.push(v);
+                        }
+                    }
+                    if n > 0 {
+                        LEVEL.store((sum / n as f32).sqrt().to_bits(), Ordering::Relaxed);
+                    }
+                },
+                |e| eprintln!("Spracheingabe: {e}"),
+                None,
+            )
+            .map_err(|e| format!("Mikrofon nicht nutzbar: {e}"))
+    }
+
+    pub fn transcribe(path: &std::path::Path, mut audio: Vec<f32>, lang: &'static str) -> Result<String, String> {
+        use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+        let peak = audio.iter().fold(0f32, |m, v| m.max(v.abs()));
+        if peak == 0.0 {
+            return Err(if cfg!(target_os = "macos") {
+                "Kein Ton vom Mikrofon. Darf AI-Cockpit das Mikrofon nutzen? (Systemeinstellungen → Datenschutz & \
+                 Sicherheit → Mikrofon)"
+                    .into()
+            } else {
+                "Kein Ton vom Mikrofon. Ist es stummgeschaltet oder (am Remotedesktop) nicht durchgereicht?".into()
+            });
+        }
+        let rms = (audio.iter().map(|v| v * v).sum::<f32>() / audio.len().max(1) as f32).sqrt();
+        if rms < 0.002 {
+            return Ok(String::new()); // nur Stille
+        }
+        // Whisper braucht mindestens eine Sekunde
+        if audio.len() < 17_600 {
+            audio.resize(17_600, 0.0);
+        }
+        let _busy = BUSY.lock().unwrap();
+        whisper_rs::install_logging_hooks();
+        let path_s = path.to_str().ok_or("Ungültiger Pfad zum Sprachmodell.")?;
+        // Windows: whisper.cpp öffnet Pfade in der ANSI-Codepage – mit Umlauten im Benutzernamen scheitert das.
+        // Dann das Modell selbst lesen (kurzzeitig doppelter Speicher, nur für das Laden).
+        let ctx = if cfg!(windows) && !path_s.is_ascii() {
+            let bytes = std::fs::read(path).map_err(|e| format!("Sprachmodell nicht lesbar: {e}"))?;
+            WhisperContext::new_from_buffer_with_params(&bytes, WhisperContextParameters::default())
+        } else {
+            WhisperContext::new_with_params(path_s, WhisperContextParameters::default())
+        }
+        .map_err(|e| format!("Sprachmodell nicht ladbar: {e}"))?;
+        let mut state = ctx.create_state().map_err(|e| e.to_string())?;
+        let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8);
+        p.set_n_threads(threads as i32);
+        p.set_language(Some(lang));
+        p.set_print_special(false);
+        p.set_print_progress(false);
+        p.set_print_realtime(false);
+        p.set_print_timestamps(false);
+        p.set_no_context(true);
+        p.set_suppress_nst(true);
+        if lang == "de" {
+            // Vorbild für Zeichensetzung und Fachbegriffe
+            p.set_initial_prompt("Hallo Claude, bitte prüfe den Code, schreib einen Test und mach danach einen Commit.");
+        }
+        state.full(p, &audio).map_err(|e| format!("Erkennung fehlgeschlagen: {e}"))?;
+        let mut out = String::new();
+        for seg in state.as_iter() {
+            if seg.no_speech_probability() > 0.6 {
+                continue;
+            }
+            let t = seg.to_str_lossy().map_err(|e| e.to_string())?;
+            let t = t.trim();
+            if t.is_empty() || super::is_hallucination(t) {
+                continue;
+            }
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push_str(t);
+        }
+        Ok(out)
+    }
+}
+
+/// Ohne Feature `voice`: dieselben Funktionen, die nur melden, dass die Spracheingabe fehlt.
+#[cfg(not(feature = "voice"))]
+mod imp {
+    const MISSING: &str = "Die Spracheingabe ist in diese Version nicht eingebaut (beim Bauen fehlte cmake).";
+    pub fn is_recording() -> bool {
+        false
+    }
+    pub fn level() -> f32 {
+        0.0
+    }
+    pub fn start() -> Result<(), String> {
+        Err(MISSING.into())
+    }
+    pub fn stop() -> Result<(Vec<f32>, u32), String> {
+        Err(MISSING.into())
+    }
+    pub fn transcribe(_: &std::path::Path, _: Vec<f32>, _: &'static str) -> Result<String, String> {
+        Err(MISSING.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn umrechnen_und_pruefen() {
+        let x: Vec<f32> = (0..48_000).map(|i| i as f32 / 48_000.0).collect();
+        let y = resample(&x, 48_000, 16_000);
+        assert_eq!(y.len(), 16_000);
+        assert!((y[8_000] - 0.5).abs() < 1e-3);
+        assert_eq!(resample(&x, 16_000, 16_000).len(), 48_000);
+        assert_eq!(clean_language("de"), "de");
+        assert_eq!(clean_language("de; rm"), "auto");
+        assert!(is_hallucination("Untertitel im Auftrag des ZDF, 2021"));
+        assert!(!is_hallucination("Bitte prüfe den Login."));
+        assert!(model("small").is_ok() && model("../x").is_err());
+    }
+
+    /// Echte Erkennung: `AIC_WHISPER_MODEL=<ggml-….bin> AIC_WAV=<16 kHz mono PCM16> cargo test --features voice
+    /// whisper_echt -- --ignored --nocapture`
+    #[cfg(feature = "voice")]
+    #[test]
+    #[ignore]
+    fn whisper_echt() {
+        let model = std::env::var("AIC_WHISPER_MODEL").unwrap();
+        let wav = std::fs::read(std::env::var("AIC_WAV").unwrap()).unwrap();
+        // „data“-Block der WAV-Datei suchen
+        let pos = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
+        let audio: Vec<f32> = wav[pos..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+        let t0 = std::time::Instant::now();
+        let text = imp::transcribe(std::path::Path::new(&model), audio, "de").unwrap();
+        println!("{:.1}s: {text}", t0.elapsed().as_secs_f32());
+        assert!(text.to_lowercase().contains("login"), "{text}");
+    }
+}

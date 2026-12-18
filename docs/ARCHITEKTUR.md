@@ -27,6 +27,8 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/lib.rs` | Tauri-Befehle für Projekte/Sitzungen/Einstellungen, `AppState`, Start der App |
 | `src-tauri/src/store.rs` | Projektbaum (Gruppen/Projekte), JSON-Speicherung |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
+| `src-tauri/src/voice.rs`, `src/voice.tsx`, `src/VoiceSettings.tsx` | Spracheingabe: Mikrofon (cpal), Whisper (whisper-rs), Modelle laden; Knopf/Ablauf; Einstellungen |
+| `scripts/tauri-voice.mjs` | `app:dev`/`app:build`: schaltet das Feature `voice` ein, wenn cmake vorhanden ist |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
 | `src-tauri/src/drives.rs` | Externe Laufwerke: Erkennung am Pfad (`volume_of`), `usable_folders` (Fehler bei getrenntem Arbeitsverzeichnis, weitere Ordner werden weggelassen), Befehl `drive_status`, Wächter alle 3 s (nur Einhängepunkte) → `drives-changed`, setzt wartende Sitzungen fort |
@@ -85,6 +87,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `last-version.txt` | Zuletzt gestartete Version (für das Popup „Neu in Version X“, `whatsnew.rs`) |
 | `projectfacts.json` | projectfacts-Zugang: Adresse, Gerätebenutzer, **Gerätepasswort**, Id und Name des zugehörigen Benutzers. Nur für den eigenen Benutzer lesbar (0600). Das Passwort geht nie an die Oberfläche |
 | `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
+| `whisper/ggml-*.bin` | Sprachmodelle der Spracheingabe (bei Bedarf geladen, `.part` = unvollständiger Download) |
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 
 Nur Bequemlichkeiten liegen im `localStorage` der Oberfläche: eine Kopie der Einstellungen (gegen Aufblitzen beim
@@ -350,6 +353,32 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
 - **Reiter** (`App.tsx`, `.session-tabs`): Sitzungen des Projekts der aktiven Sitzung (ohne temporäre), „+“ =
   `startSession`.
 
+## Spracheingabe
+
+- **Bauen:** Cargo-Feature `voice` (`whisper-rs` = whisper.cpp, `cpal`). whisper.cpp braucht cmake, daher
+  zuschaltbar: `scripts/tauri-voice.mjs` (hinter `app:dev`, `app:build`, `app:build:windows`) gibt
+  `--features voice` mit, wenn `cmake` da ist (ergänzt `/opt/homebrew/bin`, `/usr/local/bin` im PATH); Release-Workflow
+  und `release.sh` immer. Ohne Feature liefern die Befehle „nicht eingebaut“, `voice_state.available` ist `false`,
+  die Oberfläche blendet die Knöpfe aus. `src-tauri/.cargo/config.toml` setzt `GGML_NATIVE=OFF`: whisper.cpp nicht
+  für die CPU des Build-Rechners optimieren (sonst Absturz auf älteren Rechnern; x86 setzt AVX2 voraus).
+- **Aufnahme** (`voice_start`/`voice_stop`/`voice_cancel`): eigener Thread mit `cpal`-Stream vom
+  Standard-Eingabegerät (am Remotedesktop das durchgereichte Mikrofon), Kanäle → Mono, alle Tonformate über
+  `FromSample`; Puffer höchstens 5 min (`MAX_SECS`), danach endet die Aufnahme. Pegel (RMS) in einer
+  `AtomicU32` für `voice_level` (Oberfläche fragt alle 120 ms).
+- **Erkennung** (`voice_stop`, im Hintergrund): linear auf 16 kHz, nur Nullen → „Mikrofon-Zugriff?“, sehr leise →
+  leerer Text. Modell laden → `full` (Greedy, ≤ 8 Threads, `suppress_nst`, bei Deutsch ein Beispielsatz als
+  `initial_prompt` für Zeichensetzung) → Segmente mit `no_speech_probability > 0.6` und typische
+  Untertitel-Halluzinationen verwerfen → Modell freigeben. Nur eine Erkennung zur Zeit (`BUSY`).
+- **Modelle** (`MODELS`): `base`, `small` (Standard), `turbo` (= large-v3-turbo q5_0) von Hugging Face
+  `ggerganov/whisper.cpp`; `voice_download` lädt per `curl -C -` (setzt fort) nach `whisper/<datei>.part`, prüft
+  SHA-256, benennt um; `voice_cancel_download` beendet curl. Auswahl und Sprache im `localStorage` (`voice.tsx`).
+- **macOS:** `src-tauri/Info.plist` (wird ins Paket übernommen) mit `NSMicrophoneUsageDescription`;
+  `entitlements.plist` mit `com.apple.security.device.audio-input` für Builds mit Hardened Runtime.
+- **Oberfläche** (`voice.tsx`): `useDictation(onText)` (Ablauf: ggf. Modell laden nach Rückfrage → aufnehmen →
+  erkennen), `DictateButton` (Status schwebend über dem Knopf; in Kanban-Formularen als eigene Zeile), `insertText`
+  (an der Schreibmarke mit Leerzeichen). Chat: Knopf + ⌘⇧M/Strg+⇧M; „+ Aufgabe“: ohne Titel erster Satz → Titel;
+  Esc (Capture-Phase) verwirft vor anderen Esc-Bedeutungen.
+
 ## Modell und Modus beim Start
 
 `StartOptions.model`/`mode` → `--model` bzw. `--permission-mode`. Nur erlaubte Werte (`valid_model`: Kurznamen oder
@@ -553,6 +582,7 @@ Handy (App/Web-App)  ─ POST /api/inbox ─▶  Relay (relay.comanu.de)  ◀─
 | `drives-changed` | Externes Laufwerk kam/ging, oder Projekte gespeichert (Ordner können extern geworden sein) |
 | `focus-session` / `show-overview` | Klick im Menüleisten-Menü |
 | `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |
+| `voice-download` | Spracheingabe: Fortschritt beim Laden eines Modells (`{ model, done, total }`) |
 
 ## Aussehen
 

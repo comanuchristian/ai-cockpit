@@ -85,7 +85,8 @@ Unter Windows ruft der Hook die App selbst auf (`ai-cockpit.exe --hook`), damit 
 
 ## Entwickeln
 Voraussetzungen: Rust (`rustup`), Node.js ≥ 20, auf dem Mac die Xcode Command Line Tools,
-unter Windows die „Desktopentwicklung mit C++“ aus den Visual Studio Build Tools.
+unter Windows die „Desktopentwicklung mit C++“ aus den Visual Studio Build Tools. Für die Spracheingabe
+zusätzlich `cmake` (Mac: `brew install cmake`); ohne cmake bauen `app:dev`/`app:build` die App ohne Spracheingabe.
 
 ```bash
 npm install

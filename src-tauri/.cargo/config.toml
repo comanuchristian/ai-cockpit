@@ -1,0 +1,4 @@
+# whisper.cpp (Spracheingabe, Feature `voice`) nicht für den Prozessor des Build-Rechners optimieren:
+# Sonst nutzt die fertige App Befehle, die ältere Rechner nicht kennen, und stürzt dort beim Erkennen ab.
+[env]
+GGML_NATIVE = "OFF"

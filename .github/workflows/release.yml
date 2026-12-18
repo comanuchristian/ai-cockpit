@@ -59,7 +59,7 @@ jobs:
       - name: Mac-App bauen (.dmg)
         if: matrix.name == 'macOS'
         run: |
-          npx tauri build --target universal-apple-darwin --bundles dmg \
+          npx tauri build --target universal-apple-darwin --bundles dmg --features voice \
             --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
           mkdir -p out
           cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/AI-Cockpit-macOS.dmg
@@ -68,7 +68,7 @@ jobs:
         if: matrix.name == 'Windows'
         shell: bash
         run: |
-          npx tauri build --bundles nsis
+          npx tauri build --bundles nsis --features voice
           mkdir -p out
           cp src-tauri/target/release/bundle/nsis/*-setup.exe out/AI-Cockpit-Windows-Setup.exe
 

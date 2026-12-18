@@ -2,6 +2,7 @@ mod archive;
 mod chat;
 mod editor;
 mod skills;
+mod voice;
 mod browser;
 mod drives;
 mod indicators;
@@ -388,6 +389,14 @@ pub fn run() {
             editor::open_in_editor,
             skills::session_skills,
             skills::project_skills,
+            voice::voice_state,
+            voice::voice_download,
+            voice::voice_cancel_download,
+            voice::voice_delete,
+            voice::voice_start,
+            voice::voice_level,
+            voice::voice_stop,
+            voice::voice_cancel,
             start_temp_terminal,
             keep_session,
             rename_session,
