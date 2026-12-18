@@ -226,6 +226,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Release **0.1.11** (17.12.): Animationen (Telio-Stil) und Vollbild-Korrektur; Tag `v0.1.11`, danach
       `scripts/release.sh --upload`. 0.1.10 wurde nur als GitHub-Release gebaut, nicht auf comanu.de geladen (0.1.11
       folgte direkt; das Popup zeigt beim Sprung von 0.1.9 beide Versionen).
+- [x] **Skills im Chat** (18.12.): „/“ schlägt neben den Befehlen alle Skills und eigenen Befehle vor (Projekt,
+      persönlich, Plugins – `skills.rs`); Übersicht „Skills“ unten rechts mit Erklärung, Suche und „Verwenden“.
+      Geprüft: `cargo test` (Kopf lesen, Quellen/Vorrang, Plugins an/aus), Echttest gegen die eigene Einrichtung
+      (`cargo test skills_echt -- --ignored --nocapture`), Oberfläche in WebKit mit nachgebildetem Kern. **Offen:**
+      Aufruf `/skill …` per Einfügen in der echten App bestätigen.
 - [x] **Release-Workflow robuster** (17.12.): Jeder Build (Mac, Windows) legt das GitHub-Release an bzw. ergänzt es
       selbst; der gemeinsame Release-Schritt entfiel. Vorher fiel das ganze Release aus, wenn der Mac-Build in GitHubs
       Warteschlange abgebrochen wurde (0.1.8, 0.1.10) – Windows-Geräte bekamen dann kein Update. Wirkt ab dem nächsten

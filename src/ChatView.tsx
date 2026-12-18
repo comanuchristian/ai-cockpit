@@ -10,12 +10,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { api, bytesToB64, ChatItem, ChatView as ChatData, SessionInfo } from "./api";
+import { api, bytesToB64, ChatItem, ChatView as ChatData, SessionInfo, SkillInfo } from "./api";
 import { Icon } from "./Icons";
 import { FileLinkContext, FileLinks, Markdown, pathCandidates } from "./Markdown";
 import { FILE_TOOLS, ThinkingRow, ToolGroup, ToolStep, toolLabel } from "./ChatParts";
 import { copySelectionIn, copyText, resetCopied } from "./copy";
 import { MODELS, modeLabel, modelLabel } from "./StartOptions";
+import { BUILTIN, matchSlash, skillEntries, SkillsDialog } from "./SkillsDialog";
 import { shortcut } from "./platform";
 
 interface Props {
@@ -24,24 +25,12 @@ interface Props {
   onShowTerminal: () => void;
 }
 
-/** Vorschläge beim Tippen von „/“ (nur Befehle, die ohne Auswahlmenü im Terminal auskommen) */
-const SLASH: { cmd: string; text: string }[] = [
-  { cmd: "/compact", text: "Gespräch zusammenfassen – spart Kontext (optional mit Hinweis, was wichtig ist)" },
-  { cmd: "/clear", text: "Neues Gespräch beginnen, Verlauf leeren" },
-  { cmd: "/context", text: "Zeigen, wie voll der Kontext ist" },
-  { cmd: "/review", text: "Änderungen prüfen lassen (Code-Review)" },
-  { cmd: "/security-review", text: "Änderungen auf Sicherheitslücken prüfen" },
-  { cmd: "/init", text: "CLAUDE.md mit Projekt-Hinweisen anlegen" },
-  { cmd: "/rewind", text: "Zurückspulen auf eine frühere Nachricht (Auswahl im Terminal)" },
-  ...MODELS.filter((m) => m.value).map((m) => ({ cmd: `/model ${m.value}`, text: `Modell wechseln: ${m.label}` })),
-];
-
 /** Tastenkürzel (Hilfe-Knopf unten rechts) */
 const SHORTCUTS: [string, string][] = [
   ["Enter", "Senden"],
   ["Umschalt+Enter", "Neue Zeile"],
   ["↑ / ↓", "Frühere Nachrichten zurückholen (im leeren Feld bzw. am Anfang/Ende)"],
-  ["/", "Befehle vorschlagen (Tab oder Enter übernimmt)"],
+  ["/", "Befehle und Skills vorschlagen (Tab oder Enter übernimmt)"],
   ["@", "Datei im Projekt suchen und als @Pfad einfügen"],
   ["Esc", "Claude stoppen (wie im Terminal)"],
   ["Umschalt+Tab", "Modus wechseln (Standard → Änderungen annehmen → Planmodus …)"],
@@ -50,6 +39,7 @@ const SHORTCUTS: [string, string][] = [
   ["Klick auf `Code`", "Kopiert das Wort/den Befehl; Codeblöcke haben „Kopieren“"],
   ["Klick auf Dateipfad", "Öffnet die Datei im Editor (VS Code, sonst Texteditor); ⌥-Klick kopiert"],
   ["Markieren", "Kopiert sofort"],
+  ["Skills (unten)", "Übersicht aller Skills mit Erklärung"],
 ];
 
 /** Befehle, die in Claude Code ein Auswahlmenü öffnen: nach dem Senden ins Terminal wechseln */
@@ -97,6 +87,10 @@ export function ChatView({ session, onShowTerminal }: Props) {
   const [slashSel, setSlashSel] = useState(0);
   const [slashOff, setSlashOff] = useState(false);
   const [help, setHelp] = useState(false);
+  /** Skills der Sitzung (Projekt, persönlich, Plugins) */
+  const [skills, setSkills] = useState<SkillInfo[] | null>(null);
+  const [skillsError, setSkillsError] = useState<string | null>(null);
+  const [showSkills, setShowSkills] = useState(false);
   /** Blättern in früheren Nachrichten: Stelle (null = neue Nachricht) und der Entwurf davor */
   const histPos = useRef<number | null>(null);
   const draft = useRef("");
@@ -114,6 +108,23 @@ export function ChatView({ session, onShowTerminal }: Props) {
   useEffect(() => {
     inputRef.current?.focus();
   }, [id]);
+
+  // Skills laden: beim Öffnen und wenn die Übersicht aufgeht (neu angelegte erscheinen dann)
+  useEffect(() => {
+    let alive = true;
+    api
+      .sessionSkills(id)
+      .then((r) => {
+        if (!alive) return;
+        setSkills(r);
+        setSkillsError(null);
+      })
+      .catch((e) => alive && setSkillsError(String(e)));
+    return () => {
+      alive = false;
+    };
+  }, [id, showSkills]);
+  const slashAll = useMemo(() => [...BUILTIN, ...skillEntries(skills ?? [])], [skills]);
 
   // Gespräch laden: beim Öffnen, bei Statuswechseln und regelmäßig (der Kern liest nur, was neu ist)
   useEffect(() => {
@@ -219,8 +230,8 @@ export function ChatView({ session, onShowTerminal }: Props) {
     return h.slice(-100);
   })();
 
-  const slashOpen = !slashOff && /^\/[\w-]*( [\w.-]*)?$/.test(text) && !text.includes("\n");
-  const slashList = slashOpen ? SLASH.filter((c) => c.cmd.startsWith(text) && c.cmd !== text.trimEnd()) : [];
+  const slashOpen = !slashOff && /^\/[\w:.-]*( [\w.-]*)?$/.test(text) && !text.includes("\n");
+  const slashList = slashOpen ? matchSlash(slashAll, text) : [];
 
   /** Feld setzen, Schreibmarke ans Ende; `fromHistory`: keine Befehlsvorschläge (↑/↓ blättert weiter) */
   const setInput = (v: string, fromHistory = false) => {
@@ -572,6 +583,7 @@ export function ChatView({ session, onShowTerminal }: Props) {
               >
                 <code>{c.cmd}</code>
                 <span className="muted">{c.text}</span>
+                {c.source !== "Claude Code" && <span className="chat-slash-source">{c.source}</span>}
               </div>
             ))}
           </div>
@@ -615,6 +627,13 @@ export function ChatView({ session, onShowTerminal }: Props) {
         <span className="spacer" />
         {sendError && <span className="chat-send-error">{sendError}</span>}
         <button
+          className="link-button chat-help-toggle"
+          title="Übersicht aller Skills mit Erklärung"
+          onClick={() => setShowSkills(true)}
+        >
+          <Icon name="sparkles" size={13} /> Skills
+        </button>
+        <button
           className={"link-button chat-help-toggle" + (help ? " active" : "")}
           title="Tastenkürzel"
           onClick={() => setHelp((h) => !h)}
@@ -622,6 +641,18 @@ export function ChatView({ session, onShowTerminal }: Props) {
           <Icon name="keyboard" size={13} />
         </button>
       </div>
+      {showSkills && (
+        <SkillsDialog
+          skills={skills}
+          error={skillsError}
+          onClose={() => setShowSkills(false)}
+          onPick={(cmd) => {
+            setShowSkills(false);
+            setInput(cmd + " ");
+            inputRef.current?.focus();
+          }}
+        />
+      )}
       {help && (
         <div className="chat-help" onClick={() => setHelp(false)}>
           {SHORTCUTS.map(([k, t]) => (

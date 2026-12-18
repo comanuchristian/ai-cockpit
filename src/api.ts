@@ -49,6 +49,18 @@ export type ChatItem =
   | { kind: "plan"; text: string }
   | { kind: "command"; text: string };
 
+/** Skill oder eigener Befehl, den Claude Code in der Sitzung kennt (Kern: skills.rs) */
+export interface SkillInfo {
+  /** Aufruf ohne „/“, z. B. „projectfacts“ oder „plugin:skill“ */
+  command: string;
+  description: string;
+  kind: "skill" | "command";
+  /** „Projekt“, „Persönlich“ oder „Plugin <name>“ */
+  source: string;
+  /** Nur Claude ruft ihn auf (user-invocable: false) */
+  modelOnly: boolean;
+}
+
 /** Änderung einer Datei (Edit/Write), je Seite gekürzt */
 export interface ChatDiff {
   file: string;
@@ -302,6 +314,7 @@ export const api = {
   /** Chatfenster: Gespräch lesen (null = seit rev nichts Neues), Nachricht schicken, Rückfrage beantworten */
   sessionChat: (id: string, rev: number | null) => invoke<ChatView | null>("session_chat", { id, rev }),
   chatSend: (id: string, text: string) => invoke<void>("chat_send", { id, text }),
+  sessionSkills: (id: string) => invoke<SkillInfo[]>("session_skills", { id }),
   sessionFiles: (id: string, query: string) => invoke<string[]>("session_files", { id, query }),
   filesExist: (id: string, paths: string[]) => invoke<boolean[]>("files_exist", { id, paths }),
   openInEditor: (id: string, path: string, line: number | null) => invoke<void>("open_in_editor", { id, path, line }),

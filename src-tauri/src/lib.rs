@@ -1,6 +1,7 @@
 mod archive;
 mod chat;
 mod editor;
+mod skills;
 mod browser;
 mod drives;
 mod indicators;
@@ -385,6 +386,7 @@ pub fn run() {
             editor::session_files,
             editor::files_exist,
             editor::open_in_editor,
+            skills::session_skills,
             start_temp_terminal,
             keep_session,
             rename_session,
