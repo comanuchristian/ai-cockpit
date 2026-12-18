@@ -336,6 +336,11 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   (Oberfläche merkt sich ≤ 2.000, nicht gefundene alle 10 s neu). `open_in_editor(id, path, line)`: nur
   vorhandene Dateien (absolut, `~/` oder relativ zum Arbeitsverzeichnis); VS Code (`code -g datei:zeile`), sonst
   `open -t` (macOS) bzw. Notepad – nie das Öffnen des Systems, das Programme ausführen würde.
+- **Aufgabe mit Skill** (`Task.skill`, `tasks::task_prompt`): Die Startnachricht beginnt mit `/<skill> `, Claude
+  Code führt das als Befehl aus, der Rest der Nachricht ist sein Argument. Name nur über `skills::valid_skill`
+  (Buchstaben, Ziffern, `-_.:`, kein führendes `-`), damit nichts die Nachricht verändert. Auswahl: `SkillChoice` in
+  `KanbanBoard.tsx` → `SkillsDialog forTask` mit `project_skills(projectId)` (erster Projektordner); eingebaute
+  Befehle dort nur `/review`, `/security-review`, `/init`.
 - **Skills** (`skills.rs`, `SkillsDialog.tsx`): `session_skills(id)` sammelt Projekt (`<Arbeitsverzeichnis>/.claude/
   skills/*/SKILL.md`, `.claude/commands/**/*.md`), Persönlich (`~/.claude/…` bzw. `CLAUDE_CONFIG_DIR`) und
   eingeschaltete Plugins (`plugins/installed_plugins.json` × `enabledPlugins` aus Benutzer-/Projekt-Einstellungen,

@@ -222,6 +222,30 @@ fn collect(config: Option<&Path>, workdir: Option<&Path>) -> Vec<SkillInfo> {
     c.out
 }
 
+/// Erlaubter Skill-Name für den Start einer Aufgabe (`/name`): Buchstaben, Ziffern, `-`, `_`, `.`, `:` – nichts,
+/// was die Startnachricht verändern könnte (Leerzeichen, Zeilenumbrüche, Anführungszeichen).
+pub fn valid_skill(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars().count() <= 100
+        && !s.starts_with(['-', ':', '.'])
+        && s.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ':'))
+}
+
+/// Skills eines Projekts (Arbeitsverzeichnis = erster Ordner), z. B. für die Auswahl bei „+ Aufgabe“.
+#[tauri::command]
+pub async fn project_skills(state: State<'_, AppState>, project_id: String) -> Result<Vec<SkillInfo>, String> {
+    let workdir = state
+        .store
+        .lock()
+        .unwrap()
+        .project(&project_id)
+        .and_then(|p| p.folders.first().map(PathBuf::from))
+        .filter(|p| p.is_dir());
+    tauri::async_runtime::spawn_blocking(move || collect(config_dir().as_deref(), workdir.as_deref()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Skills und eigene Befehle, die Claude Code in dieser Sitzung kennt.
 #[tauri::command]
 pub async fn session_skills(state: State<'_, AppState>, id: String) -> Result<Vec<SkillInfo>, String> {
@@ -234,6 +258,12 @@ pub async fn session_skills(state: State<'_, AppState>, id: String) -> Result<Ve
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skill_namen_pruefen() {
+        assert!(valid_skill("projectfacts") && valid_skill("plugin:check") && valid_skill("git:aufraeumen"));
+        assert!(!valid_skill("") && !valid_skill("a b") && !valid_skill("x\n/clear") && !valid_skill("-p") && !valid_skill("a\"b"));
+    }
 
     #[test]
     fn kopf_lesen() {
