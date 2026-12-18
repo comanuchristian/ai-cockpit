@@ -229,9 +229,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] **Spracheingabe** (18.12.): Mikrofon-Knopf im Chat (⌘⇧M) und bei Aufgaben, Erkennung offline mit Whisper
       (whisper.cpp über `whisper-rs`, Aufnahme mit `cpal`), Modelle bei Bedarf laden, Einstellungen „Spracheingabe“.
       Am Remotedesktop über durchgereichtes Mikrofon. Geprüft: `cargo test` mit und ohne Feature, echte Erkennung
-      (`whisper_echt`: deutscher Satz per `say`, Modell base, 0,5 s), Intel-Teil der Mac-App baut, WebKit-Test des
+      (`whisper_echt`: deutscher Satz per `say`, Modell base, 0,5 s), Intel-Teil der Mac-App baut, Probebau Mac + Windows bei GitHub (`check.yml`) grün, WebKit-Test des
       Ablaufs mit nachgestelltem Kern. **Offen:** echte Mikrofon-Aufnahme in der App (Mac und Windows/Remotedesktop),
-      Windows-Build mit whisper.cpp (erst im Release-Workflow), Mikrofon-Erlaubnis nach Updates aus dem Quellcode.
+      Mikrofon-Erlaubnis nach Updates aus dem Quellcode.
 - [x] **Aufgabe mit Skill starten** (18.12.): „Skill“ bei „+ Aufgabe“ und in der offenen Aufgabe; Startnachricht
       beginnt mit `/<skill>`. Geprüft: `cargo test` (Namensprüfung), WebKit-Test mit Beispieldaten (Auswahl,
       Anzeige auf der Karte), echter Claude-Start mit `/context` als Startnachricht führt den Befehl aus.
