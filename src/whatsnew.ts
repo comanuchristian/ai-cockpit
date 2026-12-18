@@ -3,6 +3,8 @@
  * Je Version die neuen Funktionen: kurzer Text + Screenshot (neutrale Beispieldaten, keine echten Projekte/Kunden).
  * Screenshots liegen in `src/assets/whatsnew/` und werden mitgebaut. Neueste Version oben.
  */
+import skillsTippen0112 from "./assets/whatsnew/0.1.12-skills-tippen.png";
+import skillsUebersicht0112 from "./assets/whatsnew/0.1.12-skills-uebersicht.png";
 import bewegung0111 from "./assets/whatsnew/0.1.11-bewegung.png";
 import kopieren0110 from "./assets/whatsnew/0.1.10-kopieren.png";
 import diff0110 from "./assets/whatsnew/0.1.10-diff.png";
@@ -28,6 +30,30 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: WhatsNewRelease[] = [
+  {
+    version: "0.1.12",
+    items: [
+      {
+        title: "Skills direkt im Chat",
+        text:
+          "Tipp „/“ im Chat: Neben den Befehlen von Claude Code erscheinen jetzt alle deine Skills – aus dem Projekt, aus " +
+          "deinem Benutzerordner und von installierten Plugins –, jeweils mit kurzer Beschreibung und Herkunft. Hinter den " +
+          "Namen schreibst du, worum es gehen soll.",
+        image: skillsTippen0112,
+      },
+      {
+        title: "Übersicht aller Skills",
+        text:
+          "„Skills“ unten rechts im Chat zeigt alle Skills mit Erklärung, nach Herkunft sortiert und durchsuchbar. " +
+          "„Verwenden“ übernimmt einen Skill ins Nachrichtenfeld.",
+        image: skillsUebersicht0112,
+      },
+    ],
+    also: [
+      "Windows: Ist Claude Code über npm installiert, starten Sitzungen jetzt auch, wenn der Pfad Leerzeichen enthält " +
+        "(vorher: „Der Befehl \"C:\\Program\" ist entweder falsch geschrieben …“).",
+    ],
+  },
   {
     version: "0.1.11",
     items: [
