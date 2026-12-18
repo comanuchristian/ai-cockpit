@@ -86,7 +86,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `remote.json` | Fernsteuerung: an/aus, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
 | `last-version.txt` | Zuletzt gestartete Version (für das Popup „Neu in Version X“, `whatsnew.rs`) |
 | `projectfacts.json` | projectfacts-Zugang: Adresse, Gerätebenutzer, **Gerätepasswort**, Id und Name des zugehörigen Benutzers. Nur für den eigenen Benutzer lesbar (0600). Das Passwort geht nie an die Oberfläche |
-| `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben) |
+| `claude-hooks.json` | Hook-Konfiguration, die Claude per `--settings` bekommt (bei jedem Start neu geschrieben); enthält auch `enableAllProjectMcpServers: true`, damit die MCP-Server aus `.mcp.json` in Worktrees nicht jedes Mal neu freigegeben werden müssen |
 | `whisper/ggml-*.bin` | Sprachmodelle der Spracheingabe (bei Bedarf geladen, `.part` = unvollständiger Download) |
 | `events/<sitzung>.jsonl` | Hook-Ereignisse einer laufenden Sitzung (wird beim Entfernen der Sitzung gelöscht) |
 

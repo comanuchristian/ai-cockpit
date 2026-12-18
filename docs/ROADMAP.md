@@ -437,6 +437,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       „Wieder öffnen“ unverändert bleiben; Worktree/Branch bleiben (entfernt erst Löschen); laufende Sitzungen werden
       beim Archivieren nach Rückfrage beendet (Speicher); Filter global für alle Boards. Archivierte Aufgaben gehen
       nicht ans Handy. **Noch in der Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`, `cargo test`).
+- [x] MCP-Rückfrage in Worktrees (18.12.): „New MCP server found in this project“ erschien bei jeder Kanban-Aufgabe
+      neu, weil Claude die Freigabe je Ordner speichert. Die Cockpit-Einstellungen (`claude-hooks.json`, per
+      `--settings`) setzen jetzt `enableAllProjectMcpServers: true`. Geprüft: `cargo test`. Offen: unter Windows
+      mit einer neuen Aufgabe bestätigen.
 - [x] Onboarding zurück (10.12.): im Assistenten „Neues Projekt“ sind die erledigten Schritte oben (✓) jetzt
       Buttons und springen zu diesem Schritt zurück (Eingaben bleiben erhalten), zusätzlich zu „Zurück“ unten.
       **Noch in der Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`).

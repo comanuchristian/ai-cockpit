@@ -225,6 +225,10 @@ Alles andere – Starten, Rückfragen, Erledigt – funktioniert wie im Projekt-
 Aufgaben der Spalte. Ein Klick öffnet die Sitzung rechts im Board; ✕ beendet sie (mit Rückfrage) bzw. entfernt eine
 beendete. Temporäre Terminals erscheinen nicht.
 
+**MCP-Server ohne Rückfrage:** Hat ein Projekt eine `.mcp.json`, fragt Claude Code sonst in jedem neuen Ordner –
+also in jedem Worktree einer Aufgabe – „New MCP server found in this project“. Sitzungen aus dem Cockpit nutzen diese
+Server ohne Rückfrage (Einstellung `enableAllProjectMcpServers`). Die Frage, ob man dem Ordner vertraut, bleibt.
+
 **Terminal-Popup:** Im Kopf einer geöffneten Aufgabe (sobald sie eine Sitzung hat) bzw. Sitzung steht der Button
 **„Terminal“**. Er öffnet ein temporäres Terminal als Fenster über dem Board – im Ordner der Sitzung, bei Aufgaben
 also in deren Worktree. ✕ oben rechts, ein Klick neben das Fenster oder `exit` schließt es und beendet die Shell.
