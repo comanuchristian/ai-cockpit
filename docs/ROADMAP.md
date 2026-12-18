@@ -226,6 +226,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Release **0.1.11** (17.12.): Animationen (Telio-Stil) und Vollbild-Korrektur; Tag `v0.1.11`, danach
       `scripts/release.sh --upload`. 0.1.10 wurde nur als GitHub-Release gebaut, nicht auf comanu.de geladen (0.1.11
       folgte direkt; das Popup zeigt beim Sprung von 0.1.9 beide Versionen).
+- [x] Release **0.1.12** (18.12.): Skills im Chat (Vorschläge, Übersicht), Windows-Start mit npm-Installation.
+      Tag `v0.1.12` (erstes Release mit dem neuen Workflow: jeder Build lädt einzeln hoch), danach
+      `scripts/release.sh --upload`.
 - [x] **Windows: Start scheiterte mit „Der Befehl "C:\Program" …“** (18.12.): bei Claude Code aus npm
       (`claude.cmd` unter `C:\Program Files\…`) zerlegte `cmd.exe` die Befehlszeile. Jetzt wird das Ziel der
       `.cmd`-Datei direkt gestartet (`platform::claude_launch`), für Sitzungen und Archiv-Fragen. Geprüft:
