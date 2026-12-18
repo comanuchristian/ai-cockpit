@@ -1,0 +1,46 @@
+# Probebau ohne Veröffentlichung: Prüft, ob Mac- und Windows-Version (mit Spracheingabe) bauen,
+# bevor ein Release-Tag gesetzt wird. Auslöser: Push auf einen Zweig `check/…`
+# (z. B. `git push origin HEAD:check/spracheingabe`, danach den Zweig wieder löschen) oder von Hand.
+name: Probebau
+
+on:
+  push:
+    branches: ["check/**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macOS
+          - os: windows-latest
+            name: Windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+
+      # Die Tests des Kerns sind auf macOS/Linux ausgelegt; Windows prüft der Bau des Installers.
+      - name: Kern mit Spracheingabe testen
+        if: matrix.name == 'macOS'
+        run: npx vite build && cd src-tauri && cargo test --features voice
+
+      - name: Windows-Installer bauen (ohne Veröffentlichung)
+        if: matrix.name == 'Windows'
+        run: npx tauri build --bundles nsis --features voice

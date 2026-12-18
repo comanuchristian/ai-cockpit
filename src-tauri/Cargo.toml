@@ -34,6 +34,11 @@ hkdf = "0.12"
 sha2 = "0.10"
 rand_core = { version = "0.6", features = ["getrandom"] }
 
+# Spracheingabe (voice.rs): Mikrofon (cpal) und Spracherkennung whisper.cpp (whisper-rs).
+# Zuschaltbar, weil whisper.cpp zum Bauen cmake braucht: `tauri build --features voice`
+# (package.json/scripts/app-build.mjs schalten es ein, sobald cmake vorhanden ist).
+whisper-rs = { version = "0.16", optional = true }
+cpal = { version = "0.18", optional = true }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
@@ -42,6 +47,9 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[features]
+voice = ["dep:whisper-rs", "dep:cpal"]
 
 # Windows: Prozessliste samt Umgebung (AI_COCKPIT_SESSION) für die Dev-Server-Erkennung (processes.rs)
 [target.'cfg(windows)'.dependencies]

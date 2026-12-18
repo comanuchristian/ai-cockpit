@@ -17,7 +17,8 @@ import { FILE_TOOLS, ThinkingRow, ToolGroup, ToolStep, toolLabel } from "./ChatP
 import { copySelectionIn, copyText, resetCopied } from "./copy";
 import { MODELS, modeLabel, modelLabel } from "./StartOptions";
 import { BUILTIN, matchSlash, skillEntries, SkillsDialog } from "./SkillsDialog";
-import { shortcut } from "./platform";
+import { modKey, shortcut } from "./platform";
+import { DICTATE_SHORTCUT, DictateButton, insertText, isDictateKey, useDictation } from "./voice";
 
 interface Props {
   session: SessionInfo;
@@ -36,6 +37,7 @@ const SHORTCUTS: [string, string][] = [
   ["Umschalt+Tab", "Modus wechseln (Standard → Änderungen annehmen → Planmodus …)"],
   [shortcut("V"), "Bild aus der Zwischenablage einfügen"],
   ["Büroklammer", "Datei anhängen – Claude bekommt sie als @Pfad"],
+  [`Mikrofon / ${DICTATE_SHORTCUT}`, "Spracheingabe: sprechen, nochmal drücken – der Text landet im Feld (Esc verwirft)"],
   ["Klick auf `Code`", "Kopiert das Wort/den Befehl; Codeblöcke haben „Kopieren“"],
   ["Klick auf Dateipfad", "Öffnet die Datei im Editor (VS Code, sonst Texteditor); ⌥-Klick kopiert"],
   ["Markieren", "Kopiert sofort"],
@@ -234,6 +236,23 @@ export function ChatView({ session, onShowTerminal }: Props) {
   const slashList = slashOpen ? matchSlash(slashAll, text) : [];
 
   /** Feld setzen, Schreibmarke ans Ende; `fromHistory`: keine Befehlsvorschläge (↑/↓ blättert weiter) */
+  // Spracheingabe: erkannten Text an der Schreibmarke einfügen (vor dem Senden noch änderbar)
+  const dictation = useDictation((t) => {
+    const el = inputRef.current;
+    const v = el?.value ?? "";
+    const at = el?.selectionStart ?? v.length;
+    const next = insertText(v, at, t);
+    const pos = next.length - (v.length - at);
+    setText(next);
+    requestAnimationFrame(() => {
+      const e2 = inputRef.current;
+      if (!e2) return;
+      e2.focus();
+      e2.selectionStart = e2.selectionEnd = pos;
+      setCaret(pos);
+    });
+  });
+
   const setInput = (v: string, fromHistory = false) => {
     setText(v);
     setSlashOff(fromHistory);
@@ -467,6 +486,11 @@ export function ChatView({ session, onShowTerminal }: Props) {
           onPaste={onPaste}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
+            if (isDictateKey(e, modKey(e))) {
+              e.preventDefault();
+              dictation.toggle();
+              return;
+            }
             const el = e.currentTarget;
             // Dateisuche (@)
             if (atList.length) {
@@ -588,6 +612,7 @@ export function ChatView({ session, onShowTerminal }: Props) {
             ))}
           </div>
         )}
+        {running && <DictateButton d={dictation} className="chat-attach" hint={DICTATE_SHORTCUT} />}
         <button className="chat-attach" title="Datei anhängen (Claude bekommt sie als @Pfad)" disabled={!running} onClick={attach}>
           <Icon name="paperclip" />
         </button>

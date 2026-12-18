@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- Spracheingabe (voice.rs): Text für die Mikrofon-Abfrage von macOS -->
+  <key>NSMicrophoneUsageDescription</key>
+  <string>AI-Cockpit nutzt das Mikrofon für die Spracheingabe. Die Erkennung läuft auf diesem Rechner.</string>
+</dict>
+</plist>

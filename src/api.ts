@@ -302,7 +302,33 @@ export interface RemoteInfo {
   plan: RemotePlan | null;
 }
 
+/** Whisper-Modell der Spracheingabe (Kern: voice.rs) */
+export interface VoiceModel {
+  id: string;
+  label: string;
+  hint: string;
+  sizeMb: number;
+  installed: boolean;
+}
+
+export interface VoiceState {
+  /** In diesen Build eingebaut (beim Bauen war cmake vorhanden) */
+  available: boolean;
+  models: VoiceModel[];
+  recording: boolean;
+}
+
 export const api = {
+  voiceState: () => invoke<VoiceState>("voice_state"),
+  /** Lädt ein Modell; Fortschritt per Ereignis „voice-download“ ({ model, done, total }) */
+  voiceDownload: (modelId: string) => invoke<void>("voice_download", { modelId }),
+  voiceCancelDownload: () => invoke<void>("voice_cancel_download"),
+  voiceDelete: (modelId: string) => invoke<void>("voice_delete", { modelId }),
+  voiceStart: () => invoke<void>("voice_start"),
+  voiceLevel: () => invoke<number>("voice_level"),
+  /** Aufnahme beenden und erkennen (language: „de“, „en“ … oder „auto“) */
+  voiceStop: (modelId: string, language: string) => invoke<string>("voice_stop", { modelId, language }),
+  voiceCancel: () => invoke<void>("voice_cancel"),
   getNodes: () => invoke<TreeNode[]>("get_nodes"),
   /** Nur Projekte mit externen Ordnern; Änderungen meldet das Ereignis „drives-changed“ */
   driveStatus: () => invoke<Record<string, ProjectDrive>>("drive_status"),

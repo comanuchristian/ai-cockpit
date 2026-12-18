@@ -108,6 +108,12 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   **Skills** unten rechts öffnet die Übersicht: alle Skills mit Erklärung, durchsuchbar, „Verwenden“ übernimmt
   `/name` ins Nachrichtenfeld. Hinter den Namen schreibst du, worum es gehen soll. Claude nutzt passende Skills auch
   von selbst; solche, die nur Claude aufrufen darf, sind markiert.
+- **Spracheingabe:** Mikrofon-Knopf neben der Büroklammer oder ⌘⇧M (Windows: Strg+⇧M). Sprechen, dann noch einmal
+  klicken bzw. das Kürzel drücken: Der erkannte Text erscheint an der Schreibmarke und lässt sich vor dem Senden
+  korrigieren. Esc verwirft die Aufnahme. Über dem Knopf stehen Dauer und Pegel. Beim ersten Mal fragt die App, ob sie
+  das Sprachmodell laden darf (einmalig, je nach Modell 150–570 MB). Die Erkennung (Whisper) läuft danach offline auf
+  dem Rechner, es geht kein Ton ins Internet. Längste Aufnahme: 5 Minuten. Auch bei „+ Aufgabe“ (ohne Titel wird der
+  erste Satz zum Titel, der Rest zu Details) und in der geöffneten Aufgabe (an die Beschreibung).
 - **Bewegung:** Knöpfe, Listen und Dialoge reagieren mit kurzen Animationen. Wer sie nicht möchte, stellt in den
   macOS-Einstellungen unter Bedienungshilfen → Anzeige „Bewegung reduzieren“ ein.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt
@@ -367,6 +373,12 @@ Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in al
 
 - **Erscheinungsbild:** *System* (folgt dem Hell-/Dunkelmodus von macOS bzw. Windows), *Hell* oder *Dunkel*.
 - **Mitteilungen:** bei Rückfrage / wenn eine Sitzung fertig ist.
+- **Spracheingabe:** Sprachmodell wählen, laden oder löschen (*Klein* schnell, *Mittel* empfohlen, *Groß* am
+  genauesten) und Sprache (Deutsch, Englisch, automatisch). **Am Remotedesktop** in der Verbindung die Audioaufnahme
+  vom eigenen Rechner erlauben (Windows-Remotedesktop: Lokale Ressourcen → Remoteaudio → „Aufnahme von diesem
+  Computer“; Mac „Windows App“: Mikrofon in den Geräteeinstellungen der Verbindung). Dann hört AI-Cockpit auf dem
+  entfernten Rechner dein Mikrofon. macOS fragt beim ersten Mal, ob AI-Cockpit das Mikrofon nutzen darf (nach einem
+  Update aus dem Quellcode ggf. erneut).
 - **Smartphone:** Fernsteuerung vom Handy (siehe unten).
 - **projectfacts:** Gerätezugang für die Ticketauswahl bei neuen Aufgaben (siehe unten).
 - **Farbschema:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One,
@@ -487,7 +499,8 @@ GitHub-Releases (siehe README „Installation“) über die alte Version install
 ## 8. Speicher
 
 AI-Cockpit begrenzt den Verlauf bewusst: höchstens 4 MB pro Sitzung im Kern und 5.000 Zeilen pro Terminal-Ansicht.
-Archivierte Sitzungen belegen gar keinen Arbeitsspeicher.
+Archivierte Sitzungen belegen gar keinen Arbeitsspeicher. Das Sprachmodell der Spracheingabe liegt nur während der
+Erkennung im Speicher (je nach Modell etwa 0,3–1 GB) und wird danach freigegeben.
 
 ## 9. Windows
 

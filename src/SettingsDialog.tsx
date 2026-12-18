@@ -6,6 +6,7 @@ import { UpdateInfo } from "./api";
 import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 import { RemoteSettings } from "./RemoteSettings";
+import { VoiceSettings } from "./VoiceSettings";
 import { ProjectfactsSettings } from "./ProjectfactsSettings";
 
 /** Download-Seite der fertigen Pakete (vom Workflow `.github/workflows/release.yml` erzeugt). */
@@ -106,6 +107,8 @@ export function SettingsDialog({
             Nicht, wenn du die Sitzung gerade vor dir hast. Den Stand aller Sitzungen zeigt
             zusätzlich das ◆ {trayName} (? Rückfrage · ⟳ arbeitet · ✓ fertig).
           </p>
+
+          <VoiceSettings />
 
           <RemoteSettings />
 

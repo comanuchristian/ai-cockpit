@@ -632,3 +632,23 @@ button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px -8px var(--accent);
 .skill-choice { display: inline-flex; align-items: center; gap: 4px; padding: 1px 2px 1px 8px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); }
 .skill-choice button { border: none; background: none; padding: 0 6px; font-size: 11px; color: var(--muted); }
 .skill-choice button:hover { color: var(--text); transform: none; }
+
+/* Spracheingabe (voice.tsx): Mikrofon-Knopf und Statusanzeige darüber */
+.dictate { position: relative; display: inline-flex; align-items: center; }
+.dictate-btn { display: inline-flex; align-items: center; justify-content: center; }
+.dictate-btn.recording { color: #fff; background: var(--red); border-color: var(--red); animation: dictate-pulse 1.4s ease-in-out infinite; }
+@keyframes dictate-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 55%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--red) 0%, transparent); } }
+.dictate-status { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 20; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; padding: 5px 10px; font-size: 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.18); color: var(--text); animation: dictate-in .18s var(--ease-out, ease-out); }
+/* In Kanban-Formularen (schmale Spalte): Status als eigene Zeile statt schwebend */
+.kanban-new-opts .dictate, .kanban-editor .actions .dictate { display: contents; }
+.kanban-new-opts .dictate-status, .kanban-editor .actions .dictate-status { position: static; order: 10; flex-basis: 100%; white-space: normal; flex-wrap: wrap; box-shadow: none; }
+.dictate-status.error { white-space: normal; width: max-content; max-width: 360px; color: var(--red); }
+.dictate-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: dictate-blink 1s steps(2, start) infinite; }
+@keyframes dictate-blink { to { visibility: hidden; } }
+@keyframes dictate-in { from { opacity: 0; transform: translateY(4px); } }
+.dictate-level { width: 70px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.dictate-level span { display: block; height: 100%; background: var(--green); transition: width .1s linear; }
+@media (prefers-reduced-motion: reduce) { .dictate-btn.recording, .dictate-dot, .dictate-status { animation: none; } }
+.voice-model { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.voice-model .check { align-items: flex-start; }
+.voice-model .spacer { flex: 1; }
