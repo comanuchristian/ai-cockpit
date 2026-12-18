@@ -69,6 +69,71 @@ pub fn claude_program() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("claude"))
 }
 
+/// Windows: Programm und Vorab-Argumente, um Claude Code **ohne cmd.exe** zu starten.
+///
+/// npm legt `claude.cmd` an. Startet man eine `.cmd`-Datei, reicht Windows sie an `cmd.exe /c` weiter, und das
+/// zerlegt die Befehlszeile falsch, sobald der Pfad Leerzeichen hat (`C:\Program Files\…`) und weitere Argumente in
+/// Anführungszeichen stehen: „Der Befehl "C:\Program" ist entweder falsch geschrieben …“. Außerdem wirken dort
+/// Zeichen wie `&` oder `%` aus der Startnachricht als Befehle. Deshalb wird das Ziel der `.cmd`-Datei gelesen
+/// (`node …\cli.js` bzw. eine `.exe`) und direkt gestartet. Klappt das nicht, bleibt es bei der `.cmd`-Datei.
+#[cfg(windows)]
+pub fn claude_launch() -> (PathBuf, Vec<String>) {
+    let p = claude_program();
+    let is_batch = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"));
+    if is_batch {
+        if let Some(r) = std::fs::read_to_string(&p).ok().zip(p.parent()).and_then(|(text, dir)| {
+            resolve_cmd_shim(&text, dir, || find_in_path("node"))
+        }) {
+            return r;
+        }
+    }
+    (p, vec![])
+}
+
+/// Liest eine von npm erzeugte `.cmd`-Datei (cmd-shim): Zeile mit `%*`, darin Pfade mit `%dp0%` (= Ordner der
+/// Datei). Ziel `.exe` → direkt; sonst Skript → `node` (neben der Datei oder im PATH) mit dem Skript als erstem
+/// Argument. Nur vorhandene Dateien; sonst None.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn resolve_cmd_shim(
+    text: &str,
+    dir: &std::path::Path,
+    node_in_path: impl FnOnce() -> Option<PathBuf>,
+) -> Option<(PathBuf, Vec<String>)> {
+    let resolve = |raw: &str| -> Option<PathBuf> {
+        let rest = raw.split_once("%dp0%")?.1;
+        let mut p = dir.to_path_buf();
+        for part in rest.split(['\\', '/']).filter(|s| !s.is_empty()) {
+            p.push(part);
+        }
+        Some(p)
+    };
+    let line = text.lines().rev().find(|l| l.contains("%*") && l.contains("%dp0%"))?;
+    // Werte in Anführungszeichen: jedes zweite Stück nach dem Teilen an "
+    let target = line
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|q| q.contains("%dp0%"))
+        .filter_map(resolve)
+        .find(|p| {
+            p.is_file()
+                && !p
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.eq_ignore_ascii_case("node.exe"))
+        })?;
+    let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    if ext == "exe" {
+        return Some((target, vec![]));
+    }
+    let local_node = dir.join("node.exe");
+    let node = if local_node.is_file() { Some(local_node) } else { node_in_path() }?;
+    Some((node, vec![target.to_string_lossy().into_owned()]))
+}
+
 /// Windows: Shell für Terminal-Sitzungen. PowerShell 7 (`pwsh`), wenn installiert,
 /// sonst die eingebaute Windows PowerShell.
 #[cfg(windows)]
@@ -142,5 +207,35 @@ mod tests {
         let name = if cfg!(windows) { "cmd" } else { "sh" };
         assert!(find_in_path(name).is_some());
         assert!(find_in_path("gibt-es-sicher-nicht-xyz").is_none());
+    }
+
+    #[test]
+    fn npm_cmd_aufloesen() {
+        let dir = std::env::temp_dir().join(format!("aic-shim-{}", std::process::id()));
+        let cli = dir.join("node_modules").join("@anthropic-ai").join("claude-code").join("cli.js");
+        std::fs::create_dir_all(cli.parent().unwrap()).unwrap();
+        std::fs::write(&cli, "").unwrap();
+        // So erzeugt npm (cmd-shim) die Datei
+        let shim = "@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\n\
+IF EXIST \"%dp0%\\node.exe\" (\r\n  SET \"_prog=%dp0%\\node.exe\"\r\n) ELSE (\r\n  SET \"_prog=node\"\r\n)\r\n\r\n\
+endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & \"%_prog%\"  \"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js\" %*\r\n";
+        let fake_node = PathBuf::from("/x/node.exe");
+        let (prog, pre) = resolve_cmd_shim(shim, &dir, || Some(fake_node.clone())).unwrap();
+        assert_eq!(prog, fake_node);
+        assert_eq!(pre, vec![cli.to_string_lossy().into_owned()]);
+        // node.exe neben der Datei hat Vorrang
+        std::fs::write(dir.join("node.exe"), "").unwrap();
+        let (prog, _) = resolve_cmd_shim(shim, &dir, || None).unwrap();
+        assert_eq!(prog, dir.join("node.exe"));
+        // Ziel ist eine .exe: direkt starten
+        let exe = dir.join("node_modules").join("@anthropic-ai").join("claude-code").join("bin").join("claude.exe");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::write(&exe, "").unwrap();
+        let shim_exe = "\"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe\"   %*";
+        assert_eq!(resolve_cmd_shim(shim_exe, &dir, || None), Some((exe, vec![])));
+        // Unbekannter Aufbau oder fehlendes Ziel: None (dann bleibt es bei der .cmd-Datei)
+        assert_eq!(resolve_cmd_shim("@echo hallo", &dir, || None), None);
+        assert_eq!(resolve_cmd_shim("\"%dp0%\\fehlt.js\" %*", &dir, || None), None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

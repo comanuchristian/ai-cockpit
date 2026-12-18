@@ -86,7 +86,9 @@ fn is_browser(p: &Proc) -> bool {
 }
 
 fn is_claude(p: &Proc) -> bool {
+    // Auch Claude Code aus npm, das als `node …/@anthropic-ai/claude-code/cli.js` läuft (Windows startet es so direkt)
     stem(&p.exe) == "claude"
+        || (stem(&p.exe).eq_ignore_ascii_case("node") && p.args.replace('\\', "/").contains("@anthropic-ai/claude-code/"))
 }
 
 /// Anzeigename: Programm, bei Interpretern plus Skript („node vite“, „dotnet blazor-devserver.dll“).
@@ -532,6 +534,12 @@ mod tests {
         let m = parse_lsof("p86157\nf232\nn127.0.0.1:7217\nf233\nn[::1]:7217\np86070\nf576\nn*:5586\n");
         assert_eq!(m[&86157], vec![7217, 7217]);
         assert_eq!(m[&86070], vec![5586]);
+    }
+
+    #[test]
+    fn claude_aus_npm_erkannt() {
+        assert!(is_claude(&p(1, 0, "C:\\Program Files\\nodejs\\node.exe", "node \"C:\\Program Files\\nodejs\\node_modules\\@anthropic-ai\\claude-code\\cli.js\" --settings x", None)));
+        assert!(!is_claude(&p(2, 0, "node", "node ./node_modules/.bin/vite", None)));
     }
 
     #[test]

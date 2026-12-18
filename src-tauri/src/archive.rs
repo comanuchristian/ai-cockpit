@@ -153,7 +153,12 @@ pub fn ask_claude(folders: &[String], claude_id: &str, prompt: &str, timeout: Du
         c
     };
     #[cfg(windows)]
-    let mut cmd = Command::new(crate::platform::claude_program());
+    let mut cmd = {
+        let (program, pre) = crate::platform::claude_launch();
+        let mut c = Command::new(program);
+        c.args(pre);
+        c
+    };
     crate::platform::no_console_window(&mut cmd);
     cmd.arg("-p")
         .args(["--resume", claude_id, "--fork-session", "--no-session-persistence"])

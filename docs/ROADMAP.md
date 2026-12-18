@@ -226,6 +226,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Release **0.1.11** (17.12.): Animationen (Telio-Stil) und Vollbild-Korrektur; Tag `v0.1.11`, danach
       `scripts/release.sh --upload`. 0.1.10 wurde nur als GitHub-Release gebaut, nicht auf comanu.de geladen (0.1.11
       folgte direkt; das Popup zeigt beim Sprung von 0.1.9 beide Versionen).
+- [x] **Windows: Start scheiterte mit „Der Befehl "C:\Program" …“** (18.12.): bei Claude Code aus npm
+      (`claude.cmd` unter `C:\Program Files\…`) zerlegte `cmd.exe` die Befehlszeile. Jetzt wird das Ziel der
+      `.cmd`-Datei direkt gestartet (`platform::claude_launch`), für Sitzungen und Archiv-Fragen. Geprüft:
+      `cargo test` (npm-Datei auflösen, node daneben/im PATH, .exe-Ziel, unbekannter Aufbau), Rumpf auf dem Mac
+      kompiliert (Windows-Check scheitert lokal an `llvm-rc`). **Offen:** auf einem Windows-Rechner mit npm-Installation
+      bestätigen.
 - [x] **Skills im Chat** (18.12.): „/“ schlägt neben den Befehlen alle Skills und eigenen Befehle vor (Projekt,
       persönlich, Plugins – `skills.rs`); Übersicht „Skills“ unten rechts mit Erklärung, Suche und „Verwenden“.
       Geprüft: `cargo test` (Kopf lesen, Quellen/Vorrang, Plugins an/aus), Echttest gegen die eigene Einrichtung
