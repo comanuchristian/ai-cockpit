@@ -29,6 +29,9 @@ export const BUILTIN: SlashEntry[] = [
 ].map((e) => ({ ...e, source: "Claude Code" }));
 
 /** Skills als „/“-Vorschläge (nur solche, die man selbst aufrufen darf) */
+/** Eingebaute Befehle, die als Start einer Aufgabe sinnvoll sind */
+const TASK_BUILTIN = ["/review", "/security-review", "/init"];
+
 export function skillEntries(skills: SkillInfo[]): SlashEntry[] {
   return skills
     .filter((s) => !s.modelOnly)
@@ -57,11 +60,14 @@ export function SkillsDialog({
   error,
   onPick,
   onClose,
+  forTask = false,
 }: {
   skills: SkillInfo[] | null;
   error: string | null;
   onPick: (cmd: string) => void;
   onClose: () => void;
+  /** Auswahl für eine Kanban-Aufgabe: nur Befehle, die als Start einer Aufgabe taugen */
+  forTask?: boolean;
 }) {
   const [q, setQ] = useState("");
   useEffect(() => {
@@ -88,10 +94,10 @@ export function SkillsDialog({
       bySource.set(s.source, list);
     }
     for (const [source, items] of bySource) out.push({ source, items });
-    const builtin = BUILTIN.filter((b) => hit(b.cmd, b.text));
+    const builtin = BUILTIN.filter((b) => (!forTask || TASK_BUILTIN.includes(b.cmd)) && hit(b.cmd, b.text));
     if (builtin.length) out.push({ source: "Claude Code", items: builtin });
     return out;
-  }, [skills, q]);
+  }, [skills, q, forTask]);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -100,11 +106,18 @@ export function SkillsDialog({
           <h2>
             <Icon name="sparkles" /> Skills
           </h2>
+          {forTask ? (
+            <p className="muted skills-intro">
+              Die Aufgabe startet mit diesem Skill: Claude ruft ihn als Erstes auf, Titel und Beschreibung der Aufgabe sind
+              sein Auftrag.
+            </p>
+          ) : (
           <p className="muted skills-intro">
             Skills sind Anleitungen und Werkzeuge, die Claude für bestimmte Aufgaben mitbringt. Claude nutzt passende
             Skills von selbst; gezielt rufst du einen mit <code>/name</code> auf – im Chat schlägt „/“ sie beim Tippen vor.
             Hinter den Namen kannst du schreiben, worum es gehen soll.
           </p>
+          )}
           <input
             className="skills-search"
             autoFocus
@@ -132,8 +145,11 @@ export function SkillsDialog({
                     {it.note && <span className="skills-note">{it.note}</span>}
                     <span className="spacer" />
                     {it.note !== "nur Claude ruft ihn auf" && (
-                      <button title="In das Nachrichtenfeld übernehmen" onClick={() => onPick(it.cmd)}>
-                        Verwenden
+                      <button
+                        title={forTask ? "Aufgabe mit diesem Skill starten" : "In das Nachrichtenfeld übernehmen"}
+                        onClick={() => onPick(it.cmd)}
+                      >
+                        {forTask ? "Auswählen" : "Verwenden"}
                       </button>
                     )}
                   </div>

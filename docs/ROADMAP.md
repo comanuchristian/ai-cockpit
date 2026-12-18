@@ -226,6 +226,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 - [x] Release **0.1.11** (17.12.): Animationen (Telio-Stil) und Vollbild-Korrektur; Tag `v0.1.11`, danach
       `scripts/release.sh --upload`. 0.1.10 wurde nur als GitHub-Release gebaut, nicht auf comanu.de geladen (0.1.11
       folgte direkt; das Popup zeigt beim Sprung von 0.1.9 beide Versionen).
+- [x] **Aufgabe mit Skill starten** (18.12.): „Skill“ bei „+ Aufgabe“ und in der offenen Aufgabe; Startnachricht
+      beginnt mit `/<skill>`. Geprüft: `cargo test` (Namensprüfung), WebKit-Test mit Beispieldaten (Auswahl,
+      Anzeige auf der Karte), echter Claude-Start mit `/context` als Startnachricht führt den Befehl aus.
+      Offen: Handy-Aufträge (`remote.rs`) haben noch keinen Skill.
 - [x] Release **0.1.12** (18.12.): Skills im Chat (Vorschläge, Übersicht), Windows-Start mit npm-Installation.
       Tag `v0.1.12` (erstes Release mit dem neuen Workflow: jeder Build lädt einzeln hoch), danach
       `scripts/release.sh --upload`.

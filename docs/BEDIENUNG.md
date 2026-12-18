@@ -231,6 +231,10 @@ ist. Die Karte steht dabei schon in der Spalte, in die sie gehört. Ein zweiter 
 
 **Aufgabe anlegen:** „+ Aufgabe“ in der Spalte *Offen*, Titel und optional Details eintragen.
 „Anlegen“ legt sie nur an, „Anlegen & starten“ startet sofort.
+**Mit einem Skill starten (freiwillig):** „Skill“ im Formular öffnet die Skills des Projekts (Projekt, persönlich,
+Plugins, dazu `/review`, `/security-review`, `/init`); „Auswählen“ übernimmt einen. Die Aufgabe startet dann mit
+`/<skill>`, Titel und Details sind sein Auftrag. Auf der Karte steht der Skill (z. B. `/release-check`); ✕ entfernt
+ihn. Ändern lässt er sich auch in der geöffneten Aufgabe, solange sie noch nicht gestartet ist.
 Die Karte zeigt die Details nur, solange die Aufgabe offen ist; in den anderen Spalten stehen nur Titel (höchstens
 drei Zeilen) und Status – die Details stehen in der geöffneten Aufgabe.
 

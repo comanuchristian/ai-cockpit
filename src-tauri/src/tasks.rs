@@ -75,6 +75,9 @@ pub struct Task {
     pub model: Option<String>,
     #[serde(default)]
     pub mode: Option<String>,
+    /// Skill, mit dem die Aufgabe startet (Startnachricht beginnt mit `/<skill>`), siehe `skills::valid_skill`
+    #[serde(default)]
+    pub skill: Option<String>,
     /// Nur für die Oberfläche, beim Auflisten berechnet: Gibt es im Worktree etwas zu übernehmen
     /// (neue Commits auf dem Branch oder noch nicht committete Änderungen)?
     #[serde(default, skip_deserializing)]
@@ -251,7 +254,9 @@ fn create_worktree(task: &Task, workdir: &str) -> Result<Option<(String, String,
 }
 
 fn task_prompt(t: &Task) -> String {
-    let mut p = format!("Aufgabe aus dem Kanban-Board des AI-Cockpits: {}\n", t.title);
+    // Mit Skill: Claude Code startet ihn direkt (`/skill Auftrag …`), der Rest der Nachricht ist sein Auftrag
+    let skill = t.skill.as_deref().filter(|s| crate::skills::valid_skill(s)).map(|s| format!("/{s} ")).unwrap_or_default();
+    let mut p = format!("{skill}Aufgabe aus dem Kanban-Board des AI-Cockpits: {}\n", t.title);
     if !t.description.trim().is_empty() {
         p += &format!("\n{}\n", t.description.trim());
     }
@@ -357,12 +362,14 @@ pub async fn create_task(
     description: String,
     model: Option<String>,
     mode: Option<String>,
+    skill: Option<String>,
 ) -> Result<Task, String> {
     off_main(app, move |app, state| {
         let mut t = create(app, state, project_id, title, description)?;
-        if model.is_some() || mode.is_some() {
+        if model.is_some() || mode.is_some() || skill.is_some() {
             t.model = clean_choice(model, valid_model);
             t.mode = clean_choice(mode, valid_mode);
+            t.skill = clean_choice(skill, crate::skills::valid_skill);
             state.tasks.lock().unwrap().put(t.clone())?;
         }
         Ok(t)
@@ -398,6 +405,7 @@ fn create(app: &AppHandle, state: &AppState, project_id: String, title: String, 
         archived: false,
         model: None,
         mode: None,
+        skill: None,
         has_changes: false,
     };
     state.tasks.lock().unwrap().put(t.clone())?;
@@ -414,6 +422,7 @@ pub async fn update_task(
     description: String,
     model: Option<String>,
     mode: Option<String>,
+    skill: Option<String>,
 ) -> Result<(), String> {
     off_main(app, move |app, state| {
         let mut store = state.tasks.lock().unwrap();
@@ -422,6 +431,7 @@ pub async fn update_task(
         t.description = description.trim().to_string();
         t.model = clean_choice(model, valid_model);
         t.mode = clean_choice(mode, valid_mode);
+        t.skill = clean_choice(skill, crate::skills::valid_skill);
         store.put(t)?;
         drop(store);
         cleanup_images(state);
@@ -615,7 +625,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, model: None, mode: None,
+            base_branch: None, merged: false, archived: false, model: None, mode: None, skill: None,
             has_changes: false,
         };
         let (repo, wt, branch, _base, cwd) =
@@ -658,7 +668,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Rest".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, model: None, mode: None,
+            base_branch: None, merged: false, archived: false, model: None, mode: None, skill: None,
             has_changes: false,
         };
         // Übrig vom gescheiterten Versuch: Branch und halber Worktree-Ordner
@@ -682,7 +692,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, model: None, mode: None, has_changes: false,
+            base_branch: None, merged: false, archived: false, model: None, mode: None, skill: None, has_changes: false,
         };
         let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
         assert_ne!(base, "HEAD");

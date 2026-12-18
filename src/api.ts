@@ -144,6 +144,8 @@ export interface Task {
   /** Modell und Modus für Claude beim Start (null = Standard) */
   model?: string | null;
   mode?: string | null;
+  /** Skill, mit dem die Aufgabe startet (ohne „/“; Startnachricht beginnt mit „/skill“) */
+  skill?: string | null;
 }
 
 /** Hintergrundprozess einer Sitzung: Dev-Server mit Port oder Browser (siehe src-tauri/src/processes.rs) */
@@ -315,6 +317,8 @@ export const api = {
   sessionChat: (id: string, rev: number | null) => invoke<ChatView | null>("session_chat", { id, rev }),
   chatSend: (id: string, text: string) => invoke<void>("chat_send", { id, text }),
   sessionSkills: (id: string) => invoke<SkillInfo[]>("session_skills", { id }),
+  /** Skills eines Projekts (erster Ordner), z. B. für „+ Aufgabe“ */
+  projectSkills: (projectId: string) => invoke<SkillInfo[]>("project_skills", { projectId }),
   sessionFiles: (id: string, query: string) => invoke<string[]>("session_files", { id, query }),
   filesExist: (id: string, paths: string[]) => invoke<boolean[]>("files_exist", { id, paths }),
   openInEditor: (id: string, path: string, line: number | null) => invoke<void>("open_in_editor", { id, path, line }),
@@ -349,10 +353,23 @@ export const api = {
   suggestArchive: (id: string) => invoke<ArchiveSuggestion>("suggest_archive", { id }),
   checkArchiveNow: (id: string) => invoke<void>("check_archive_now", { id }),
   listTasks: () => invoke<Task[]>("list_tasks"),
-  createTask: (projectId: string, title: string, description: string, model?: string | null, mode?: string | null) =>
-    invoke<Task>("create_task", { projectId, title, description, model: model || null, mode: mode || null }),
-  updateTask: (id: string, title: string, description: string, model?: string | null, mode?: string | null) =>
-    invoke<void>("update_task", { id, title, description, model: model || null, mode: mode || null }),
+  createTask: (
+    projectId: string,
+    title: string,
+    description: string,
+    model?: string | null,
+    mode?: string | null,
+    skill?: string | null,
+  ) =>
+    invoke<Task>("create_task", { projectId, title, description, model: model || null, mode: mode || null, skill: skill || null }),
+  updateTask: (
+    id: string,
+    title: string,
+    description: string,
+    model?: string | null,
+    mode?: string | null,
+    skill?: string | null,
+  ) => invoke<void>("update_task", { id, title, description, model: model || null, mode: mode || null, skill: skill || null }),
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   /** Erledigte Aufgaben archivieren bzw. zurückholen (nicht erledigte überspringt der Kern) */
   setTasksArchived: (ids: string[], archived: boolean) => invoke<void>("set_tasks_archived", { ids, archived }),

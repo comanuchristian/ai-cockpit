@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { api, nodePath, Question, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
+import { api, nodePath, Question, SkillInfo, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
 import { SessionView, useViewMode, ViewToggle } from "./SessionView";
 import { ModelModePicker, modeLabel, modelLabel } from "./StartOptions";
 import { TerminalPopup } from "./TerminalPopup";
@@ -9,6 +9,7 @@ import { ProjectIcon } from "./ProjectIcon";
 import { findTicketNumber, TicketPicker, ticketDescription, ticketTitle } from "./TicketPicker";
 import { Icon } from "./Icons";
 import { ProcessBar, ProcessChips, processLabel, useSessionBrowsers, useSessionProcesses } from "./SessionProcesses";
+import { SkillsDialog } from "./SkillsDialog";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 
 type Column = "open" | "working" | "question" | "review" | "done";
@@ -412,9 +413,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
           // die Beschreibung steht in der Detailansicht.
           col === "open" && t.description && <div className="kanban-card-desc">{shortDescription(t.description)}</div>
         )}
-        {col === "open" && (t.model || t.mode) && (
+        {col === "open" && (t.model || t.mode || t.skill) && (
           <div className="kanban-card-meta">
-            <span>{[t.model && modelLabel(t.model), t.mode && modeLabel(t.mode)].filter(Boolean).join(" · ")}</span>
+            <span>
+              {[t.skill && `/${t.skill}`, t.model && modelLabel(t.model), t.mode && modeLabel(t.mode)].filter(Boolean).join(" · ")}
+            </span>
           </div>
         )}
         {projectLine(t.projectId)}
@@ -518,9 +521,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
                     projects={overview ? nodes.filter((n) => n.kind === "project") : undefined}
                     projectName={projectName}
                     onCancel={() => setAdding(false)}
-                    onCreate={async (projectId, title, desc, startNow, model, mode) => {
+                    projectId={project?.id}
+                    onCreate={async (projectId, title, desc, startNow, model, mode, skill) => {
                       setAdding(false);
-                      const t = await api.createTask(project?.id ?? projectId, title, desc, model, mode).catch((e) => {
+                      const t = await api.createTask(project?.id ?? projectId, title, desc, model, mode, skill).catch((e) => {
                         message(String(e), { kind: "warning" });
                         return null;
                       });
@@ -749,13 +753,24 @@ function NewTask(p: {
   /** Gesamtübersicht: Projekte zur Auswahl; sonst steht das Projekt fest. */
   projects?: TreeNode[];
   projectName: (id: string) => string;
+  /** Projekt der Aufgabe, wenn es feststeht (Projektansicht) */
+  projectId?: string;
   onCancel: () => void;
-  onCreate: (projectId: string, title: string, description: string, startNow: boolean, model: string, mode: string) => void;
+  onCreate: (
+    projectId: string,
+    title: string,
+    description: string,
+    startNow: boolean,
+    model: string,
+    mode: string,
+    skill: string,
+  ) => void;
 }) {
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
   const [model, setModel] = useState("");
   const [mode, setMode] = useState("");
+  const [skill, setSkill] = useState("");
   const [checking, setChecking] = useState(false);
   // projectfacts-Ticket als Vorlage: nur sichtbar, wenn der Gerätezugang eingerichtet ist
   const [pfReady, setPfReady] = useState(false);
@@ -805,12 +820,19 @@ function NewTask(p: {
         d = [title.trim(), desc.trim()].filter(Boolean).join("\n\n");
       }
     }
-    p.onCreate(projectId, t, d, startNow, model, mode);
+    p.onCreate(projectId, t, d, startNow, model, mode, skill);
   };
   return (
     <div className="kanban-new">
       {p.projects && (
-        <select value={projectId} onChange={(e) => setProjectId(e.target.value)} title="Projekt der Aufgabe">
+        <select
+          value={projectId}
+          onChange={(e) => {
+            setProjectId(e.target.value);
+            setSkill(""); // Skills gehören zum Projekt
+          }}
+          title="Projekt der Aufgabe"
+        >
           {sorted.length === 0 && <option value="">Noch kein Projekt angelegt</option>}
           {sorted.map((o) => (
             <option key={o.id} value={o.id}>
@@ -849,15 +871,18 @@ function NewTask(p: {
         onKeyDown={(e) => e.key === "Escape" && p.onCancel()}
       />
       <TaskImageStrip text={desc} onRemove={(path) => setDesc((d) => removeImage(d, path))} />
-      <ModelModePicker
-        model={model}
-        mode={mode}
-        compact
-        onChange={(m, md) => {
-          setModel(m);
-          setMode(md);
-        }}
-      />
+      <div className="kanban-new-opts">
+        <SkillChoice projectId={p.projectId ?? projectId} skill={skill} onChange={setSkill} />
+        <ModelModePicker
+          model={model}
+          mode={mode}
+          compact
+          onChange={(m, md) => {
+            setModel(m);
+            setMode(md);
+          }}
+        />
+      </div>
       <div className="kanban-card-actions">
         <button disabled={!ready || checking} onClick={() => create(false)}>
           Anlegen
@@ -882,16 +907,22 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
   const [desc, setDesc] = useState(task.description);
   const [model, setModel] = useState(task.model ?? "");
   const [mode, setMode] = useState(task.mode ?? "");
+  const [skill, setSkill] = useState(task.skill ?? "");
   const dirty =
-    title !== task.title || desc !== task.description || model !== (task.model ?? "") || mode !== (task.mode ?? "");
+    title !== task.title ||
+    desc !== task.description ||
+    model !== (task.model ?? "") ||
+    mode !== (task.mode ?? "") ||
+    skill !== (task.skill ?? "");
   const onPaste = imagePasteHandler(setDesc);
   useEffect(() => {
     setTitle(task.title);
     setDesc(task.description);
     setModel(task.model ?? "");
     setMode(task.mode ?? "");
-  }, [task.title, task.description, task.model, task.mode]);
-  const save = () => api.updateTask(task.id, title, desc, model, mode);
+    setSkill(task.skill ?? "");
+  }, [task.title, task.description, task.model, task.mode, task.skill]);
+  const save = () => api.updateTask(task.id, title, desc, model, mode, skill);
   return (
     <div className="kanban-editor">
       <input className="big-input" value={title} onChange={(e) => setTitle(e.target.value)} onPaste={onPaste} />
@@ -905,6 +936,7 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
       />
       <TaskImageStrip text={desc} onRemove={(path) => setDesc((d) => removeImage(d, path))} />
       <div className="actions">
+        {task.state === "open" && <SkillChoice projectId={task.projectId} skill={skill} onChange={setSkill} />}
         <ModelModePicker
           model={model}
           mode={mode}
@@ -932,6 +964,59 @@ function TaskEditor({ task, onStart, busy }: { task: Task; onStart: () => void; 
         task.worktree && <p className="muted small">Worktree: {task.worktree}</p>
       )}
     </div>
+  );
+}
+
+/** Skill, mit dem eine Aufgabe startet: Knopf „Skill“ bzw. gewählter Skill mit ✕; Auswahl in der Skills-Übersicht. */
+function SkillChoice({ projectId, skill, onChange }: { projectId: string; skill: string; onChange: (s: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [skills, setSkills] = useState<SkillInfo[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open || !projectId) return;
+    setSkills(null);
+    setError(null);
+    let live = true;
+    api
+      .projectSkills(projectId)
+      .then((l) => live && setSkills(l))
+      .catch((e) => live && setError(String(e)));
+    return () => {
+      live = false;
+    };
+  }, [open, projectId]);
+  return (
+    <>
+      {skill ? (
+        <span className="skill-choice" title="Die Aufgabe startet mit diesem Skill">
+          <Icon name="sparkles" /> /{skill}
+          <button title="Ohne Skill starten" onClick={() => onChange("")}>
+            ✕
+          </button>
+        </span>
+      ) : (
+        <button
+          className="skill-choice-add"
+          disabled={!projectId}
+          title="Aufgabe mit einem Skill starten (z. B. ein Review oder ein eigener Ablauf)"
+          onClick={() => setOpen(true)}
+        >
+          <Icon name="sparkles" /> Skill
+        </button>
+      )}
+      {open && (
+        <SkillsDialog
+          forTask
+          skills={skills}
+          error={error}
+          onClose={() => setOpen(false)}
+          onPick={(cmd) => {
+            onChange(cmd.replace(/^\//, ""));
+            setOpen(false);
+          }}
+        />
+      )}
+    </>
   );
 }
 
