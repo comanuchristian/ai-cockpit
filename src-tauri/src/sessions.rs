@@ -208,6 +208,11 @@ fn now() -> u64 {
 /// Hook-Konfiguration für Claude Code. Jeder Hook hängt das Ereignis (JSON von
 /// stdin) an die Datei aus $AI_COCKPIT_EVENTS an. Ohne diese Variable passiert
 /// nichts, damit Sitzungen außerhalb des Cockpits unberührt bleiben.
+///
+/// `enableAllProjectMcpServers`: MCP-Server aus der `.mcp.json` des Projekts ohne Rückfrage
+/// nutzen. Claude merkt sich die Freigabe je Ordner, fragt also in jedem neuen Worktree einer
+/// Kanban-Aufgabe erneut („New MCP server found in this project“). Die Ordner hat der Nutzer
+/// selbst dem Projekt zugeordnet; die Vertrauensfrage zum Ordner bleibt davon unberührt.
 pub fn hook_settings_json() -> String {
     let cmd = crate::platform::hook_command();
     let hook = serde_json::json!([{ "hooks": [{ "type": "command", "command": cmd }] }]);
@@ -223,7 +228,7 @@ pub fn hook_settings_json() -> String {
     ] {
         hooks.insert(ev.to_string(), hook.clone());
     }
-    serde_json::json!({ "hooks": hooks }).to_string()
+    serde_json::json!({ "hooks": hooks, "enableAllProjectMcpServers": true }).to_string()
 }
 
 /// Werkzeuge, mit denen Claude dich etwas fragt und auf die Antwort wartet.
@@ -996,6 +1001,13 @@ impl Sessions {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hook_settings_aktivieren_projekt_mcp() {
+        let v: serde_json::Value = serde_json::from_str(&super::hook_settings_json()).unwrap();
+        assert_eq!(v["enableAllProjectMcpServers"], true);
+        assert!(v["hooks"]["Stop"].is_array());
+    }
+
 
     #[test]
     fn sitzungsname_bereinigen() {
