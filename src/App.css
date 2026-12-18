@@ -489,7 +489,24 @@ a.chat-tool-detail:hover { text-decoration: underline; }
 .chat-slash > div.active { background: var(--select); }
 .chat-slash code { font-family: Menlo, monospace; flex: none; }
 .chat-slash .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-help-toggle { display: inline-flex; align-items: center; color: var(--muted); }
+.chat-help-toggle { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); text-decoration: none; }
+.chat-slash-source { margin-left: auto; flex: none; font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.modal.skills-dialog { width: 720px; height: min(720px, calc(100vh - 64px)); }
+.skills-dialog h2 { display: flex; align-items: center; gap: 8px; }
+.skills-intro { margin: 0 0 10px; line-height: 1.5; }
+.skills-intro code, .skills-dialog .small code { font-family: Menlo, monospace; font-size: 12px; }
+.skills-search { width: 100%; box-sizing: border-box; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; margin-bottom: 6px; transition: border-color .2s, box-shadow .2s; }
+.skills-search:focus { outline: none; border-color: var(--select-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.skills-group h3 { font-size: 13px; margin: 16px 0 6px; }
+.skills-group h3 .muted { font-weight: normal; font-size: 12px; }
+.skills-item { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; background: var(--bg); transition: border-color .18s, transform .2s var(--ease-out); }
+.skills-item:hover { border-color: var(--select-line); transform: translateX(2px); }
+.skills-item-head { display: flex; align-items: center; gap: 8px; }
+.skills-item-head code { font-family: Menlo, monospace; font-weight: 600; }
+.skills-item-head .spacer { flex: 1; }
+.skills-item-head button { padding: 1px 9px; font-size: 12px; }
+.skills-note { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.skills-item-text { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.45; }
 .chat-help-toggle.active { color: var(--text); }
 .chat-help { position: absolute; right: 12px; bottom: 34px; z-index: 6; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 8px 12px; font-size: 12px; display: grid; gap: 4px; max-width: min(460px, 90%); }
 .chat-help > div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; }
@@ -607,3 +624,4 @@ button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px -8px var(--accent);
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+.skills-dialog .wizard-body { flex: 1; min-height: 0; }

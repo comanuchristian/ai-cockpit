@@ -330,6 +330,12 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   (Oberfläche merkt sich ≤ 2.000, nicht gefundene alle 10 s neu). `open_in_editor(id, path, line)`: nur
   vorhandene Dateien (absolut, `~/` oder relativ zum Arbeitsverzeichnis); VS Code (`code -g datei:zeile`), sonst
   `open -t` (macOS) bzw. Notepad – nie das Öffnen des Systems, das Programme ausführen würde.
+- **Skills** (`skills.rs`, `SkillsDialog.tsx`): `session_skills(id)` sammelt Projekt (`<Arbeitsverzeichnis>/.claude/
+  skills/*/SKILL.md`, `.claude/commands/**/*.md`), Persönlich (`~/.claude/…` bzw. `CLAUDE_CONFIG_DIR`) und
+  eingeschaltete Plugins (`plugins/installed_plugins.json` × `enabledPlugins` aus Benutzer-/Projekt-Einstellungen,
+  Aufruf `plugin:name`). Nur der Kopf je Datei (≤ 16 KB; `name`, `description`, `user-invocable`), ≤ 500 Einträge,
+  gleicher Name: erste Quelle gewinnt. Oberfläche: „/“-Vorschläge = `BUILTIN` + Skills (`matchSlash`: Anfang, ab
+  zwei Zeichen auch Teilwort), Übersicht mit Suche; geladen beim Öffnen des Chats und der Übersicht.
 - **Reiter** (`App.tsx`, `.session-tabs`): Sitzungen des Projekts der aktiven Sitzung (ohne temporäre), „+“ =
   `startSession`.
 
