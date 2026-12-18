@@ -98,7 +98,13 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht und
   `$SHELL -l -i -c 'exec claude "$@"'` gestartet, damit `PATH` wie im normalen Terminal gesetzt ist.
   **Windows** (`platform.rs`, `session_command`): keine Login-Shell. Claude wird direkt gestartet (`claude_program`:
   PATH mit PATHEXT, sonst `%USERPROFILE%\.local\bin\claude.exe` oder `%APPDATA%\npm\claude.cmd`), Terminals mit
-  `pwsh`/`powershell.exe -NoLogo`. Das PTY ist dort ConPTY (über `portable-pty`). Hintergrundprogramme (`git`,
+  `pwsh`/`powershell.exe -NoLogo`. **Nie über `cmd.exe`:** Ist `claude` die `claude.cmd` von npm, liest
+  `claude_launch`/`resolve_cmd_shim` das Ziel daraus (`node …\cli.js` bzw. eine `.exe`) und startet es direkt.
+  Grund: Windows reicht `.cmd`-Dateien an `cmd.exe /c` weiter; bei Leerzeichen im Pfad (`C:\Program Files\…`) und
+  weiteren Argumenten in Anführungszeichen (Startnachricht) entfernt `cmd` die äußeren Anführungszeichen →
+  „Der Befehl "C:\Program" ist entweder falsch geschrieben …“; zudem wirken `&`/`%` aus der Nachricht als Befehle.
+  Gilt für Sitzungen und `ask_claude`. `processes.rs` erkennt Claude daher auch als `node …@anthropic-ai/claude-code/…`.
+  Das PTY ist dort ConPTY (über `portable-pty`). Hintergrundprogramme (`git`,
   `claude -p`) starten mit `CREATE_NO_WINDOW`, damit kein Konsolenfenster aufblitzt.
 - Claude bekommt `--settings claude-hooks.json`, `--name <Titel>`, `--session-id <neue ID>` bzw. `--resume <ID>`
   und `--add-dir` für weitere Ordner. Kanban-Aufgaben bekommen zusätzlich die Aufgabe als erste Nachricht (nach `--`).

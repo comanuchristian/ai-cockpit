@@ -417,7 +417,10 @@ fn session_command(claude: bool, claude_args: &[String]) -> CommandBuilder {
 #[cfg(windows)]
 fn session_command(claude: bool, claude_args: &[String]) -> CommandBuilder {
     if claude {
-        let mut cmd = CommandBuilder::new(crate::platform::claude_program());
+        // Ohne cmd.exe (claude.cmd von npm zerlegt sonst Pfade mit Leerzeichen, s. claude_launch)
+        let (program, pre) = crate::platform::claude_launch();
+        let mut cmd = CommandBuilder::new(program);
+        cmd.args(pre);
         cmd.args(claude_args);
         cmd
     } else {
