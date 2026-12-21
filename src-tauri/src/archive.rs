@@ -146,6 +146,21 @@ pub fn ask_claude(folders: &[String], claude_id: &str, prompt: &str, timeout: Du
         .cloned()
         .or_else(crate::platform::home_dir)
         .unwrap_or_else(|| "/".into());
+    let mut args: Vec<String> = ["--resume", claude_id, "--fork-session", "--no-session-persistence"]
+        .into_iter()
+        .chain(["--output-format", "json", "--disallowedTools", "Edit", "Write", "NotebookEdit"])
+        .map(String::from)
+        .collect();
+    for extra in folders.iter().skip(1) {
+        args.push("--add-dir".into());
+        args.push(extra.clone());
+    }
+    run_claude(&cwd, &args, prompt, timeout)
+}
+
+/// Startet `claude -p <args> -- <prompt>` im Ordner `cwd` und gibt den Antworttext zurück
+/// (`args` muss `--output-format json` enthalten). Auch vom Sprachassistenten genutzt (`assistant.rs`).
+pub fn run_claude(cwd: &str, args: &[String], prompt: &str, timeout: Duration) -> Result<String, String> {
     #[cfg(not(windows))]
     let mut cmd = {
         let mut c = Command::new(crate::platform::login_shell());
@@ -160,13 +175,7 @@ pub fn ask_claude(folders: &[String], claude_id: &str, prompt: &str, timeout: Du
         c
     };
     crate::platform::no_console_window(&mut cmd);
-    cmd.arg("-p")
-        .args(["--resume", claude_id, "--fork-session", "--no-session-persistence"])
-        .args(["--output-format", "json"])
-        .args(["--disallowedTools", "Edit", "Write", "NotebookEdit"]);
-    for extra in folders.iter().skip(1) {
-        cmd.args(["--add-dir", extra]);
-    }
+    cmd.arg("-p").args(args);
     // Ende der Optionen, danach kommt nur noch die Frage
     cmd.arg("--").arg(prompt);
     for k in crate::sessions::inherited_claude_vars() {

@@ -114,6 +114,17 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   das Sprachmodell laden darf (einmalig, je nach Modell 150–570 MB). Die Erkennung (Whisper) läuft danach offline auf
   dem Rechner, es geht kein Ton ins Internet. Längste Aufnahme: 5 Minuten. Auch bei „+ Aufgabe“ (ohne Titel wird der
   erste Satz zum Titel, der Rest zu Details) und in der geöffneten Aufgabe (an die Beschreibung).
+- **Assistent (nach dem Stand fragen):** ⌘⇧Leertaste (Windows: Strg+⇧+Leertaste) – auch, wenn gerade ein anderes
+  Programm vorn ist – oder das Mikrofon-Symbol unten links öffnet ein kleines Fenster rechts oben, das über allen
+  Programmen schwebt, und hört zu. Frag zum Beispiel „Was ist gerade los?“, „Wo wartet etwas auf mich?“ oder „Was hat
+  die Aufgabe Login-Fehler gemacht?“. Nach einer kurzen Sprechpause endet die Aufnahme von selbst (oder Kürzel bzw.
+  Knopf noch einmal drücken). Das Cockpit antwortet im Fenster und liest die Antwort vor (Stimme des Systems,
+  offline). Sätze, die gar nicht ans Cockpit gingen (Telefonat, Selbstgespräch), zeigt es blass als „Überhört“ und
+  antwortet nicht. Tippen geht auch. Esc oder ■ beendet das Vorlesen, ↻ beginnt ein neues Gespräch (Rückbezüge wie
+  „und bei der anderen?“ versteht es bis dahin, höchstens sechs Runden bzw. zehn Minuten). Die Frage geht mit dem
+  Stand deiner Sitzungen an Claude (dein Abo, Antwort nach etwa 5–8 s). In dieser Version beantwortet der Assistent nur
+  Fragen; Aufgaben anlegen oder Sitzungen antworten kommt als Nächstes. Einstellungen → Assistent: Kürzel an/aus,
+  Vorlesen an/aus, Modell (Haiku empfohlen). Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Bewegung:** Knöpfe, Listen und Dialoge reagieren mit kurzen Animationen. Wer sie nicht möchte, stellt in den
   macOS-Einstellungen unter Bedienungshilfen → Anzeige „Bewegung reduzieren“ ein.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt

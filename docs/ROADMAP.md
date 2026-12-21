@@ -523,8 +523,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    Aktionen mit Bestätigung → Gesprächsmodus mit VAD → freihändig). Baut auf Spracheingabe (`voice.rs`),
    Handy-Aufträgen (`remote.rs`) und Gesprächsdateien (`chat.rs`) auf. „Meint er mich?“ bleibt eine Einschätzung
    und ist nie ganz sicher. Entschieden (21.12.): Stimme offline; Modelltest Haiku/Sonnet/Opus je 6/6 richtig, Zeit 4–8 s (meist
-   Startzeit von `claude`), Vorschlag Haiku. **Offen:** Platz in der Oberfläche (Entwürfe A: Spalte in der Übersicht,
-   B: schwebendes Fenster), dann Stufe 1.
+   Startzeit von `claude`), Vorschlag Haiku. Entschieden: Variante B (schwebendes Fenster).
+   **Stufe 1 umgesetzt (21.12.):** Assistent-Fenster (⌘⇧Leertaste in jedem Programm oder Mikrofon unten links),
+   Fragen zum Stand per Sprache oder Tippen, Antwort wird vorgelesen (offline), Überhörtes blass. Nur lesend.
+   Geprüft: `cargo test` (Lagebild, Antwort lesen, Stimmenwahl, Vorlesetext), Echttest gegen Claude
+   (`cargo test assistant_echt -- --ignored`: Frage beantwortet in 6,1 s, Telefonsatz überhört in 4,6 s), Fenster in
+   WebKit mit nachgebildetem Kern (Antwort, „Spricht“, „Überhört“). **Offen:** in der echten App ausprobieren
+   (Kürzel aus anderem Programm, Mikrofon, automatisches Ende nach Sprechpause – Schwellen ggf. nachjustieren,
+   Vorlesen); Windows-Vorlesen ungetestet; Dev- und Produktivversion teilen sich das Kürzel (wer zuerst startet).
+   Nächstes: Stufe 2 (Aktionen mit Bestätigung, gemeinsam mit `remote.rs`), schneller durch dauerhaften Claude-Prozess.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.

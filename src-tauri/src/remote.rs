@@ -1222,7 +1222,8 @@ fn read_last_reply(path: &PathBuf, len: u64) -> Option<String> {
     None
 }
 
-fn snapshot(app: &AppHandle) -> serde_json::Value {
+/// Stand aller Projekte, Sitzungen (mit letzter Antwort) und Aufgaben; auch Lagebild des Sprachassistenten.
+pub(crate) fn snapshot(app: &AppHandle) -> serde_json::Value {
     let state = app.state::<AppState>();
     let nodes = state.store.lock().unwrap().nodes.clone();
     let mut projects: Vec<StatusProject> = nodes

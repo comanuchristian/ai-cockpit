@@ -1,6 +1,6 @@
 # Konzept: Mit dem Cockpit sprechen (Sprachassistent)
 
-Stand: 21.12.2026 · Status: **Konzept, noch nicht umgesetzt** (Machbarkeitsprüfung aus einer Kanban-Aufgabe)
+Stand: 21.12.2026 · Status: **Stufe 1 umgesetzt** (Variante B, Technik in ARCHITEKTUR.md „Sprachassistent“), Stufen 2–4 offen
 
 ## Der Wunsch
 Mit AI-Cockpit über Projekte und Sitzungen **sprechen**: Das Cockpit soll Dinge eintragen (Aufgaben anlegen, einer
@@ -94,7 +94,7 @@ bestätigt man kurz („Soll ich …?“ → „Ja“). Reine Fragen („Was lä
 - **Stimme: offline** mit den Systemstimmen (macOS `AVSpeechSynthesizer`, Windows SAPI). Nichts verlässt den Rechner.
 - **Modell:** per Test ausgewählt (siehe unten). Vorschlag: Haiku als Standard, in den Einstellungen änderbar.
 - **Platz in der Oberfläche:** zwei Entwürfe zum Vergleich: (A) Assistent als Spalte rechts in der Übersicht,
-  (B) schwebendes Fenster über allen Programmen, aufrufbar mit einem Tastenkürzel. Entscheidung steht noch aus.
+  (B) schwebendes Fenster über allen Programmen, aufrufbar mit einem Tastenkürzel. **Entschieden: B.**
 
 ## Modelltest (21.12.)
 Aufbau: `claude -p --model <m> --tools "" --no-session-persistence --output-format json`, Lagebild mit drei

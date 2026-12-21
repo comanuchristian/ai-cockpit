@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { UsagePanel } from "./UsagePanel";
-import { TreeNode, SessionInfo, ProjectDrive, isDescendant } from "./api";
+import { api, TreeNode, SessionInfo, ProjectDrive, isDescendant } from "./api";
 import { useSettings } from "./theme";
 import { shortcut } from "./platform";
 import { Icon } from "./Icons";
@@ -443,6 +443,13 @@ export function Sidebar(p: Props) {
             <Icon name="trash" />
           </button>
         )}
+        <button
+          className="icon-btn"
+          onClick={() => api.openAssistant().catch((e) => alert(String(e)))}
+          title={`Assistent – nach dem Stand fragen (${shortcut("⇧Leertaste")})`}
+        >
+          <Icon name="mic" />
+        </button>
         <button className="icon-btn" onClick={p.onSettings} title={`Einstellungen (${shortcut(",")})`}>
           <Icon name="settings" />
         </button>

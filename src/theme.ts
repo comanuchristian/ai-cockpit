@@ -27,6 +27,12 @@ export interface Settings {
   notifyDone: boolean;
   /** Projekte auf getrennten externen Laufwerken im Projektbaum ausblenden */
   hideOffline: boolean;
+  /** Sprachassistent: globales Tastenkürzel ⌘⇧Leertaste (Kern meldet es an/ab, assistant.rs) */
+  assistantShortcut: boolean;
+  /** Sprachassistent: Antworten vorlesen */
+  assistantSpeak: boolean;
+  /** Sprachassistent: Claude-Modell (haiku, sonnet, opus) */
+  assistantModel: string;
 }
 
 const CACHE_KEY = "ai-cockpit.settings";
@@ -40,6 +46,9 @@ function normalize(raw: unknown): Settings {
     notifyQuestion: r.notifyQuestion !== false,
     notifyDone: r.notifyDone !== false,
     hideOffline: r.hideOffline !== false,
+    assistantShortcut: r.assistantShortcut !== false,
+    assistantSpeak: r.assistantSpeak !== false,
+    assistantModel: ["haiku", "sonnet", "opus"].includes(r.assistantModel as string) ? (r.assistantModel as string) : "haiku",
   };
 }
 

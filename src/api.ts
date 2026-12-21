@@ -311,6 +311,13 @@ export interface VoiceModel {
   installed: boolean;
 }
 
+/** Antwort des Sprachassistenten (assistant.rs) */
+export interface AssistantReply {
+  /** Claude hält sich für angesprochen; sonst wurde der Satz überhört */
+  addressed: boolean;
+  answer: string;
+}
+
 export interface VoiceState {
   /** In diesen Build eingebaut (beim Bauen war cmake vorhanden) */
   available: boolean;
@@ -329,6 +336,12 @@ export const api = {
   /** Aufnahme beenden und erkennen (language: „de“, „en“ … oder „auto“) */
   voiceStop: (modelId: string, language: string) => invoke<string>("voice_stop", { modelId, language }),
   voiceCancel: () => invoke<void>("voice_cancel"),
+  openAssistant: (listen?: boolean) => invoke<void>("open_assistant", { listen }),
+  assistantAsk: (text: string, model?: string) => invoke<AssistantReply>("assistant_ask", { text, model }),
+  assistantReset: () => invoke<void>("assistant_reset"),
+  assistantSpeak: (text: string, language?: string) => invoke<void>("assistant_speak", { text, language }),
+  assistantSpeaking: () => invoke<boolean>("assistant_speaking"),
+  assistantStopSpeaking: () => invoke<void>("assistant_stop_speaking"),
   getNodes: () => invoke<TreeNode[]>("get_nodes"),
   /** Nur Projekte mit externen Ordnern; Änderungen meldet das Ereignis „drives-changed“ */
   driveStatus: () => invoke<Record<string, ProjectDrive>>("drive_status"),
