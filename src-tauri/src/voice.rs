@@ -7,6 +7,9 @@
 //! - Modelle lädt die App bei Bedarf von Hugging Face (`ggerganov/whisper.cpp`) nach
 //!   `<App-Daten>/whisper/`, geprüft per SHA-256.
 //!
+//! - Sprache oder Geräusch? Für den Gesprächsmodus des Assistenten läuft während der Aufnahme auf Wunsch das
+//!   kleine Silero-Modell (VAD, ~0,9 MB, `ggml-org/whisper-vad`) über die letzte Sekunde (`voice_speech`).
+//!
 //! Gebaut wird das nur mit dem Cargo-Feature `voice` (whisper.cpp braucht cmake). Ohne meldet
 //! `voice_state` `available: false`, und die Oberfläche blendet die Spracheingabe aus.
 
@@ -26,6 +29,8 @@ struct Model {
     hint: &'static str,
     bytes: u64,
     sha256: &'static str,
+    /// Hugging-Face-Repository, aus dem die Datei kommt
+    repo: &'static str,
 }
 
 const MODELS: &[Model] = &[
@@ -36,6 +41,7 @@ const MODELS: &[Model] = &[
         hint: "Für langsame Rechner; macht bei Deutsch öfter Fehler.",
         bytes: 147_951_465,
         sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+        repo: "ggerganov/whisper.cpp",
     },
     Model {
         id: "small",
@@ -44,6 +50,7 @@ const MODELS: &[Model] = &[
         hint: "Gute Erkennung bei kurzer Wartezeit.",
         bytes: 487_601_967,
         sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+        repo: "ggerganov/whisper.cpp",
     },
     Model {
         id: "turbo",
@@ -52,8 +59,20 @@ const MODELS: &[Model] = &[
         hint: "Am genauesten, braucht aber mehr Rechenzeit (schnelle Rechner).",
         bytes: 574_041_195,
         sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+        repo: "ggerganov/whisper.cpp",
     },
 ];
+
+/// Silero-VAD (Sprache oder Geräusch?), lädt der Assistent bei Bedarf ohne Rückfrage (0,9 MB).
+static VAD_MODEL: Model = Model {
+    id: "vad",
+    file: "ggml-silero-v5.1.2.bin",
+    label: "Sprache erkennen (VAD)",
+    hint: "Unterscheidet Sprache von Geräuschen.",
+    bytes: 885_098,
+    sha256: "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf",
+    repo: "ggml-org/whisper-vad",
+};
 
 fn model(id: &str) -> Result<&'static Model, String> {
     MODELS.iter().find(|m| m.id == id).ok_or_else(|| format!("Unbekanntes Sprachmodell „{id}“."))
@@ -154,7 +173,7 @@ fn download(app: &AppHandle, m: &'static Model, dest: &std::path::Path) -> Resul
         if slot.is_some() {
             return Err("Es wird schon ein Sprachmodell geladen.".into());
         }
-        let url = format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}", m.file);
+        let url = format!("https://huggingface.co/{}/resolve/main/{}", m.repo, m.file);
         let mut cmd = Command::new("curl");
         cmd.args(["-sS", "-L", "--fail", "-C", "-", "--retry", "3", "-o"])
             .arg(&part)
@@ -245,6 +264,28 @@ pub fn voice_level() -> f32 {
     imp::level()
 }
 
+/// VAD-Modell bereitstellen (lädt es beim ersten Mal). `false`: nicht eingebaut oder nicht ladbar –
+/// dann entscheidet die Oberfläche weiter nach der Lautstärke.
+#[tauri::command]
+pub async fn voice_vad(app: AppHandle) -> bool {
+    if !cfg!(feature = "voice") {
+        return false;
+    }
+    let Ok(dest) = model_path(&app, &VAD_MODEL) else { return false };
+    if dest.is_file() {
+        return true;
+    }
+    tauri::async_runtime::spawn_blocking(move || download(&app, &VAD_MODEL, &dest).is_ok()).await.unwrap_or(false)
+}
+
+/// Während einer Aufnahme: Wird gerade (in der letzten knappen halben Sekunde) gesprochen?
+/// `None`: keine Aufnahme, kein VAD-Modell oder Fehler – dann gilt die Lautstärke.
+#[tauri::command]
+pub async fn voice_speech(app: AppHandle) -> Option<bool> {
+    let path = model_path(&app, &VAD_MODEL).ok().filter(|p| p.is_file())?;
+    tauri::async_runtime::spawn_blocking(move || imp::speech(&path)).await.ok().flatten()
+}
+
 /// Aufnahme verwerfen.
 #[tauri::command]
 pub fn voice_cancel() {
@@ -328,6 +369,10 @@ mod imp {
 
     static REC: Mutex<Option<Recording>> = Mutex::new(None);
     static LEVEL: AtomicU32 = AtomicU32::new(0);
+    /// Laufende Aufnahme für den VAD: Puffer und Abtastrate
+    static LIVE: Mutex<Option<(Arc<Mutex<Vec<f32>>>, u32)>> = Mutex::new(None);
+    /// Geladenes VAD-Modell, nur während einer Aufnahme (wird mit `stop` freigegeben)
+    static VAD: Mutex<Option<whisper_rs::WhisperVadContext>> = Mutex::new(None);
     /// Nur eine Erkennung zur Zeit (jede belegt das ganze Modell im Speicher).
     static BUSY: Mutex<()> = Mutex::new(());
 
@@ -368,6 +413,8 @@ mod imp {
     }
 
     pub fn stop() -> Result<(Vec<f32>, u32), String> {
+        *LIVE.lock().unwrap() = None;
+        *VAD.lock().unwrap() = None;
         let rec = REC.lock().unwrap().take().ok_or("Es läuft keine Aufnahme.")?;
         rec.stop.store(true, Ordering::Relaxed);
         rec.handle.join().map_err(|_| "Aufnahme abgestürzt.".to_string())?
@@ -412,11 +459,13 @@ mod imp {
         if let Err(e) = stream.play() {
             return fail(format!("Aufnahme nicht startbar: {e}"));
         }
+        *LIVE.lock().unwrap() = Some((buf.clone(), rate));
         let _ = ready.send(Ok(()));
         while !stop.load(Ordering::Relaxed) && buf.lock().unwrap().len() < max {
             std::thread::sleep(Duration::from_millis(40));
         }
         drop(stream);
+        *LIVE.lock().unwrap() = None;
         LEVEL.store(0, Ordering::Relaxed);
         let samples = std::mem::take(&mut *buf.lock().unwrap());
         Ok((samples, rate))
@@ -455,6 +504,40 @@ mod imp {
                 None,
             )
             .map_err(|e| format!("Mikrofon nicht nutzbar: {e}"))
+    }
+
+    /// Sprache in der letzten Sekunde der laufenden Aufnahme? (VAD über die letzten ~0,4 s)
+    pub fn speech(model: &std::path::Path) -> Option<bool> {
+        let (buf, rate) = LIVE.lock().unwrap().clone()?;
+        let tail: Vec<f32> = {
+            let b = buf.lock().unwrap();
+            b[b.len().saturating_sub(rate as usize)..].to_vec()
+        };
+        if tail.len() < rate as usize / 4 {
+            return Some(false);
+        }
+        let audio = super::resample(&tail, rate, 16_000);
+        let mut slot = VAD.lock().unwrap();
+        if slot.is_none() {
+            *slot = Some(vad_context(model).ok()?);
+        }
+        speech_in(slot.as_mut()?, &audio).ok()
+    }
+
+    pub fn vad_context(model: &std::path::Path) -> Result<whisper_rs::WhisperVadContext, String> {
+        whisper_rs::install_logging_hooks();
+        let mut p = whisper_rs::WhisperVadContextParams::new();
+        p.set_n_threads(1);
+        p.set_use_gpu(false);
+        // Windows: Pfade mit Umlauten scheitern in whisper.cpp → None, dann gilt die Lautstärke
+        whisper_rs::WhisperVadContext::new(model.to_str().ok_or("Ungültiger Pfad")?, p).map_err(|e| e.to_string())
+    }
+
+    /// 16-kHz-Ton: Wahrscheinlichkeit je 32 ms; Sprache, wenn eine der letzten 12 (≈ 0,4 s) über 0,5 liegt.
+    pub fn speech_in(ctx: &mut whisper_rs::WhisperVadContext, audio16k: &[f32]) -> Result<bool, String> {
+        ctx.detect_speech(audio16k).map_err(|e| e.to_string())?;
+        let p = ctx.probabilities();
+        Ok(p[p.len().saturating_sub(12)..].iter().any(|&x| x > 0.5))
     }
 
     pub fn transcribe(path: &std::path::Path, mut audio: Vec<f32>, lang: &'static str) -> Result<String, String> {
@@ -528,6 +611,9 @@ mod imp {
 #[cfg(not(feature = "voice"))]
 mod imp {
     const MISSING: &str = "Die Spracheingabe ist in diese Version nicht eingebaut (beim Bauen fehlte cmake).";
+    pub fn speech(_: &std::path::Path) -> Option<bool> {
+        None
+    }
     pub fn is_recording() -> bool {
         false
     }
@@ -578,5 +664,32 @@ mod tests {
         let text = imp::transcribe(std::path::Path::new(&model), audio, "de").unwrap();
         println!("{:.1}s: {text}", t0.elapsed().as_secs_f32());
         assert!(text.to_lowercase().contains("login"), "{text}");
+    }
+
+    /// Echter VAD: `AIC_VAD_MODEL=<ggml-silero-….bin> AIC_WAV=<16 kHz mono PCM16, gesprochen> cargo test --features
+    /// voice vad_echt -- --ignored --nocapture` – Sprache ja; Stille, Rauschen und Klicken (wie Tippen) nein.
+    #[cfg(feature = "voice")]
+    #[test]
+    #[ignore]
+    fn vad_echt() {
+        let mut ctx = imp::vad_context(std::path::Path::new(&std::env::var("AIC_VAD_MODEL").unwrap())).unwrap();
+        let wav = std::fs::read(std::env::var("AIC_WAV").unwrap()).unwrap();
+        let pos = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
+        let speech: Vec<f32> = wav[pos..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+        // Eine Sekunde aus der Mitte des Satzes
+        let mid = speech.len() / 2;
+        assert!(imp::speech_in(&mut ctx, &speech[mid - 8000..mid + 8000]).unwrap(), "Sprache nicht erkannt");
+        assert!(!imp::speech_in(&mut ctx, &vec![0.0; 16_000]).unwrap(), "Stille als Sprache");
+        // Rauschen (einfacher Zufallsgenerator) und Klicken alle 120 ms
+        let mut x: u32 = 12345;
+        let noise: Vec<f32> = (0..16_000)
+            .map(|_| {
+                x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                ((x >> 8) as f32 / (1u32 << 24) as f32 - 0.5) * 0.2
+            })
+            .collect();
+        assert!(!imp::speech_in(&mut ctx, &noise).unwrap(), "Rauschen als Sprache");
+        let clicks: Vec<f32> = (0..16_000).map(|i| if i % 1920 < 40 { 0.6 * if i % 2 == 0 { 1.0 } else { -1.0 } } else { 0.0 }).collect();
+        assert!(!imp::speech_in(&mut ctx, &clicks).unwrap(), "Klicken als Sprache");
     }
 }

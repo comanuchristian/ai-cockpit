@@ -135,6 +135,14 @@ export function SettingsDialog({
             Antworten vorlesen (Stimme des Systems, offline)
           </label>
           <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.assistantConversation}
+              onChange={(e) => updateSettings({ assistantConversation: e.target.checked })}
+            />
+            Gesprächsmodus: nach jeder gesprochenen Antwort noch kurz weiter zuhören („Pause“ schaltet stumm)
+          </label>
+          <label className="check">
             Modell
             <select value={settings.assistantModel} onChange={(e) => updateSettings({ assistantModel: e.target.value })}>
               <option value="haiku">Haiku (schnell, empfohlen)</option>

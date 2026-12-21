@@ -385,7 +385,7 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   (an der Schreibmarke mit Leerzeichen). Chat: Knopf + ⌘⇧M/Strg+⇧M; „+ Aufgabe“: ohne Titel erster Satz → Titel;
   Esc (Capture-Phase) verwirft vor anderen Esc-Bedeutungen.
 
-## Sprachassistent (Stufen 1 und 2)
+## Sprachassistent (Stufen 1 bis 3)
 
 Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Fenster:** Label `assistant`, `index.html?assistant=1[&listen=1]`; `main.tsx` zeigt dann nur
@@ -419,6 +419,18 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   (`Order` → `Action`), also mit denselben Prüfungen (Länge, Status der Sitzung, Senden erst wenn Claude wartet,
   Rückfrage-Tasten mit Abgleich der Fragetexte). Ergebnisse (`Outcome`) und Bestätigungen kommen ins Gedächtnis.
   Nach einem gesprochenen Vorschlag startet das Fenster nach dem Vorlesen einmal die Aufnahme.
+- **Gesprächsmodus (Stufe 3, `assistantConversation`, Standard an):** Nach einer gesprochenen Frage startet das
+  Fenster nach dem Vorlesen die Aufnahme erneut als „Nachhören“ (`followUp`): ohne Sprache nach 7 s still verworfen
+  (`voice_cancel`, kein Text, keine Anfrage). Überhörtes hält das Gespräch höchstens 2× in Folge offen. „Pause“ /
+  „Danke, das war's“ erkennt das Fenster per Muster (`isPause`/`isEnd`), ohne Claude.
+- **VAD** (`voice.rs`): Silero `ggml-silero-v5.1.2.bin` (0,9 MB, `ggml-org/whisper-vad`, SHA-256 geprüft;
+  `Model.repo` nennt jetzt das Repository je Modell). `voice_vad` lädt es ohne Rückfrage (einmal je Fenster
+  angefordert – ein zweiter gleichzeitiger Download würde als „nicht verfügbar“ enden). Während der Aufnahme hält
+  `LIVE` Puffer und Abtastrate; `voice_speech` nimmt die letzte Sekunde, rechnet auf 16 kHz um und lässt den VAD
+  laufen (Kontext nur während der Aufnahme geladen, mit `stop` frei): Sprache, wenn eine der letzten 12
+  Wahrscheinlichkeiten (je 32 ms ≈ 0,4 s) über 0,5 liegt. Das Fenster fragt alle 150 ms (nie zwei Anfragen
+  gleichzeitig); Ende nach 1,2 s ohne Sprache. `None` (kein Modell, Fehler, Windows-Pfad mit Umlauten) → Lautstärke.
+  Geprüft: `cargo test --features voice vad_echt -- --ignored` (Satz von `say` ja; Stille, Rauschen, Klicken nein).
 - **Vorlesen** (`assistant_speak`/`assistant_speaking`/`assistant_stop_speaking`): ein Prozess zur Zeit, Text über
   die Standardeingabe (Markdown-Zeichen entfernt, ≤ 3000 Zeichen). macOS `/usr/bin/say -v <Stimme>`, Stimme aus
   `say -v ?` passend zur Sprache der Spracheingabe (Premium/Erweitert vor „Anna“ vor der ersten). Windows: PowerShell
