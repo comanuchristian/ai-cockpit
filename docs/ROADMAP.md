@@ -233,7 +233,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Ablaufs mit nachgestelltem Kern. **Offen:** echte Mikrofon-Aufnahme in der App (Mac und Windows/Remotedesktop),
       Mikrofon-Erlaubnis nach Updates aus dem Quellcode.
 - [x] **Fix: Bauen mit Spracheingabe** (21.12.): `app:build` (Update-Knopf) scheiterte in whisper.cpp an
-      `std::filesystem` (Mindest-macOS 10.13). Jetzt `minimumSystemVersion` 10.15 in `tauri.conf.json`.
+      `std::filesystem` (Mindest-macOS 10.13). Jetzt `minimumSystemVersion` 10.15 in `tauri.conf.json`;
+      `tauri-voice.mjs` räumt den von CMake gemerkten alten Wert (CMakeCache) aus früheren Fehlversuchen weg.
 - [x] **Aufgabe mit Skill starten** (18.12.): „Skill“ bei „+ Aufgabe“ und in der offenen Aufgabe; Startnachricht
       beginnt mit `/<skill>`. Geprüft: `cargo test` (Namensprüfung), WebKit-Test mit Beispieldaten (Auswahl,
       Anzeige auf der Karte), echter Claude-Start mit `/context` als Startnachricht führt den Befehl aus.
