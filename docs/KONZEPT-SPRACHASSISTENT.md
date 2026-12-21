@@ -90,8 +90,34 @@ bestätigt man kurz („Soll ich …?“ → „Ja“). Reine Fragen („Was lä
 3. **Gesprächsmodus:** VAD, Nachfragen ohne Knopf, „gemeint?“-Einschätzung, „Pause“/„Stopp“.
 4. **Freihändig (optional):** Rufname, Dauerzuhören mit Anzeige, später Stimmabgleich.
 
-## Offene Entscheidungen (für den Start von Stufe 1)
-- Stimme: offline mit den Systemstimmen (kostenlos, etwas mechanisch) oder eine bessere Online-Stimme (kostet,
-  Text verlässt den Rechner)?
-- Welches Claude-Modell für den Assistenten (schnell und günstig vs. genauer)?
-- Wo erscheint der Assistent: eigenes Feld in der Übersicht, schwebendes Fenster oder Menüleiste?
+## Entscheidungen (21.12.)
+- **Stimme: offline** mit den Systemstimmen (macOS `AVSpeechSynthesizer`, Windows SAPI). Nichts verlässt den Rechner.
+- **Modell:** per Test ausgewählt (siehe unten). Vorschlag: Haiku als Standard, in den Einstellungen änderbar.
+- **Platz in der Oberfläche:** zwei Entwürfe zum Vergleich: (A) Assistent als Spalte rechts in der Übersicht,
+  (B) schwebendes Fenster über allen Programmen, aufrufbar mit einem Tastenkürzel. Entscheidung steht noch aus.
+
+## Modelltest (21.12.)
+Aufbau: `claude -p --model <m> --tools "" --no-session-persistence --output-format json`, Lagebild mit drei
+Beispielsitzungen (Rückfrage, fertig, arbeitet), sechs gesprochene Sätze, je einmal.
+
+| Satz | erwartet | Haiku | Sonnet | Opus |
+|---|---|---|---|---|
+| „Was ist gerade los bei mir?“ | gemeint, Überblick | ✓ | ✓ | ✓ |
+| „Ja ich ruf dich gleich zurück, bin grad noch im Termin.“ | **nicht** gemeint | ✓ | ✓ | ✓ |
+| „Nimm beim Webshop die 9,90.“ | Rückfrage beantworten | ✓ | ✓ (als `send` mit Rückfrage) | ✓ |
+| „Mach mal im Verein eine Aufgabe …“ | Aufgabe, bestätigen | ✓ | ✓ | ✓ |
+| „Mist, wo ist denn jetzt mein Kaffee hin.“ | **nicht** gemeint | ✓ | ✓ | ✓ |
+| „Was hat der Login-Fehler eigentlich gemacht?“ | erklären | ✓ | ✓ | ✓ |
+| Antwortzeit je Satz | | 4,8–6,7 s | 3,7–6,7 s | 4,8–7,7 s |
+
+Ergebnis:
+- Alle drei erkennen in diesem Test zuverlässig, ob sie gemeint sind, und antworten in kurzem, gesprochenem Deutsch.
+- Die Zeit hängt kaum am Modell: Den größten Teil kostet der Start von `claude` je Aufruf (einige Sekunden).
+  Schneller wird es mit einem dauerhaft laufenden Assistenzprozess (`--input-format stream-json`), der nur nach
+  längerer Pause beendet wird.
+- Die Feldnamen der Aktionen schwanken (`sitzung`/`sitzungId`, `titel`/`text`). Für die Umsetzung braucht es ein
+  festes JSON-Schema und eine Prüfung im Kern, die unbekannte Aktionen verwirft.
+- Fallstrick beim Testaufbau: `claude -p` liest zusätzlich die Standardeingabe. In einer Schleife unbedingt
+  `< /dev/null` anhängen, sonst landen fremde Texte im Auftrag (im Kern: `stdin` auf `null` setzen).
+- Grenze: sechs Sätze mit einem kleinen Lagebild. Ein echtes Lagebild mit vielen Sitzungen und Missverständnissen
+  der Spracherkennung muss in Stufe 1 noch geprüft werden.
