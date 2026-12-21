@@ -362,6 +362,10 @@ button.proc-chip:hover { background: var(--line); }
 .terminal .xterm, .terminal .xterm-viewport { background-color: var(--bg) !important; }
 .sidebar-actions { gap: 4px; }
 .sidebar-actions button { white-space: nowrap; padding: 5px 8px; }
+/* Schmale Seitenleiste: Knöpfe brechen in eine zweite Reihe um, statt abgeschnitten zu werden (Zahnrad immer erreichbar) */
+.sidebar-actions { flex-wrap: wrap; }
+.sidebar-actions button { flex: 1 0 auto; }
+.sidebar-actions button.danger, .sidebar-actions button.icon-btn { flex: 0 0 auto; }
 
 /* Aktualisieren */
 .update-banner { justify-content: flex-start; margin: 0 8px 6px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; text-align: left; }
