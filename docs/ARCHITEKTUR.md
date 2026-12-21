@@ -28,6 +28,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/store.rs` | Projektbaum (Gruppen/Projekte), JSON-Speicherung |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/voice.rs`, `src/voice.tsx`, `src/VoiceSettings.tsx` | Spracheingabe: Mikrofon (cpal), Whisper (whisper-rs), Modelle laden; Knopf/Ablauf; Einstellungen |
+| `src-tauri/src/assistant.rs`, `src/AssistantWindow.tsx` | Sprachassistent: schwebendes Fenster, globales Kürzel, Lagebild → `claude -p`, Vorlesen |
 | `scripts/tauri-voice.mjs` | `app:dev`/`app:build`: schaltet das Feature `voice` ein, wenn cmake vorhanden ist |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
@@ -384,6 +385,34 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   (an der Schreibmarke mit Leerzeichen). Chat: Knopf + ⌘⇧M/Strg+⇧M; „+ Aufgabe“: ohne Titel erster Satz → Titel;
   Esc (Capture-Phase) verwirft vor anderen Esc-Bedeutungen.
 
+## Sprachassistent (Stufe 1)
+
+Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
+- **Fenster:** Label `assistant`, `index.html?assistant=1[&listen=1]`; `main.tsx` zeigt dann nur
+  `AssistantWindow` (nicht die ganze App). Immer im Vordergrund, auf allen Schreibtischen, ohne Taskleisten-Eintrag,
+  rechts oben auf dem Hauptbildschirm. Gebaut asynchron (`open_assistant` ist `async`, das Kürzel öffnet per
+  `spawn`), nicht im Ereignis-Handler des Haupt-Threads (Windows-Hänger). Rechte: `capabilities/default.json`
+  (`assistant`, `core:window:allow-close`).
+- **Kürzel:** `tauri-plugin-global-shortcut`, ⌘⇧Leertaste bzw. Strg+⇧+Leertaste (`assistant::shortcut`).
+  `apply_settings` meldet es beim Start und nach jedem `save_settings` an oder ab (`assistantShortcut`, Standard an).
+  Belegt (anderes Programm oder die zweite Cockpit-Version, z. B. Dev neben Produktiv): nur Meldung im Log, Kürzel
+  bleibt aus. Gedrückt: Fenster fehlt → öffnen mit `listen=1`; sonst zeigen und Ereignis `assistant-toggle`.
+- **Ablauf im Fenster:** Aufnahme über `useDictation` (`voice.tsx`). Eigener Takt (150 ms) liest den Pegel: nach
+  Sprache (≥ 0,015) und 1,5 s Stille (≤ 0,006) endet die Aufnahme, ohne Sprache nach 8 s wird sie verworfen.
+  Schwellen sind Startwerte und müssen mit echten Mikrofonen nachjustiert werden. Ohne Feature `voice`: nur Tippen.
+  Höchstens 40 Einträge im Fenster.
+- **Fragen** (`assistant_ask`, im Hintergrund): Lagebild aus `remote::snapshot` (Projekte als Pfad, Sitzungen mit
+  Status, Rückfragen, letzter Antwort gekürzt auf 600 Zeichen, Rückfragen zuerst; offene/laufende Aufgaben und die
+  letzten 10 erledigten; gesamt ≤ 40.000 Zeichen) + bis zu 6 letzte Runden (nach 10 min vergessen, `assistant_reset`)
+  → `archive::run_claude` mit `claude -p --model <haiku|sonnet|opus> --tools "" --no-session-persistence
+  --output-format json` im Benutzerordner, Standardeingabe leer, 90 s Grenze. Antwort-JSON
+  `{gemeint, antwort}`; ohne JSON gilt der Text als Antwort. Nur angesprochene Runden kommen ins Gedächtnis.
+- **Vorlesen** (`assistant_speak`/`assistant_speaking`/`assistant_stop_speaking`): ein Prozess zur Zeit, Text über
+  die Standardeingabe (Markdown-Zeichen entfernt, ≤ 3000 Zeichen). macOS `/usr/bin/say -v <Stimme>`, Stimme aus
+  `say -v ?` passend zur Sprache der Spracheingabe (Premium/Erweitert vor „Anna“ vor der ersten). Windows: PowerShell
+  mit `System.Speech` (Stimme nach Kultur `de*`/`en*`), **ungetestet**.
+- **Einstellungen** (`settings.json`): `assistantShortcut`, `assistantSpeak`, `assistantModel`.
+
 ## Modell und Modus beim Start
 
 `StartOptions.model`/`mode` → `--model` bzw. `--permission-mode`. Nur erlaubte Werte (`valid_model`: Kurznamen oder
@@ -587,6 +616,7 @@ Handy (App/Web-App)  ─ POST /api/inbox ─▶  Relay (relay.comanu.de)  ◀─
 | `drives-changed` | Externes Laufwerk kam/ging, oder Projekte gespeichert (Ordner können extern geworden sein) |
 | `focus-session` / `show-overview` | Klick im Menüleisten-Menü |
 | `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |
+| `assistant-toggle` | Kürzel gedrückt, Assistent-Fenster offen: zuhören / Aufnahme beenden / Vorlesen unterbrechen |
 | `voice-download` | Spracheingabe: Fortschritt beim Laden eines Modells (`{ model, done, total }`) |
 
 ## Aussehen

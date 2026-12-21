@@ -7,6 +7,7 @@ import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 import { RemoteSettings } from "./RemoteSettings";
 import { VoiceSettings } from "./VoiceSettings";
+import { ASSISTANT_SHORTCUT } from "./AssistantWindow";
 import { ProjectfactsSettings } from "./ProjectfactsSettings";
 
 /** Download-Seite der fertigen Pakete (vom Workflow `.github/workflows/release.yml` erzeugt). */
@@ -109,6 +110,38 @@ export function SettingsDialog({
           </p>
 
           <VoiceSettings />
+
+          <h3>Assistent</h3>
+          <p className="muted small">
+            Frag das Cockpit nach dem Stand, gesprochen oder getippt: „Was ist gerade los?“, „Was hat die Aufgabe X
+            gemacht?“. Es öffnet sich ein kleines Fenster über allen Programmen (Knopf mit dem Mikrofon unten links).
+            Sätze, die nicht ans Cockpit gehen, überhört es. Die Frage geht mit dem Stand deiner Sitzungen an Claude
+            (dein Abo); Ton verlässt den Rechner nicht.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.assistantShortcut}
+              onChange={(e) => updateSettings({ assistantShortcut: e.target.checked })}
+            />
+            Tastenkürzel {ASSISTANT_SHORTCUT} in jedem Programm (öffnet den Assistenten und hört zu)
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.assistantSpeak}
+              onChange={(e) => updateSettings({ assistantSpeak: e.target.checked })}
+            />
+            Antworten vorlesen (Stimme des Systems, offline)
+          </label>
+          <label className="check">
+            Modell
+            <select value={settings.assistantModel} onChange={(e) => updateSettings({ assistantModel: e.target.value })}>
+              <option value="haiku">Haiku (schnell, empfohlen)</option>
+              <option value="sonnet">Sonnet</option>
+              <option value="opus">Opus (gründlich)</option>
+            </select>
+          </label>
 
           <RemoteSettings />
 

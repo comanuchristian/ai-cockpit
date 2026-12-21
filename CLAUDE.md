@@ -82,6 +82,7 @@ Technik und Weg zu den Screenshots: `docs/ROADMAP.md` (Popup „Neu in Version X
 | `src-tauri/src/editor.rs` | Chatfenster: `@`-Dateisuche, Dateien im Editor öffnen |
 | `src-tauri/src/skills.rs`, `src/SkillsDialog.tsx` | Skills im Chat: „/“-Vorschläge und Übersicht (Projekt, persönlich, Plugins) |
 | `src-tauri/src/voice.rs`, `src/voice.tsx`, `src/VoiceSettings.tsx` | Spracheingabe (Mikrofon + Whisper offline, Feature `voice`, braucht cmake; `scripts/tauri-voice.mjs`) |
+| `src-tauri/src/assistant.rs`, `src/AssistantWindow.tsx` | Sprachassistent (Stufe 1): schwebendes Fenster, globales Kürzel ⌘⇧Leertaste, Fragen zum Stand an `claude -p`, Vorlesen; Konzept `docs/KONZEPT-SPRACHASSISTENT.md` |
 | `src/TerminalPopup.tsx` | Temporäres Terminal als Popup (Button „Terminal“ im Kanban), Schließen beendet die Shell |
 | `src/SessionTitle.tsx` | Sitzungstitel per Doppelklick/Stift umbenennen (Kern: `rename_session`) |
 | `src/api.ts` | Typen und Aufrufe des Rust-Kerns |

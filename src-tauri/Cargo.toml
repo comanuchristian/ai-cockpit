@@ -27,6 +27,8 @@ base64 = "0.22"
 tauri-plugin-dialog = "2"
 uuid = { version = "1", features = ["v4"] }
 tauri-plugin-notification = "2"
+# Sprachassistent: Tastenkürzel, das in jedem Programm wirkt (assistant.rs)
+tauri-plugin-global-shortcut = "2"
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 p256 = { version = "0.13", features = ["ecdh"] }
 aes-gcm = "0.10"

@@ -1,4 +1,5 @@
 mod archive;
+mod assistant;
 mod chat;
 mod editor;
 mod skills;
@@ -65,6 +66,7 @@ fn save_settings(app: AppHandle, state: State<AppState>, settings: serde_json::V
     std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
     *state.settings.lock().unwrap() = settings.clone();
+    assistant::apply_settings(&app, &settings);
     app.emit("settings-changed", settings).map_err(|e| e.to_string())
 }
 
@@ -336,6 +338,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(assistant::shortcut_plugin())
         .on_window_event(|window, event| {
             // macOS: Nach dem Wechsel ins Vollbild (oder zurück) ist die Web-Ansicht nicht mehr „First Responder“
             // des Fensters. WebKit hält die Seite dann für inaktiv: keine Schreibmarke im Eingabefeld, keine
@@ -359,6 +362,7 @@ pub fn run() {
                 .ok()
                 .and_then(|s| serde_json::from_str(&s).ok())
                 .unwrap_or(serde_json::Value::Null);
+            assistant::apply_settings(app.handle(), &settings);
             app.manage(AppState {
                 store: Mutex::new(store),
                 sessions,
@@ -397,6 +401,12 @@ pub fn run() {
             voice::voice_level,
             voice::voice_stop,
             voice::voice_cancel,
+            assistant::open_assistant,
+            assistant::assistant_ask,
+            assistant::assistant_reset,
+            assistant::assistant_speak,
+            assistant::assistant_speaking,
+            assistant::assistant_stop_speaking,
             start_temp_terminal,
             keep_session,
             rename_session,
