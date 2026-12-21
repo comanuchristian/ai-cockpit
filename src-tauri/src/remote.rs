@@ -673,7 +673,6 @@ fn short(s: &str, n: usize) -> String {
 
 /// Auftrag ausführen. Gibt den Text für die Rückmeldung zurück.
 fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<String, String> {
-    let state = app.state::<AppState>();
     match cmd {
         Order::Ping {} => Ok("Verbindung steht".into()),
         Order::Push { platform, token, sandbox } => register_push(app, dev, &platform, &token, sandbox),
@@ -682,13 +681,50 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
             Ok(format!("Gekoppelt mit {}", computer_name()))
         }
         Order::Task { project_id, title, description, start } => {
+            perform(app, Action::Task { project_id, title, description, start }, true)
+        }
+        Order::Session { project_id, text } => perform(app, Action::Session { project_id, text }, true),
+        Order::Archive { session_id } => perform(app, Action::Archive { session_id }, true),
+        Order::TaskDone { task_id } => perform(app, Action::TaskDone { task_id }, true),
+        Order::Answer { session_id, questions, answers } => {
+            perform(app, Action::Answer { session_id, questions, answers }, true)
+        }
+        Order::Send { session_id, text } => perform(app, Action::Send { session_id, text }, true),
+    }
+}
+
+/// Aktion im Cockpit, gemeinsam für Handy-Aufträge und den Sprachassistenten (`assistant.rs`).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Action {
+    /// Neue Kanban-Aufgabe, optional gleich starten
+    Task { project_id: String, title: String, description: String, start: bool },
+    /// Neue Claude-Sitzung im Projekt mit erster Nachricht
+    Session { project_id: String, text: String },
+    /// Nachricht an eine laufende Claude-Sitzung (geht raus, sobald Claude wartet)
+    Send { session_id: String, text: String },
+    /// Rückfrage beantworten: je Frage die Optionen (0-basiert); `questions` = Fragetexte zum Abgleich
+    Answer { session_id: String, questions: Vec<String>, answers: Vec<Vec<usize>> },
+    /// Sitzung archivieren
+    Archive { session_id: String },
+    /// Kanban-Aufgabe als erledigt markieren
+    TaskDone { task_id: String },
+}
+
+/// Aktion ausführen (blockierend: nicht auf dem Haupt-Thread aufrufen). `from_phone`: Mitteilung am
+/// Rechner, dass der Auftrag vom Smartphone kam. Gibt die Rückmeldung als Text zurück.
+pub(crate) fn perform(app: &AppHandle, action: Action, from_phone: bool) -> Result<String, String> {
+    let state = app.state::<AppState>();
+    match action {
+        Action::Task { project_id, title, description, start } => {
             check_len(&title)?;
             check_len(&description)?;
-            if app.state::<AppState>().store.lock().unwrap().project(&project_id).is_none() {
+            if state.store.lock().unwrap().project(&project_id).is_none() {
                 return Err("Projekt nicht gefunden".into());
             }
             let t = crate::tasks::create_blocking(app, project_id, title, description)?;
-            notify(app, "Aufgabe vom Smartphone", &short(&t.title, 120));
+            if from_phone {
+                notify(app, "Aufgabe vom Smartphone", &short(&t.title, 120));
+            }
             if start {
                 crate::tasks::start_blocking(app, &t.id)?;
                 let _ = app.emit("sessions-changed", ());
@@ -697,7 +733,7 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
                 Ok(format!("Aufgabe „{}“ angelegt", short(&t.title, 60)))
             }
         }
-        Order::Session { project_id, text } => {
+        Action::Session { project_id, text } => {
             check_len(&text)?;
             if text.trim().is_empty() {
                 return Err("Bitte eine Nachricht eingeben.".into());
@@ -716,21 +752,23 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
                 36,
             )?;
             let _ = app.emit("sessions-changed", ());
-            notify(app, "Sitzung vom Smartphone", &format!("{} gestartet", info.title));
+            if from_phone {
+                notify(app, "Sitzung vom Smartphone", &format!("{} gestartet", info.title));
+            }
             Ok(format!("{} gestartet", info.title))
         }
-        Order::Archive { session_id } => {
+        Action::Archive { session_id } => {
             let (info, _) = state.sessions.meta(&session_id).ok_or("Sitzung nicht gefunden (schon beendet?)")?;
             crate::reminders::archive_session(app.clone(), app.state::<AppState>(), session_id, Default::default())?;
             let _ = app.emit("sessions-changed", ());
             Ok(format!("„{}“ archiviert", short(&info.title, 60)))
         }
-        Order::TaskDone { task_id } => {
+        Action::TaskDone { task_id } => {
             let t = crate::tasks::set_state_blocking(app, &task_id, crate::tasks::TaskState::Done)?;
             Ok(format!("Aufgabe „{}“ erledigt", short(&t.title, 60)))
         }
-        Order::Answer { session_id, questions, answers } => answer_question(&state.sessions, session_id, questions, answers),
-        Order::Send { session_id, text } => {
+        Action::Answer { session_id, questions, answers } => answer_question(&state.sessions, session_id, questions, answers),
+        Action::Send { session_id, text } => {
             check_len(&text)?;
             let text = text.trim().to_string();
             if text.is_empty() {
@@ -983,7 +1021,7 @@ fn portal_url(app: &AppHandle) -> Result<String, String> {
     Ok(url.to_string())
 }
 
-fn check_len(s: &str) -> Result<(), String> {
+pub(crate) fn check_len(s: &str) -> Result<(), String> {
     if s.chars().count() > MAX_TEXT {
         Err("Text zu lang".into())
     } else {

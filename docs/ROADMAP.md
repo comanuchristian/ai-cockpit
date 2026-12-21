@@ -531,7 +531,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    WebKit mit nachgebildetem Kern (Antwort, „Spricht“, „Überhört“). **Offen:** in der echten App ausprobieren
    (Kürzel aus anderem Programm, Mikrofon, automatisches Ende nach Sprechpause – Schwellen ggf. nachjustieren,
    Vorlesen); Windows-Vorlesen ungetestet; Dev- und Produktivversion teilen sich das Kürzel (wer zuerst startet).
-   Nächstes: Stufe 2 (Aktionen mit Bestätigung, gemeinsam mit `remote.rs`), schneller durch dauerhaften Claude-Prozess.
+   **Stufe 2 umgesetzt (21.12.):** Aktionen mit Bestätigung – Aufgabe anlegen (und starten), Sitzung starten,
+   einer Sitzung schreiben, Rückfrage beantworten, archivieren, Aufgabe erledigt. Kern prüft Claudes Vorschläge und
+   beschreibt sie selbst, ausgeführt erst nach „Ja“ (Knopf/gesprochen), gemeinsam mit den Handy-Aufträgen über
+   `remote::perform`. Gefunden im Echttest: Claude setzt `bestaetigen` auch zu neuen Vorschlägen → zählt nur ohne
+   neue Aktionen. Geprüft: `cargo test` (Vorschläge prüfen, Vorschlag gilt einmal), Echttest (Rückfrage → `rueckfrage`
+   mit Auswahl 0, Aufgabe → `aufgabe` im richtigen Projekt, „Ja, passt so“ → bestätigt, Telefonsatz überhört), Fenster
+   in WebKit (Karte, „Ja, bitte.“ führt aus). **Offen:** echte Ausführung aus der App (Rückfrage-Tasten, Aufgabe starten);
+   ein „Ja“ an jemand anderen direkt nach „Soll ich …?“ würde als Zusage gelten (Karte zeigt aber vorher, was passiert).
+   Nächstes: Stufe 3 (Gesprächsmodus), schneller durch dauerhaften Claude-Prozess.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.

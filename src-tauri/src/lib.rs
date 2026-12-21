@@ -404,6 +404,8 @@ pub fn run() {
             assistant::open_assistant,
             assistant::assistant_ask,
             assistant::assistant_reset,
+            assistant::assistant_confirm,
+            assistant::assistant_dismiss,
             assistant::assistant_speak,
             assistant::assistant_speaking,
             assistant::assistant_stop_speaking,
