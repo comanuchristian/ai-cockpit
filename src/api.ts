@@ -316,6 +316,17 @@ export interface AssistantReply {
   /** Claude hält sich für angesprochen; sonst wurde der Satz überhört */
   addressed: boolean;
   answer: string;
+  /** Neuer Vorschlag, der auf „Ja“ wartet (Beschreibungen vom Kern) */
+  proposal: { id: number; items: string[] } | null;
+  /** Ergebnisse, wenn mit dieser Äußerung ein Vorschlag bestätigt wurde */
+  done: AssistantOutcome[];
+  /** Vorschläge von Claude, die der Kern verworfen hat (Grund) */
+  rejected: string[];
+}
+
+export interface AssistantOutcome {
+  ok: boolean;
+  text: string;
 }
 
 export interface VoiceState {
@@ -339,6 +350,8 @@ export const api = {
   openAssistant: (listen?: boolean) => invoke<void>("open_assistant", { listen }),
   assistantAsk: (text: string, model?: string) => invoke<AssistantReply>("assistant_ask", { text, model }),
   assistantReset: () => invoke<void>("assistant_reset"),
+  assistantConfirm: (id: number) => invoke<AssistantOutcome[]>("assistant_confirm", { id }),
+  assistantDismiss: () => invoke<void>("assistant_dismiss"),
   assistantSpeak: (text: string, language?: string) => invoke<void>("assistant_speak", { text, language }),
   assistantSpeaking: () => invoke<boolean>("assistant_speaking"),
   assistantStopSpeaking: () => invoke<void>("assistant_stop_speaking"),

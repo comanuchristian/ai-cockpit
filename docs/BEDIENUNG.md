@@ -122,8 +122,14 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   offline). Sätze, die gar nicht ans Cockpit gingen (Telefonat, Selbstgespräch), zeigt es blass als „Überhört“ und
   antwortet nicht. Tippen geht auch. Esc oder ■ beendet das Vorlesen, ↻ beginnt ein neues Gespräch (Rückbezüge wie
   „und bei der anderen?“ versteht es bis dahin, höchstens sechs Runden bzw. zehn Minuten). Die Frage geht mit dem
-  Stand deiner Sitzungen an Claude (dein Abo, Antwort nach etwa 5–8 s). In dieser Version beantwortet der Assistent nur
-  Fragen; Aufgaben anlegen oder Sitzungen antworten kommt als Nächstes. Einstellungen → Assistent: Kürzel an/aus,
+  Stand deiner Sitzungen an Claude (dein Abo, Antwort nach etwa 5–8 s).
+  **Etwas tun lassen:** „Leg im Webshop eine Aufgabe an, … und starte sie“, „Nimm bei der Rückfrage im Versand die
+  9,90“, „Schreib der Sitzung Login: …“, „Starte im Verein eine Sitzung: …“, „Archivier die Sitzung X“, „Die Aufgabe Y
+  ist erledigt“. Der Assistent fragt „Soll ich …?“ und zeigt darunter eine Karte, was genau passieren würde. Erst
+  „Ja, ausführen“ – oder gesprochen/getippt „Ja“ – führt es aus; „Nein“ verwirft. Hast du gesprochen, hört er nach
+  der Frage von selbst kurz zu. Willst du etwas ändern („nein, starte sie noch nicht“), sag es einfach – dann kommt
+  ein neuer Vorschlag. Ein Vorschlag gilt nur für deine nächste Antwort und höchstens drei Minuten. Ist unklar, was
+  gemeint ist (welches Projekt?), fragt er nach. Einstellungen → Assistent: Kürzel an/aus,
   Vorlesen an/aus, Modell (Haiku empfohlen). Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Bewegung:** Knöpfe, Listen und Dialoge reagieren mit kurzen Animationen. Wer sie nicht möchte, stellt in den
   macOS-Einstellungen unter Bedienungshilfen → Anzeige „Bewegung reduzieren“ ein.

@@ -385,7 +385,7 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   (an der Schreibmarke mit Leerzeichen). Chat: Knopf + ⌘⇧M/Strg+⇧M; „+ Aufgabe“: ohne Titel erster Satz → Titel;
   Esc (Capture-Phase) verwirft vor anderen Esc-Bedeutungen.
 
-## Sprachassistent (Stufe 1)
+## Sprachassistent (Stufen 1 und 2)
 
 Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Fenster:** Label `assistant`, `index.html?assistant=1[&listen=1]`; `main.tsx` zeigt dann nur
@@ -407,6 +407,18 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   → `archive::run_claude` mit `claude -p --model <haiku|sonnet|opus> --tools "" --no-session-persistence
   --output-format json` im Benutzerordner, Standardeingabe leer, 90 s Grenze. Antwort-JSON
   `{gemeint, antwort}`; ohne JSON gilt der Text als Antwort. Nur angesprochene Runden kommen ins Gedächtnis.
+- **Aktionen (Stufe 2):** Das Lagebild enthält IDs (`[p…]`, `[s…]`, `[t…]`) und nummerierte Möglichkeiten der
+  Rückfragen. Claude antwortet zusätzlich mit `aktionen` (`aufgabe`, `sitzung`, `nachricht`, `rueckfrage`,
+  `archivieren`, `erledigt`) und `bestaetigen`. `proposal_action` prüft jede gegen denselben Stand (IDs vorhanden,
+  Rückfrage offen, Auswahl passt zu Anzahl/Möglichkeiten/Einfachauswahl, keine Nachricht an Terminals, Steuerzeichen
+  raus via `remote::clean_text`) und schreibt die Beschreibung selbst – Ungültiges landet in `rejected`. Gültige
+  Aktionen werden ein `Pending` (eine ID, gilt für die nächste angesprochene Äußerung und höchstens 3 min). Ausführen:
+  `assistant_confirm(id)` (Knopf oder klares „Ja“, im Fenster per Muster erkannt) oder `bestaetigen: true` von Claude
+  – nur ohne neue `aktionen` (Claude setzt es sonst auch zu neuen Vorschlägen). `assistant_dismiss` verwirft.
+  Ausgeführt wird über `remote::perform(app, Action, from_phone=false)`, dieselbe Funktion wie für die Handy-Aufträge
+  (`Order` → `Action`), also mit denselben Prüfungen (Länge, Status der Sitzung, Senden erst wenn Claude wartet,
+  Rückfrage-Tasten mit Abgleich der Fragetexte). Ergebnisse (`Outcome`) und Bestätigungen kommen ins Gedächtnis.
+  Nach einem gesprochenen Vorschlag startet das Fenster nach dem Vorlesen einmal die Aufnahme.
 - **Vorlesen** (`assistant_speak`/`assistant_speaking`/`assistant_stop_speaking`): ein Prozess zur Zeit, Text über
   die Standardeingabe (Markdown-Zeichen entfernt, ≤ 3000 Zeichen). macOS `/usr/bin/say -v <Stimme>`, Stimme aus
   `say -v ?` passend zur Sprache der Spracheingabe (Premium/Erweitert vor „Anna“ vor der ersten). Windows: PowerShell

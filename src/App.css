@@ -674,3 +674,9 @@ button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px -8px var(--accent);
 .assistant-input { display: flex; gap: 6px; padding: 8px 12px 4px; border-top: 1px solid var(--line); }
 .assistant-input input { flex: 1; min-width: 0; }
 .assistant-foot { font-size: 11px; padding: 2px 12px 10px; }
+.assistant-proposal { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--bg); }
+.assistant-proposal ul { margin: 0; padding-left: 18px; line-height: 1.45; }
+.assistant-proposal.done, .assistant-proposal.no, .assistant-proposal.stale { border-color: var(--line); opacity: .75; }
+.assistant-proposal-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.assistant-outcome { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--green); }
+.assistant-outcome.failed { color: var(--red); }
