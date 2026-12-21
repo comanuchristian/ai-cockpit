@@ -446,9 +446,15 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   Nicht-Treffer) und ignoriert `rufname_echt` (WAV → Segmenter → Whisper).
 - **Vorlesen** (`assistant_speak`/`assistant_speaking`/`assistant_stop_speaking`): ein Prozess zur Zeit, Text über
   die Standardeingabe (Markdown-Zeichen entfernt, ≤ 3000 Zeichen). macOS `/usr/bin/say -v <Stimme>`, Stimme aus
-  `say -v ?` passend zur Sprache der Spracheingabe (Premium/Erweitert vor „Anna“ vor der ersten). Windows: PowerShell
-  mit `System.Speech` (Stimme nach Kultur `de*`/`en*`), **ungetestet**.
-- **Einstellungen** (`settings.json`): `assistantShortcut`, `assistantSpeak`, `assistantModel`.
+  `say -v ?` passend zur Sprache der Spracheingabe (Premium/Erweitert vor „Anna“ vor der ersten), oder die in den
+  Einstellungen gewählte (`assistantVoice`, nur wenn installiert – sonst Liste einmal neu lesen, dann automatisch).
+  Die Liste ist zwischengespeichert (`voice_list`), `assistant_voices(refresh)` liest sie neu (Einstellungsdialog
+  bei Fokus, damit eine eben in den Systemeinstellungen geladene Stimme ohne Neustart erscheint) und liefert die
+  de/en-Stimmen mit Qualität (premium/enhanced/standard, aus dem Namenszusatz; `parse_voices`).
+  `open_voice_settings` öffnet `x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent`.
+  Oberfläche: `src/SpeechVoiceSettings.tsx`. Windows: PowerShell mit `System.Speech` (Stimme nach Kultur
+  `de*`/`en*`, keine Auswahl), **ungetestet**.
+- **Einstellungen** (`settings.json`): `assistantShortcut`, `assistantSpeak`, `assistantVoice`, `assistantModel`.
 
 ## Modell und Modus beim Start
 

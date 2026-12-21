@@ -141,7 +141,11 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   allein öffnet es zum Zuhören. Das Mikrofon bleibt dafür an (🎙 in der Menüleiste); erkannt wird nur auf diesem
   Rechner, alles ohne Rufname am Anfang wird sofort verworfen und nie an Claude geschickt. Voraussetzung: ein
   geladenes Sprachmodell der Spracheingabe. Kostet etwas Rechenzeit, solange im Raum gesprochen wird. Einstellungen → Assistent: Kürzel an/aus,
-  Vorlesen an/aus, Gesprächsmodus an/aus, Freihändig + Rufname, Modell (Haiku empfohlen). Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
+  Vorlesen an/aus, Stimme, Gesprächsmodus an/aus, Freihändig + Rufname, Modell (Haiku empfohlen).
+  **Stimme** (macOS): „Automatisch“ nimmt die beste installierte Stimme der Sprache; „Probe hören“ spielt sie ab.
+  Natürlicher klingen die kostenlosen Premium-Stimmen von Apple, z. B. „Anna (Premium)“: „Systemeinstellungen
+  öffnen“ → Systemstimme → „Stimmen verwalten …“ → Deutsch aufklappen → Anna (Premium) laden (einige hundert MB).
+  Zurück im Cockpit erscheint sie in der Liste und kann gewählt werden. Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Bewegung:** Knöpfe, Listen und Dialoge reagieren mit kurzen Animationen. Wer sie nicht möchte, stellt in den
   macOS-Einstellungen unter Bedienungshilfen → Anzeige „Bewegung reduzieren“ ein.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt

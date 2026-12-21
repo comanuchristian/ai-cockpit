@@ -810,15 +810,17 @@ fn speakable(text: &str) -> String {
 
 /// Liest Text mit einer Systemstimme vor; eine laufende Ansage wird vorher beendet.
 /// `language`: „de“, „en“ oder „auto“ (Systemstimme), wie bei der Spracheingabe.
+/// `voice`: in den Einstellungen gewählte Stimme (nur macOS); fehlt sie oder ist sie nicht installiert,
+/// wählt `pick_voice` die beste passende.
 /// Asynchron: Beim ersten Mal fragt `mac_voice` die Stimmenliste ab (nicht auf dem Haupt-Thread).
 #[tauri::command]
-pub async fn assistant_speak(text: String, language: Option<String>) -> Result<(), String> {
+pub async fn assistant_speak(text: String, language: Option<String>, voice: Option<String>) -> Result<(), String> {
     assistant_stop_speaking();
     let text = speakable(&text);
     if text.is_empty() {
         return Ok(());
     }
-    let mut cmd = speak_command(language.as_deref().unwrap_or("de"))?;
+    let mut cmd = speak_command(language.as_deref().unwrap_or("de"), voice.as_deref().unwrap_or(""))?;
     let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -854,46 +856,134 @@ pub fn assistant_stop_speaking() {
     }
 }
 
+/// Eine Stimme des Systems für die Auswahl in den Einstellungen.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeechVoice {
+    pub name: String,
+    /// z. B. „de_DE“
+    pub locale: String,
+    /// „premium“, „enhanced“ oder „standard“
+    pub quality: &'static str,
+}
+
+/// Deutsche und englische Stimmen des Systems, beste zuerst. `refresh` liest die Liste neu
+/// (nach dem Laden einer Stimme in den Systemeinstellungen, ohne Neustart).
+#[tauri::command]
+pub async fn assistant_voices(refresh: bool) -> Vec<SpeechVoice> {
+    #[cfg(target_os = "macos")]
+    {
+        let list = voice_list(refresh);
+        let mut v: Vec<SpeechVoice> = parse_voices(&list)
+            .into_iter()
+            .filter(|v| v.locale.starts_with("de_") || v.locale.starts_with("en_"))
+            .collect();
+        let rank = |q: &str| match q {
+            "premium" => 0,
+            "enhanced" => 1,
+            _ => 2,
+        };
+        v.sort_by(|a, b| rank(a.quality).cmp(&rank(b.quality)).then(a.name.cmp(&b.name)));
+        v
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = refresh;
+        Vec::new()
+    }
+}
+
+/// Öffnet die Systemeinstellungen bei „Gesprochene Inhalte“, wo man weitere Stimmen lädt (Premium-Stimmen kostenlos).
+#[tauri::command]
+pub fn open_voice_settings() -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("/usr/bin/open")
+            .arg("x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Systemeinstellungen nicht geöffnet: {e}"))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Err("Nur unter macOS.".into())
+    }
+}
+
+/// Zeilen von `say -v ?` lesen: „Name (Zusatz)   de_DE    # Beispielsatz“.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn parse_voices(list: &str) -> Vec<SpeechVoice> {
+    list.lines()
+        .filter_map(|l| {
+            let head = l.split('#').next()?.trim_end();
+            let (name, locale) = head.rsplit_once(char::is_whitespace)?;
+            let (name, locale) = (name.trim(), locale.trim());
+            if name.is_empty() || !locale.contains('_') {
+                return None;
+            }
+            let quality = if name.contains("(Premium)") {
+                "premium"
+            } else if name.contains("(Enhanced)") || name.contains("(Erweitert)") {
+                "enhanced"
+            } else {
+                "standard"
+            };
+            Some(SpeechVoice { name: name.to_string(), locale: locale.to_string(), quality })
+        })
+        .collect()
+}
+
 #[cfg(target_os = "macos")]
-fn speak_command(language: &str) -> Result<Command, String> {
+fn speak_command(language: &str, voice: &str) -> Result<Command, String> {
     let mut cmd = Command::new("/usr/bin/say");
-    if let Some(v) = mac_voice(language) {
+    if let Some(v) = mac_voice(language, voice) {
         cmd.args(["-v", &v]);
     }
     Ok(cmd)
 }
 
-/// Passende Stimme aus `say -v ?` (einmal ermittelt): erweiterte/Premium-Stimmen zuerst.
+/// Stimmenliste aus `say -v ?`, zwischengespeichert; `refresh` liest neu.
 #[cfg(target_os = "macos")]
-fn mac_voice(language: &str) -> Option<String> {
-    use std::sync::OnceLock;
-    static LIST: OnceLock<String> = OnceLock::new();
+fn voice_list(refresh: bool) -> String {
+    static LIST: Mutex<Option<String>> = Mutex::new(None);
+    if !refresh {
+        if let Some(l) = LIST.lock().unwrap().as_ref() {
+            return l.clone();
+        }
+    }
+    let list = Command::new("/usr/bin/say")
+        .args(["-v", "?"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    *LIST.lock().unwrap() = Some(list.clone());
+    list
+}
+
+/// Gewählte Stimme, wenn installiert (sonst Liste einmal neu lesen: eben erst geladen?);
+/// ohne Wahl die beste passende aus `say -v ?`.
+#[cfg(target_os = "macos")]
+fn mac_voice(language: &str, chosen: &str) -> Option<String> {
+    let chosen = chosen.trim();
+    if !chosen.is_empty() {
+        let has = |l: &str| parse_voices(l).iter().any(|v| v.name == chosen);
+        if has(&voice_list(false)) || has(&voice_list(true)) {
+            return Some(chosen.to_string());
+        }
+    }
     let locales: &[&str] = match language {
         "de" => &["de_DE", "de_AT", "de_CH"],
         "en" => &["en_US", "en_GB"],
         _ => return None,
     };
-    let list = LIST.get_or_init(|| {
-        Command::new("/usr/bin/say")
-            .args(["-v", "?"])
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-            .unwrap_or_default()
-    });
-    pick_voice(list, locales)
+    pick_voice(&voice_list(false), locales)
 }
 
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn pick_voice(list: &str, locales: &[&str]) -> Option<String> {
+    let all = parse_voices(list);
     for loc in locales {
-        let names: Vec<String> = list
-            .lines()
-            .filter_map(|l| {
-                let i = l.find(&format!(" {loc} "))?;
-                Some(l[..i].trim().to_string())
-            })
-            .filter(|n| !n.is_empty())
-            .collect();
+        let names: Vec<&str> = all.iter().filter(|v| v.locale == *loc).map(|v| v.name.as_str()).collect();
         let best = names
             .iter()
             .find(|n| n.contains("Premium"))
@@ -901,14 +991,14 @@ fn pick_voice(list: &str, locales: &[&str]) -> Option<String> {
             .or_else(|| names.iter().find(|n| n.starts_with("Anna")))
             .or_else(|| names.first());
         if let Some(b) = best {
-            return Some(b.clone());
+            return Some(b.to_string());
         }
     }
     None
 }
 
 #[cfg(windows)]
-fn speak_command(language: &str) -> Result<Command, String> {
+fn speak_command(language: &str, _voice: &str) -> Result<Command, String> {
     let select = match language {
         "de" | "en" => format!(
             "$v=$s.GetInstalledVoices()|Where-Object{{$_.VoiceInfo.Culture.Name -like '{language}*'}}|Select-Object -First 1;\
@@ -927,7 +1017,7 @@ fn speak_command(language: &str) -> Result<Command, String> {
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]
-fn speak_command(_: &str) -> Result<Command, String> {
+fn speak_command(_: &str, _: &str) -> Result<Command, String> {
     Err("Vorlesen gibt es nur unter macOS und Windows.".into())
 }
 
@@ -1028,6 +1118,15 @@ mod tests {
         assert_eq!(pick_voice(list, &["de_DE"]).as_deref(), Some("Anna (Premium)"));
         assert_eq!(pick_voice(list, &["en_US", "en_GB"]).as_deref(), Some("Samantha"));
         assert_eq!(pick_voice(list, &["fr_FR"]), None);
+        // Namen mit Leerzeichen und Klammern (echte Ausgabe von macOS)
+        let list = "Eddy (Deutsch (Deutschland)) de_DE    # Hallo! Ich heiße Eddy.\n\
+                    Anna (Erweitert)    de_DE    # Hallo! Ich heiße Anna.\n";
+        assert_eq!(pick_voice(list, &["de_DE"]).as_deref(), Some("Anna (Erweitert)"));
+        let v = parse_voices(list);
+        assert_eq!(v[0].name, "Eddy (Deutsch (Deutschland))");
+        assert_eq!((v[0].locale.as_str(), v[0].quality), ("de_DE", "standard"));
+        assert_eq!(v[1].quality, "enhanced");
+        assert!(parse_voices("Kaputte Zeile ohne Sprache\n").is_empty());
     }
 
     /// Echter Aufruf von `claude` (braucht Anmeldung): `cargo test assistant_echt -- --ignored --nocapture`
