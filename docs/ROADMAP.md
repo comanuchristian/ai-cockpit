@@ -522,7 +522,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    passiert ist, und ignoriert Geräusche und Gespräche, die nicht ihm gelten. Ergebnis: machbar, in vier Stufen (Knopf →
    Aktionen mit Bestätigung → Gesprächsmodus mit VAD → freihändig). Baut auf Spracheingabe (`voice.rs`),
    Handy-Aufträgen (`remote.rs`) und Gesprächsdateien (`chat.rs`) auf. „Meint er mich?“ bleibt eine Einschätzung
-   und ist nie ganz sicher. **Offen:** Entscheidungen zu Stimme, Assistenz-Modell und Platz in der Oberfläche, dann Stufe 1.
+   und ist nie ganz sicher. Entschieden (21.12.): Stimme offline; Modelltest Haiku/Sonnet/Opus je 6/6 richtig, Zeit 4–8 s (meist
+   Startzeit von `claude`), Vorschlag Haiku. **Offen:** Platz in der Oberfläche (Entwürfe A: Spalte in der Übersicht,
+   B: schwebendes Fenster), dann Stufe 1.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.
