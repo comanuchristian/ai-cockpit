@@ -33,6 +33,8 @@ export interface Settings {
   assistantSpeak: boolean;
   /** Sprachassistent: Claude-Modell (haiku, sonnet, opus) */
   assistantModel: string;
+  /** Sprachassistent: Gesprächsmodus – nach jeder gesprochenen Antwort weiter zuhören */
+  assistantConversation: boolean;
 }
 
 const CACHE_KEY = "ai-cockpit.settings";
@@ -48,6 +50,7 @@ function normalize(raw: unknown): Settings {
     hideOffline: r.hideOffline !== false,
     assistantShortcut: r.assistantShortcut !== false,
     assistantSpeak: r.assistantSpeak !== false,
+    assistantConversation: r.assistantConversation !== false,
     assistantModel: ["haiku", "sonnet", "opus"].includes(r.assistantModel as string) ? (r.assistantModel as string) : "haiku",
   };
 }

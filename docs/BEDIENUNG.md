@@ -129,8 +129,14 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   „Ja, ausführen“ – oder gesprochen/getippt „Ja“ – führt es aus; „Nein“ verwirft. Hast du gesprochen, hört er nach
   der Frage von selbst kurz zu. Willst du etwas ändern („nein, starte sie noch nicht“), sag es einfach – dann kommt
   ein neuer Vorschlag. Ein Vorschlag gilt nur für deine nächste Antwort und höchstens drei Minuten. Ist unklar, was
-  gemeint ist (welches Projekt?), fragt er nach. Einstellungen → Assistent: Kürzel an/aus,
-  Vorlesen an/aus, Modell (Haiku empfohlen). Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
+  gemeint ist (welches Projekt?), fragt er nach.
+  **Gesprächsmodus** (Sprechblase oben im Fenster, Standard an): Nach jeder gesprochenen Antwort hört der Assistent
+  noch etwa 7 Sekunden weiter – Nachfragen wie „und beim Verein?“ gehen ohne Kürzel. Kommt nichts, hört er still auf.
+  Tippen, Musik oder Lüfter zählen nicht als Sprache (dafür lädt er einmalig ein kleines Erkennungsmodell, 0,9 MB;
+  „VAD“ unten im Fenster). Sätze an andere überhört er und hört danach höchstens zweimal weiter. „Pause“, „Moment“
+  oder „ich telefoniere“ schaltet sofort stumm (ohne Vorlesen), „Danke, das war's“ beendet das Gespräch; das Kürzel
+  holt ihn zurück. Einstellungen → Assistent: Kürzel an/aus,
+  Vorlesen an/aus, Gesprächsmodus an/aus, Modell (Haiku empfohlen). Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Bewegung:** Knöpfe, Listen und Dialoge reagieren mit kurzen Animationen. Wer sie nicht möchte, stellt in den
   macOS-Einstellungen unter Bedienungshilfen → Anzeige „Bewegung reduzieren“ ein.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt

@@ -1,10 +1,14 @@
 /**
- * Sprachassistent, Stufen 1 und 2: schwebendes Fenster (Kern: assistant.rs, Konzept docs/KONZEPT-SPRACHASSISTENT.md).
+ * Sprachassistent, Stufen 1 bis 3: schwebendes Fenster (Kern: assistant.rs, Konzept docs/KONZEPT-SPRACHASSISTENT.md).
  * Sprechen (Spracheingabe aus voice.tsx) oder tippen → Claude beantwortet Fragen zum Stand der Projekte und
  * Sitzungen → Antwort erscheint hier und wird vorgelesen. Sätze, die nicht ans Cockpit gingen, erscheinen blass
  * als „Überhört“. Will der Nutzer etwas tun lassen, erscheint ein Vorschlag (Beschreibung vom Kern); ausgeführt
  * wird erst nach „Ja“ (Knopf, gesprochen oder getippt). Nach einem gesprochenen Vorschlag hört das Fenster einmal
  * von selbst zu, damit man gleich „Ja“ oder „Nein“ sagen kann.
+ * Stufe 3, Gesprächsmodus: Nach jeder gesprochenen Antwort hört es noch einige Sekunden weiter (Nachfragen ohne
+ * Knopf). Ob gesprochen wird, entscheidet der VAD im Kern (Silero, `voice_speech`) – Tippen, Musik oder Lüfter
+ * halten die Aufnahme nicht offen und lösen keine Anfrage aus; ohne VAD die Lautstärke. „Pause“ schaltet stumm,
+ * „Danke, das war's“ beendet. Überhörtes hält das Gespräch höchstens zweimal am Laufen.
  */
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -12,7 +16,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, AssistantOutcome } from "./api";
 import { Icon } from "./Icons";
 import { shortcut } from "./platform";
-import { useSettings } from "./theme";
+import { updateSettings, useSettings } from "./theme";
 import { useDictation, voiceAvailable, voiceLanguage } from "./voice";
 import "./App.css";
 
@@ -36,6 +40,11 @@ const NO = /^(nein|nee|ne|nö|stopp?|abbrechen|lass( es| das)?( sein)?|doch nich
 const plain = (t: string) => t.trim().replace(/[.!?,;]+$/g, "").replace(/\s+/g, " ");
 export const isYes = (t: string) => YES.test(plain(t));
 export const isNo = (t: string) => NO.test(plain(t));
+/** Stummschalten bzw. Gespräch beenden – ohne Claude, sofort */
+const PAUSE = /^(pause|stopp?|moment|warte( mal)?|sei (mal )?still|ruhe|nicht jetzt|ich telefonier(e)?( gerade)?|ich bin am telefon)$/i;
+const END = /^((danke|vielen dank)(,? (das war['’]?s|das wäre alles|tschüss))?|das war['’]?s|das wäre alles|tschüss|ende)$/i;
+export const isPause = (t: string) => PAUSE.test(plain(t));
+export const isEnd = (t: string) => END.test(plain(t));
 
 /** Höchstens so viele Einträge im Fenster (Speicher begrenzt) */
 const MAX_ENTRIES = 40;
@@ -45,12 +54,20 @@ const SILENCE_LEVEL = 0.006;
 const SILENCE_MS = 1500;
 /** Kommt so lange gar nichts, wird die Aufnahme verworfen */
 const NOTHING_MS = 8000;
+/** Gesprächsmodus: so lange hört es nach einer Antwort weiter, bevor es still aufhört */
+const FOLLOW_MS = 7000;
+/** Mit VAD reicht eine kürzere Pause, weil Geräusche nicht als Sprache zählen */
+const SILENCE_VAD_MS = 1200;
+/** Gesprächsmodus: höchstens so oft hintereinander nach Überhörtem weiter zuhören */
+const MAX_OVERHEARD = 2;
 
 export const ASSISTANT_SHORTCUT = shortcut("⇧Leertaste");
 
 const startListening = new URLSearchParams(window.location.search).get("listen") === "1";
 /** Nur einmal je Fenster automatisch zuhören (React ruft Effekte im Entwicklungsmodus doppelt auf) */
 let autoStarted = false;
+/** VAD nur einmal anfordern: ein zweiter gleichzeitiger Download würde als „nicht verfügbar“ enden */
+let vadOnce: Promise<boolean> | null = null;
 
 export function AssistantWindow() {
   const settings = useSettings();
@@ -68,8 +85,18 @@ export function AssistantWindow() {
 
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
-  /** Nach dem Vorlesen einmal von selbst zuhören (Antwort auf „Soll ich …?“) */
+  /** Nach dem Vorlesen einmal von selbst zuhören (Gesprächsmodus oder Antwort auf „Soll ich …?“) */
   const listenAfter = useRef(false);
+  const conversationRef = useRef(settings.assistantConversation);
+  conversationRef.current = settings.assistantConversation;
+  /** Laufende Aufnahme wurde von selbst gestartet (Gesprächsmodus): endet still, wenn nichts kommt */
+  const followUpRef = useRef(false);
+  const [followUp, setFollowUp] = useState(false);
+  const [heardSpeech, setHeardSpeech] = useState(false);
+  const overheardStreak = useRef(0);
+  const [vad, setVad] = useState(false);
+  const vadRef = useRef(false);
+  vadRef.current = vad;
 
   const add = (kind: Kind, text: string, extra: Partial<Entry> = {}) => {
     const id = nextId.current++;
@@ -95,7 +122,7 @@ export function AssistantWindow() {
     }
     if (listenAfter.current) {
       listenAfter.current = false;
-      setTimeout(() => toggleRef.current(), 300);
+      setTimeout(() => listenAgainRef.current(), 300);
     }
   };
 
@@ -103,7 +130,7 @@ export function AssistantWindow() {
     for (const o of done) add("outcome", o.text, { ok: o.ok });
   };
 
-  const confirm = async (pid: number) => {
+  const confirm = async (pid: number, viaVoice = false) => {
     if (thinkingRef.current) return;
     setProposals((x) => x.pid === pid, "busy");
     thinkingRef.current = true;
@@ -112,7 +139,7 @@ export function AssistantWindow() {
       const done = await api.assistantConfirm(pid);
       setProposals((x) => x.pid === pid, "done");
       showOutcomes(done);
-      say(done.every((o) => o.ok) ? "Erledigt." : "Nicht alles hat geklappt, siehe oben.");
+      say(done.every((o) => o.ok) ? "Erledigt." : "Nicht alles hat geklappt, siehe oben.", viaVoice && conversationRef.current);
     } catch (e) {
       setProposals((x) => x.pid === pid, "stale");
       add("error", String(e));
@@ -122,10 +149,10 @@ export function AssistantWindow() {
     }
   };
 
-  const dismiss = (pid: number) => {
+  const dismiss = (pid: number, viaVoice = false) => {
     api.assistantDismiss().catch(() => {});
     setProposals((x) => x.pid === pid, "no");
-    say("Okay, ich mache nichts.");
+    say("Okay, ich mache nichts.", viaVoice && conversationRef.current);
   };
 
   const askCockpit = async (raw: string, viaVoice = false) => {
@@ -134,8 +161,18 @@ export function AssistantWindow() {
     const youId = add("you", text);
     // Klare Antwort auf einen offenen Vorschlag: direkt ausführen bzw. verwerfen
     const open = openProposal();
-    if (open?.pid != null && isYes(text)) return confirm(open.pid);
-    if (open?.pid != null && isNo(text)) return dismiss(open.pid);
+    if (open?.pid != null && isYes(text)) return confirm(open.pid, viaVoice);
+    if (open?.pid != null && isNo(text)) return dismiss(open.pid, viaVoice);
+    // Stummschalten / Ende: sofort, ohne Claude und ohne weiter zuhören (beim Telefonieren nichts vorlesen)
+    if (isPause(text)) {
+      listenAfter.current = false;
+      add("cockpit", `Okay, ich höre nicht mehr zu. ${ASSISTANT_SHORTCUT} holt mich zurück.`);
+      return;
+    }
+    if (isEnd(text)) {
+      say("Gern.");
+      return;
+    }
     thinkingRef.current = true;
     setThinking(true);
     try {
@@ -143,8 +180,14 @@ export function AssistantWindow() {
       if (!r.addressed) {
         // Nicht ans Cockpit gerichtet: Satz blass als „überhört“ zeigen; ein offener Vorschlag bleibt
         setEntries((e) => e.map((x) => (x.id === youId ? { ...x, kind: "overheard" } : x)));
+        // Im Gespräch kurz weiter zuhören – aber nicht endlos, wenn im Raum weitergeredet wird
+        if (viaVoice && conversationRef.current && overheardStreak.current < MAX_OVERHEARD) {
+          overheardStreak.current += 1;
+          setTimeout(() => listenAgainRef.current(), 200);
+        }
         return;
       }
+      overheardStreak.current = 0;
       if (r.done.length) {
         setProposals((x) => x.state === "open", "done");
         showOutcomes(r.done);
@@ -154,7 +197,7 @@ export function AssistantWindow() {
       }
       for (const why of r.rejected) add("error", `Nicht vorgeschlagen: ${why}`);
       // Erst die Frage („Soll ich …?“), darunter die Karte mit dem, was passieren würde
-      if (r.answer) say(r.answer, !!r.proposal && viaVoice);
+      if (r.answer) say(r.answer, viaVoice && (conversationRef.current || !!r.proposal));
       if (r.proposal) add("proposal", "", { pid: r.proposal.id, items: r.proposal.items, state: "open" });
     } catch (e) {
       add("error", String(e));
@@ -171,6 +214,8 @@ export function AssistantWindow() {
   useEffect(() => {
     voiceAvailable().then((ok) => {
       setVoice(ok);
+      // VAD-Modell (0,9 MB) im Hintergrund bereitstellen; bis dahin bzw. ohne gilt die Lautstärke
+      if (ok) (vadOnce ??= api.voiceVad().catch(() => false)).then(setVad);
       if (startListening && ok && !autoStarted) {
         autoStarted = true;
         dRef.current.toggle();
@@ -193,10 +238,25 @@ export function AssistantWindow() {
     if (dict.phase !== "idle" || thinkingRef.current) return;
     api.assistantStopSpeaking().catch(() => {});
     setSpeaking(false);
+    listenAfter.current = false;
+    overheardStreak.current = 0;
+    followUpRef.current = false;
+    setFollowUp(false);
     dict.toggle();
   };
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
+
+  /** Von selbst weiter zuhören (Gesprächsmodus / Antwort auf eine Rückfrage) */
+  const listenAgain = () => {
+    const dict = dRef.current;
+    if (!dict.available || dict.phase !== "idle" || thinkingRef.current) return;
+    followUpRef.current = true;
+    setFollowUp(true);
+    dict.toggle();
+  };
+  const listenAgainRef = useRef(listenAgain);
+  listenAgainRef.current = listenAgain;
 
   useEffect(() => {
     const un = listen("assistant-toggle", () => toggleRef.current());
@@ -207,28 +267,58 @@ export function AssistantWindow() {
 
   // Aufnahme endet von selbst nach einer Sprechpause (bzw. wird verworfen, wenn gar nichts kommt).
   // Eigener Takt statt Reaktion auf den Pegel: Ein stummes Mikrofon ändert den Pegel nie.
+  // Sprache erkennt der VAD im Kern; ohne ihn (nicht geladen, Fehler) die Lautstärke.
   useEffect(() => {
-    if (d.phase !== "recording") return;
+    if (d.phase !== "recording") {
+      followUpRef.current = false;
+      setFollowUp(false);
+      setHeardSpeech(false);
+      return;
+    }
     const start = Date.now();
     let heard = false;
     let quietSince: number | null = null;
-    const t = setInterval(() => {
+    let asking = false;
+    let stopped = false;
+    const tick = (speech: boolean | null) => {
       const dict = dRef.current;
-      if (dict.phase !== "recording") return;
+      if (stopped || dict.phase !== "recording") return;
       const now = Date.now();
-      if (dict.level >= SPEECH_LEVEL) {
+      const isSpeech = speech ?? dict.level >= SPEECH_LEVEL;
+      const isQuiet = speech === null ? dict.level <= SILENCE_LEVEL : !speech;
+      if (isSpeech) {
+        if (!heard) setHeardSpeech(true);
         heard = true;
         quietSince = null;
-      } else if (dict.level <= SILENCE_LEVEL) {
+      } else if (isQuiet) {
         quietSince ??= now;
-        if (heard && now - quietSince >= SILENCE_MS) dict.toggle();
+        if (heard && now - quietSince >= (speech === null ? SILENCE_MS : SILENCE_VAD_MS)) {
+          stopped = true;
+          dict.toggle();
+          return;
+        }
       }
-      if (!heard && now - start >= NOTHING_MS) {
+      if (!heard && now - start >= (followUpRef.current ? FOLLOW_MS : NOTHING_MS)) {
+        stopped = true;
         dict.cancel();
-        add("error", "Nichts gehört – noch einmal versuchen oder etwas näher ans Mikrofon.");
+        // Im Gespräch still aufhören; nach Knopfdruck Hinweis
+        if (!followUpRef.current) add("error", "Nichts gehört – noch einmal versuchen oder etwas näher ans Mikrofon.");
       }
+    };
+    const t = setInterval(() => {
+      if (!vadRef.current) return tick(null);
+      if (asking) return;
+      asking = true;
+      api
+        .voiceSpeech()
+        .then((sp) => tick(sp))
+        .catch(() => tick(null))
+        .finally(() => (asking = false));
     }, 150);
-    return () => clearInterval(t);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+    };
   }, [d.phase]);
 
   // Ende des Vorlesens erkennen; nach einer Rückfrage („Soll ich …?“) gleich zuhören
@@ -242,7 +332,7 @@ export function AssistantWindow() {
           setSpeaking(false);
           if (listenAfter.current) {
             listenAfter.current = false;
-            toggleRef.current();
+            listenAgainRef.current();
           }
         })
         .catch(() => setSpeaking(false));
@@ -283,7 +373,15 @@ export function AssistantWindow() {
 
   const phase: { cls: string; label: string } =
     d.phase === "recording"
-      ? { cls: "listening", label: "Hört zu …" }
+      ? {
+          cls: "listening",
+          label:
+            followUp && !heardSpeech
+              ? `Hört weiter zu … noch ${Math.max(0, Math.ceil(FOLLOW_MS / 1000) - d.seconds)} s`
+              : heardSpeech
+                ? "Hört zu … (kurze Pause = fertig)"
+                : "Hört zu …",
+        }
       : d.phase === "working"
         ? { cls: "busy", label: "Erkenne Sprache …" }
         : d.phase === "download"
@@ -319,6 +417,18 @@ export function AssistantWindow() {
             <Icon name="stop" />
           </button>
         )}
+        <button
+          className={`icon-btn${settings.assistantConversation ? " on" : ""}`}
+          onClick={() => updateSettings({ assistantConversation: !settings.assistantConversation })}
+          aria-pressed={settings.assistantConversation}
+          title={
+            settings.assistantConversation
+              ? "Gesprächsmodus an: hört nach jeder Antwort weiter zu (Klick: aus)"
+              : "Gesprächsmodus aus: nach jeder Antwort wieder per Kürzel (Klick: an)"
+          }
+        >
+          <Icon name="chat" />
+        </button>
         <button className="icon-btn" onClick={reset} title="Neues Gespräch">
           <Icon name="restart" />
         </button>
@@ -332,6 +442,10 @@ export function AssistantWindow() {
           <div className="assistant-empty muted">
             Frag zum Beispiel: „Was ist gerade los?“, „Wo wartet etwas auf mich?“ oder „Was hat die Aufgabe
             Login-Fehler gemacht?“
+            <br />
+            <br />
+            Im Gesprächsmodus (Sprechblase oben) hört er nach jeder Antwort noch kurz weiter – Nachfragen gehen ohne
+            Knopf. „Pause“ schaltet stumm, „Danke, das war's“ beendet.
             <br />
             <br />
             Er kann auch etwas tun: „Leg im Webshop eine Aufgabe an …“, „Nimm bei der Rückfrage die erste Möglichkeit“,
@@ -406,6 +520,7 @@ export function AssistantWindow() {
       </form>
       <div className="assistant-foot muted">
         {settings.assistantShortcut ? `${ASSISTANT_SHORTCUT} in jedem Programm · ` : ""}Esc bricht ab
+        {vad ? " · VAD" : ""}
       </div>
     </div>
   );

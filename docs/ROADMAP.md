@@ -539,7 +539,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    mit Auswahl 0, Aufgabe → `aufgabe` im richtigen Projekt, „Ja, passt so“ → bestätigt, Telefonsatz überhört), Fenster
    in WebKit (Karte, „Ja, bitte.“ führt aus). **Offen:** echte Ausführung aus der App (Rückfrage-Tasten, Aufgabe starten);
    ein „Ja“ an jemand anderen direkt nach „Soll ich …?“ würde als Zusage gelten (Karte zeigt aber vorher, was passiert).
-   Nächstes: Stufe 3 (Gesprächsmodus), schneller durch dauerhaften Claude-Prozess.
+   **Stufe 3 umgesetzt (21.12.):** Gesprächsmodus – nach jeder gesprochenen Antwort 7 s weiter zuhören, still
+   aufhören, wenn nichts kommt; Sprache statt Lautstärke per Silero-VAD (0,9 MB, lädt von selbst), Tippen/Musik/Lüfter
+   lösen nichts aus; Überhörtes hält höchstens 2× offen; „Pause“/„Danke, das war's“ ohne Claude. Geprüft: `cargo test`
+   mit und ohne `voice`, `vad_echt` (Sprache ja; Stille, Rauschen, Klicken nein; 4 Prüfungen in 0,02 s), Muster für
+   Ja/Nein/Pause/Ende (13 Beispiele), ganzes Gespräch in WebKit mit nachgebildetem Mikrofon (Frage → Antwort →
+   weiterhören → Telefonsatz überhört → Nachfrage ohne Knopf → still beendet). **Offen:** mit echtem Mikrofon im
+   Raum ausprobieren (VAD-Schwelle 0,5, Pause 1,2 s, Nachhören 7 s ggf. anpassen); Echo, wenn Lautsprecher sehr laut
+   sind (Aufnahme startet erst nach dem Vorlesen, Nachhall kann aber kurz mitkommen).
+   Nächstes: Stufe 4 (Rufname, Dauerzuhören), schneller durch dauerhaften Claude-Prozess.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.

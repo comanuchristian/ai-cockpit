@@ -347,6 +347,10 @@ export const api = {
   /** Aufnahme beenden und erkennen (language: „de“, „en“ … oder „auto“) */
   voiceStop: (modelId: string, language: string) => invoke<string>("voice_stop", { modelId, language }),
   voiceCancel: () => invoke<void>("voice_cancel"),
+  /** VAD-Modell bereitstellen (lädt beim ersten Mal 0,9 MB); false = nicht verfügbar */
+  voiceVad: () => invoke<boolean>("voice_vad"),
+  /** Während der Aufnahme: wird gerade gesprochen? null = kein VAD (dann Lautstärke) */
+  voiceSpeech: () => invoke<boolean | null>("voice_speech"),
   openAssistant: (listen?: boolean) => invoke<void>("open_assistant", { listen }),
   assistantAsk: (text: string, model?: string) => invoke<AssistantReply>("assistant_ask", { text, model }),
   assistantReset: () => invoke<void>("assistant_reset"),

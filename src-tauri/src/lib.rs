@@ -401,6 +401,8 @@ pub fn run() {
             voice::voice_level,
             voice::voice_stop,
             voice::voice_cancel,
+            voice::voice_vad,
+            voice::voice_speech,
             assistant::open_assistant,
             assistant::assistant_ask,
             assistant::assistant_reset,
