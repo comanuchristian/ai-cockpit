@@ -311,6 +311,14 @@ export interface VoiceModel {
   installed: boolean;
 }
 
+/** Stimme des Systems fürs Vorlesen (assistant.rs) */
+export interface SpeechVoice {
+  name: string;
+  /** z. B. „de_DE“ */
+  locale: string;
+  quality: "premium" | "enhanced" | "standard";
+}
+
 /** Antwort des Sprachassistenten (assistant.rs) */
 export interface AssistantReply {
   /** Claude hält sich für angesprochen; sonst wurde der Satz überhört */
@@ -364,7 +372,13 @@ export const api = {
   assistantReset: () => invoke<void>("assistant_reset"),
   assistantConfirm: (id: number) => invoke<AssistantOutcome[]>("assistant_confirm", { id }),
   assistantDismiss: () => invoke<void>("assistant_dismiss"),
-  assistantSpeak: (text: string, language?: string) => invoke<void>("assistant_speak", { text, language }),
+  /** voice: gewählte Systemstimme ("" = automatisch, beste installierte) */
+  assistantSpeak: (text: string, language?: string, voice?: string) =>
+    invoke<void>("assistant_speak", { text, language, voice }),
+  /** Deutsche/englische Stimmen des Systems (nur macOS), beste zuerst; refresh liest neu */
+  assistantVoices: (refresh = false) => invoke<SpeechVoice[]>("assistant_voices", { refresh }),
+  /** Systemeinstellungen „Gesprochene Inhalte“ öffnen (dort weitere Stimmen laden) */
+  openVoiceSettings: () => invoke<void>("open_voice_settings"),
   assistantSpeaking: () => invoke<boolean>("assistant_speaking"),
   assistantStopSpeaking: () => invoke<void>("assistant_stop_speaking"),
   getNodes: () => invoke<TreeNode[]>("get_nodes"),

@@ -8,6 +8,7 @@ import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 import { RemoteSettings } from "./RemoteSettings";
 import { VoiceSettings } from "./VoiceSettings";
+import { SpeechVoiceSettings } from "./SpeechVoiceSettings";
 import { ASSISTANT_SHORTCUT } from "./AssistantWindow";
 import { ProjectfactsSettings } from "./ProjectfactsSettings";
 
@@ -135,6 +136,7 @@ export function SettingsDialog({
             />
             Antworten vorlesen (Stimme des Systems, offline)
           </label>
+          {isMac && settings.assistantSpeak && <SpeechVoiceSettings voice={settings.assistantVoice} />}
           <label className="check">
             <input
               type="checkbox"

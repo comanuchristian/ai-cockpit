@@ -414,6 +414,8 @@ pub fn run() {
             assistant::assistant_speak,
             assistant::assistant_speaking,
             assistant::assistant_stop_speaking,
+            assistant::assistant_voices,
+            assistant::open_voice_settings,
             start_temp_terminal,
             keep_session,
             rename_session,

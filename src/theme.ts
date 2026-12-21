@@ -31,6 +31,8 @@ export interface Settings {
   assistantShortcut: boolean;
   /** Sprachassistent: Antworten vorlesen */
   assistantSpeak: boolean;
+  /** Sprachassistent: Stimme fürs Vorlesen („“ = automatisch, beste installierte; nur macOS) */
+  assistantVoice: string;
   /** Sprachassistent: Claude-Modell (haiku, sonnet, opus) */
   assistantModel: string;
   /** Sprachassistent: Gesprächsmodus – nach jeder gesprochenen Antwort weiter zuhören */
@@ -57,6 +59,7 @@ function normalize(raw: unknown): Settings {
     assistantConversation: r.assistantConversation !== false,
     assistantWake: r.assistantWake === true,
     assistantWakeName: typeof r.assistantWakeName === "string" && r.assistantWakeName.trim() ? r.assistantWakeName.slice(0, 30) : "Cockpit",
+    assistantVoice: typeof r.assistantVoice === "string" ? r.assistantVoice.slice(0, 100) : "",
     assistantModel: ["haiku", "sonnet", "opus"].includes(r.assistantModel as string) ? (r.assistantModel as string) : "haiku",
   };
 }

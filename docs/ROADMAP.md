@@ -554,6 +554,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    Stücke, beide richtig erkannt, 1,1 s mit Modell „base“), Fenster übernimmt die Frage (WebKit). **Offen:** mit
    echtem Mikrofon im Raum (Fehlauslöser, Rechenlast bei viel Gespräch im Raum, Akku), Windows ungetestet; ggf.
    kleineres Modell nur für den Rufname. Nächstes: schneller durch dauerhaften Claude-Prozess.
+   **Stimme wählbar (21.12.):** Einstellungen → Assistent → Stimme: installierte Systemstimmen (Premium/Erweitert
+   zuerst), „Probe hören“, „Systemeinstellungen öffnen“ zum Laden kostenloser Premium-Stimmen (z. B. Anna (Premium)),
+   Liste wird beim Zurückkehren neu gelesen. Gewählte, aber fehlende Stimme → automatisch. Geprüft: `cargo test`
+   (`stimme_waehlen` mit echten macOS-Namen wie „Eddy (Deutsch (Deutschland))“), Link in macOS 26 öffnet
+   „Lesen & Sprechen“. **Offen:** Premium-Anna laden und in der App auswählen/anhören (Download nur per Hand in den
+   Systemeinstellungen); Auswahl unter Windows.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.

@@ -113,7 +113,7 @@ export function AssistantWindow() {
     listenAfter.current = thenListen && !!dRef.current?.available;
     if (settingsRef.current.assistantSpeak) {
       try {
-        await api.assistantSpeak(text, voiceLanguage());
+        await api.assistantSpeak(text, voiceLanguage(), settingsRef.current.assistantVoice);
         setSpeaking(true);
         return;
       } catch (e) {
