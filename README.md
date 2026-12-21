@@ -15,7 +15,7 @@ Lebensbereichen sortiert, und ein Projekt kann aus **mehreren Ordnern** bestehen
 📁 Privat
 ```
 
-**Dokumentation:** [Bedienung](docs/BEDIENUNG.md) · [Architektur](docs/ARCHITEKTUR.md) · [Roadmap](docs/ROADMAP.md)
+**Dokumentation:** [Bedienung](docs/BEDIENUNG.md) · [Architektur](docs/ARCHITEKTUR.md) · [Roadmap](docs/ROADMAP.md) · [Konzept Sprachassistent](docs/KONZEPT-SPRACHASSISTENT.md)
 
 ## Installation
 Mehr dazu und alle Wege auf [comanu.de/ai-cockpit](https://comanu.de/ai-cockpit). Voraussetzung ist jeweils
