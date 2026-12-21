@@ -232,6 +232,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       (`whisper_echt`: deutscher Satz per `say`, Modell base, 0,5 s), Intel-Teil der Mac-App baut, Probebau Mac + Windows bei GitHub (`check.yml`) grün, WebKit-Test des
       Ablaufs mit nachgestelltem Kern. **Offen:** echte Mikrofon-Aufnahme in der App (Mac und Windows/Remotedesktop),
       Mikrofon-Erlaubnis nach Updates aus dem Quellcode.
+- [x] **Fix: Bauen mit Spracheingabe** (21.12.): `app:build` (Update-Knopf) scheiterte in whisper.cpp an
+      `std::filesystem` (Mindest-macOS 10.13). Jetzt `minimumSystemVersion` 10.15 in `tauri.conf.json`.
 - [x] **Aufgabe mit Skill starten** (18.12.): „Skill“ bei „+ Aufgabe“ und in der offenen Aufgabe; Startnachricht
       beginnt mit `/<skill>`. Geprüft: `cargo test` (Namensprüfung), WebKit-Test mit Beispieldaten (Auswahl,
       Anzeige auf der Karte), echter Claude-Start mit `/context` als Startnachricht führt den Befehl aus.

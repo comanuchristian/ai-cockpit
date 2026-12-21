@@ -361,6 +361,9 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   und `release.sh` immer. Ohne Feature liefern die Befehle „nicht eingebaut“, `voice_state.available` ist `false`,
   die Oberfläche blendet die Knöpfe aus. `src-tauri/.cargo/config.toml` setzt `GGML_NATIVE=OFF`: whisper.cpp nicht
   für die CPU des Build-Rechners optimieren (sonst Absturz auf älteren Rechnern; x86 setzt AVX2 voraus).
+  whisper.cpp nutzt `std::filesystem` (ab macOS 10.15), daher `bundle.macOS.minimumSystemVersion: "10.15"` in
+  `tauri.conf.json`: `tauri build` setzt daraus `MACOSX_DEPLOYMENT_TARGET` (Standard 10.13 → Bau scheitert mit
+  „'path' is unavailable: introduced in macOS 10.15“); `tauri dev` setzt es nicht, dort fiel es nicht auf.
 - **Aufnahme** (`voice_start`/`voice_stop`/`voice_cancel`): eigener Thread mit `cpal`-Stream vom
   Standard-Eingabegerät (am Remotedesktop das durchgereichte Mikrofon), Kanäle → Mono, alle Tonformate über
   `FromSample`; Puffer höchstens 5 min (`MAX_SECS`), danach endet die Aufnahme. Pegel (RMS) in einer
