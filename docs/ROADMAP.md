@@ -517,6 +517,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
 6. Projekte aus vorhandenen `CLAUDE.md`-Strukturen importieren
 7. Release-Build signieren/notarisieren (dann ZIP auch ohne „Rechtsklick → Öffnen“), GitHub Releases mit Tauri-Updater (Updates für die Community), Homebrew-Cask
 8. Windows: Praxistest auf echtem Rechner, Update-Button für Windows, signierter Installer
+9. **Mit dem Cockpit sprechen (Sprachassistent)** – Machbarkeit geprüft am 21.12., Konzept in
+   [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md): Fragen und Aktionen per Sprache, Cockpit erklärt, was
+   passiert ist, und ignoriert Geräusche und Gespräche, die nicht ihm gelten. Ergebnis: machbar, in vier Stufen (Knopf →
+   Aktionen mit Bestätigung → Gesprächsmodus mit VAD → freihändig). Baut auf Spracheingabe (`voice.rs`),
+   Handy-Aufträgen (`remote.rs`) und Gesprächsdateien (`chat.rs`) auf. „Meint er mich?“ bleibt eine Einschätzung
+   und ist nie ganz sicher. **Offen:** Entscheidungen zu Stimme, Assistenz-Modell und Platz in der Oberfläche, dann Stufe 1.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.
