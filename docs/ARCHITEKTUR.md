@@ -364,6 +364,8 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   whisper.cpp nutzt `std::filesystem` (ab macOS 10.15), daher `bundle.macOS.minimumSystemVersion: "10.15"` in
   `tauri.conf.json`: `tauri build` setzt daraus `MACOSX_DEPLOYMENT_TARGET` (Standard 10.13 → Bau scheitert mit
   „'path' is unavailable: introduced in macOS 10.15“); `tauri dev` setzt es nicht, dort fiel es nicht auf.
+  CMake übernimmt den Wert nur beim ersten Einrichten (CMakeCache); `tauri-voice.mjs` löscht deshalb unter macOS
+  whisper-rs-sys-Build-Ordner, deren Cache noch ein Ziel unter 10.15 enthält.
 - **Aufnahme** (`voice_start`/`voice_stop`/`voice_cancel`): eigener Thread mit `cpal`-Stream vom
   Standard-Eingabegerät (am Remotedesktop das durchgereichte Mikrofon), Kanäle → Mono, alle Tonformate über
   `FromSample`; Puffer höchstens 5 min (`MAX_SECS`), danach endet die Aufnahme. Pegel (RMS) in einer
