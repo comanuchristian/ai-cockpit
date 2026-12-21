@@ -135,8 +135,13 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Tippen, Musik oder Lüfter zählen nicht als Sprache (dafür lädt er einmalig ein kleines Erkennungsmodell, 0,9 MB;
   „VAD“ unten im Fenster). Sätze an andere überhört er und hört danach höchstens zweimal weiter. „Pause“, „Moment“
   oder „ich telefoniere“ schaltet sofort stumm (ohne Vorlesen), „Danke, das war's“ beendet das Gespräch; das Kürzel
-  holt ihn zurück. Einstellungen → Assistent: Kürzel an/aus,
-  Vorlesen an/aus, Gesprächsmodus an/aus, Modell (Haiku empfohlen). Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
+  holt ihn zurück.
+  **Freihändig** (Einstellungen → Assistent, Standard aus): Der Assistent lauscht auf seinen Rufname (Standard
+  „Cockpit“, frei wählbar). „Cockpit, was ist gerade los?“ öffnet das Fenster und beantwortet die Frage, „Hey Cockpit“
+  allein öffnet es zum Zuhören. Das Mikrofon bleibt dafür an (🎙 in der Menüleiste); erkannt wird nur auf diesem
+  Rechner, alles ohne Rufname am Anfang wird sofort verworfen und nie an Claude geschickt. Voraussetzung: ein
+  geladenes Sprachmodell der Spracheingabe. Kostet etwas Rechenzeit, solange im Raum gesprochen wird. Einstellungen → Assistent: Kürzel an/aus,
+  Vorlesen an/aus, Gesprächsmodus an/aus, Freihändig + Rufname, Modell (Haiku empfohlen). Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Bewegung:** Knöpfe, Listen und Dialoge reagieren mit kurzen Animationen. Wer sie nicht möchte, stellt in den
   macOS-Einstellungen unter Bedienungshilfen → Anzeige „Bewegung reduzieren“ ein.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt

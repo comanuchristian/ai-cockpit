@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Appearance, updateSettings, useScheme, useSettings } from "./theme";
 import { THEMES, ThemeVariant } from "./themes";
-import { UpdateInfo } from "./api";
+import { api, UpdateInfo, WakeState } from "./api";
 import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 import { RemoteSettings } from "./RemoteSettings";
@@ -143,6 +144,15 @@ export function SettingsDialog({
             Gesprächsmodus: nach jeder gesprochenen Antwort noch kurz weiter zuhören („Pause“ schaltet stumm)
           </label>
           <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.assistantWake}
+              onChange={(e) => updateSettings({ assistantWake: e.target.checked })}
+            />
+            Freihändig: auf den Rufname hören – Mikrofon bleibt an, erkannt wird nur auf diesem Rechner
+          </label>
+          {settings.assistantWake && <WakeSettings name={settings.assistantWakeName} />}
+          <label className="check">
             Modell
             <select value={settings.assistantModel} onChange={(e) => updateSettings({ assistantModel: e.target.value })}>
               <option value="haiku">Haiku (schnell, empfohlen)</option>
@@ -238,5 +248,37 @@ export function SettingsDialog({
         </div>
       </div>
     </div>
+  );
+}
+
+/** Rufname und Zustand des Zuhörers („lauscht“ bzw. warum nicht) */
+function WakeSettings({ name }: { name: string }) {
+  const [draft, setDraft] = useState(name);
+  const [state, setState] = useState<WakeState | null>(null);
+  useEffect(() => {
+    const load = () => api.assistantWakeState().then(setState).catch(() => {});
+    load();
+    const un = listen("assistant-wake-changed", load);
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+  const save = () => {
+    const n = draft.trim().slice(0, 30);
+    if (n && n !== name) updateSettings({ assistantWakeName: n });
+    else setDraft(name);
+  };
+  return (
+    <>
+      <label className="check">
+        Rufname
+        <input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
+      </label>
+      <p className="hint">
+        „{name}, was ist gerade los?“ öffnet den Assistenten mit der Frage. Alles, was nicht mit dem Rufnamen beginnt,
+        wird sofort verworfen. Solange er lauscht, steht 🎙 in der Menüleiste.{" "}
+        {state?.on ? <b>Lauscht gerade.</b> : state?.error ? <b>Aus: {state.error}</b> : "Startet …"}
+      </p>
+    </>
   );
 }

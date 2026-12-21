@@ -1,5 +1,5 @@
 /**
- * Sprachassistent, Stufen 1 bis 3: schwebendes Fenster (Kern: assistant.rs, Konzept docs/KONZEPT-SPRACHASSISTENT.md).
+ * Sprachassistent, Stufen 1 bis 4: schwebendes Fenster (Kern: assistant.rs, Konzept docs/KONZEPT-SPRACHASSISTENT.md).
  * Sprechen (Spracheingabe aus voice.tsx) oder tippen → Claude beantwortet Fragen zum Stand der Projekte und
  * Sitzungen → Antwort erscheint hier und wird vorgelesen. Sätze, die nicht ans Cockpit gingen, erscheinen blass
  * als „Überhört“. Will der Nutzer etwas tun lassen, erscheint ein Vorschlag (Beschreibung vom Kern); ausgeführt
@@ -244,6 +244,8 @@ export function AssistantWindow() {
     setFollowUp(false);
     dict.toggle();
   };
+  const askRef = useRef(askCockpit);
+  askRef.current = askCockpit;
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
 
@@ -257,6 +259,27 @@ export function AssistantWindow() {
   };
   const listenAgainRef = useRef(listenAgain);
   listenAgainRef.current = listenAgain;
+
+  // Freihändig (Stufe 4): Frage nach dem Rufname übernehmen – beim Öffnen und solange das Fenster offen ist
+  useEffect(() => {
+    const take = () =>
+      api
+        .assistantTakeHeard()
+        .then((t) => {
+          if (!t) return;
+          const dict = dRef.current;
+          if (dict.phase === "recording") dict.cancel();
+          api.assistantStopSpeaking().catch(() => {});
+          setSpeaking(false);
+          askRef.current(t, true);
+        })
+        .catch(() => {});
+    take();
+    const un = listen("assistant-heard", take);
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
 
   useEffect(() => {
     const un = listen("assistant-toggle", () => toggleRef.current());

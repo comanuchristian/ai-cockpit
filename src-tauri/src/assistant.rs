@@ -1,4 +1,4 @@
-//! Sprachassistent, Stufen 1 und 2 (Konzept: `docs/KONZEPT-SPRACHASSISTENT.md`).
+//! Sprachassistent, Stufen 1 bis 4 (Konzept: `docs/KONZEPT-SPRACHASSISTENT.md`).
 //!
 //! - Schwebendes Fenster `assistant` (immer im Vordergrund), geöffnet per Knopf oder globalem
 //!   Tastenkürzel ⌘⇧Leertaste (Windows: Strg+⇧+Leertaste), das auch in anderen Programmen wirkt.
@@ -9,6 +9,9 @@
 //!   Der Kern prüft sie gegen den Stand, beschreibt sie selbst und führt sie erst nach „Ja“ aus
 //!   (`assistant_confirm`, über `remote::perform` wie die Handy-Aufträge). Ein Vorschlag gilt für die
 //!   nächste Äußerung und höchstens `PENDING_FOR`.
+//! - Stufe 4 (freihändig, Einstellung `assistantWake`, Standard aus): Hintergrund-Zuhörer in `voice.rs`
+//!   (VAD schneidet Sprachstücke aus, Whisper offline). Beginnt ein Stück mit dem Rufname (`wake_match`), öffnet
+//!   sich das Fenster mit dem Rest als Frage; alles andere wird verworfen. 🎙 in der Menüleiste, solange er lauscht.
 //! - Vorlesen offline mit den Stimmen des Systems (macOS `say`, Windows SAPI über PowerShell).
 //!
 //! Speicher: höchstens `MAX_TURNS` Gesprächsrunden, nach `FORGET_AFTER` ohne Frage vergessen;
@@ -177,6 +180,172 @@ fn open_window(app: &AppHandle, listen: bool) -> Result<(), String> {
 #[tauri::command]
 pub async fn open_assistant(app: AppHandle, listen: Option<bool>) -> Result<(), String> {
     open_window(&app, listen.unwrap_or(false))
+}
+
+// ---------- Freihändig: Rufname (Stufe 4) ----------
+
+/// Aktueller Rufname (der Zuhörer liest ihn bei jedem Sprachstück)
+static WAKE_NAME: Mutex<String> = Mutex::new(String::new());
+/// Gehörte Frage nach dem Rufname, die das Fenster abholt (`assistant_take_heard`)
+static HEARD: Mutex<Option<String>> = Mutex::new(None);
+/// Letzter Fehler beim Einschalten (für die Einstellungen)
+static WAKE_ERROR: Mutex<Option<String>> = Mutex::new(None);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WakeState {
+    on: bool,
+    error: Option<String>,
+}
+
+/// Zuhörer pausieren, solange das Cockpit selbst aufnimmt oder spricht (sonst hört es sich selbst).
+fn wake_paused() -> bool {
+    crate::voice::recording() || assistant_speaking()
+}
+
+/// Rufname ein- oder ausschalten (die Oberfläche ruft das beim Start und bei jeder Änderung der Einstellung).
+/// `model`/`language`: wie bei der Spracheingabe.
+#[tauri::command]
+pub async fn assistant_wake(
+    app: AppHandle,
+    enabled: bool,
+    name: Option<String>,
+    model: Option<String>,
+    language: Option<String>,
+) -> Result<WakeState, String> {
+    crate::voice::listener_stop();
+    *WAKE_ERROR.lock().unwrap() = None;
+    if enabled {
+        let name: String = name.unwrap_or_default().trim().chars().take(30).collect();
+        *WAKE_NAME.lock().unwrap() = if words(&name).is_empty() { "Cockpit".into() } else { name };
+        let started = async {
+            if !crate::voice::voice_vad(app.clone()).await {
+                return Err("Das Erkennungsmodell (VAD) ließ sich nicht laden (offline?).".to_string());
+            }
+            let (vad, whisper) = crate::voice::listener_models(&app, model.as_deref().unwrap_or("small"))?;
+            let a = app.clone();
+            let lang = language.unwrap_or_else(|| "de".into());
+            tauri::async_runtime::spawn_blocking(move || {
+                crate::voice::listener_start(vad, whisper, &lang, wake_paused, Box::new(move |t| on_heard(&a, &t)))
+            })
+            .await
+            .map_err(|e| e.to_string())?
+        }
+        .await;
+        if let Err(e) = started {
+            *WAKE_ERROR.lock().unwrap() = Some(e);
+        }
+    }
+    crate::indicators::set_listening(&app, crate::voice::listener_running());
+    let _ = app.emit("assistant-wake-changed", ());
+    Ok(assistant_wake_state())
+}
+
+#[tauri::command]
+pub fn assistant_wake_state() -> WakeState {
+    WakeState { on: crate::voice::listener_running(), error: WAKE_ERROR.lock().unwrap().clone() }
+}
+
+/// Vom Fenster abgeholt: Frage, die nach dem Rufname kam.
+#[tauri::command]
+pub fn assistant_take_heard() -> Option<String> {
+    HEARD.lock().unwrap().take()
+}
+
+fn on_heard(app: &AppHandle, text: &str) {
+    let name = WAKE_NAME.lock().unwrap().clone();
+    let Some(rest) = wake_match(text, &name) else { return }; // nicht gemeint: verwerfen
+    if rest.is_empty() {
+        // Nur der Rufname: wie das Tastenkürzel – Fenster öffnen und zuhören
+        let _ = shortcut_pressed(app);
+        return;
+    }
+    let mut c = rest.chars();
+    let rest: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
+    *HEARD.lock().unwrap() = Some(rest);
+    match app.get_webview_window(LABEL) {
+        Some(w) => {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = app.emit_to(LABEL, "assistant-heard", ());
+        }
+        None => {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(e) = open_window(&app, false) {
+                    eprintln!("Assistent: {e}");
+                }
+            });
+        }
+    }
+}
+
+/// Wörter mit Byte-Position (Ende) im Text, klein geschrieben.
+fn words(text: &str) -> Vec<(String, usize)> {
+    let mut out = vec![];
+    let mut cur = String::new();
+    for (i, c) in text.char_indices() {
+        if c.is_alphanumeric() {
+            cur.extend(c.to_lowercase());
+        } else if !cur.is_empty() {
+            out.push((std::mem::take(&mut cur), i));
+        }
+    }
+    if !cur.is_empty() {
+        out.push((cur, text.len()));
+    }
+    out
+}
+
+/// Grobe Lautschrift, damit Hörfehler der Erkennung passen („Kokpit“ = „Cockpit“).
+fn phonetic(w: &str) -> String {
+    let w = w.replace("ck", "k").replace("ph", "f").replace("th", "t").replace('c', "k").replace('y', "i").replace('ß', "ss");
+    let mut out = String::new();
+    for c in w.chars() {
+        if !out.ends_with(c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut cur = vec![i + 1];
+        for (j, cb) in b.iter().enumerate() {
+            cur.push((prev[j] + usize::from(ca != *cb)).min(prev[j + 1] + 1).min(cur[j] + 1));
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+/// Beginnt der Text mit dem Rufname (höchstens zwei Füllwörter davor, z. B. „Hey“)? Dann der Rest danach.
+fn wake_match(text: &str, name: &str) -> Option<String> {
+    const FILLER: &[&str] = &["hey", "hei", "he", "hi", "hallo", "ok", "okay", "na", "du", "also", "äh", "ähm"];
+    let target = phonetic(&words(name).into_iter().map(|(w, _)| w).collect::<String>());
+    if target.is_empty() {
+        return None;
+    }
+    let tolerance = if target.chars().count() >= 6 { 1 } else { 0 };
+    let w = words(text);
+    for start in 0..=2.min(w.len()) {
+        if start > 0 && !FILLER.contains(&w[start - 1].0.as_str()) {
+            break;
+        }
+        for len in 1..=3 {
+            let Some(part) = w.get(start..start + len) else { break };
+            let joined: String = part.iter().map(|(x, _)| x.as_str()).collect();
+            if distance(&phonetic(&joined), &target) <= tolerance {
+                let end = part.last().unwrap().1;
+                let rest = text[end..].trim_start_matches(|c: char| !c.is_alphanumeric()).trim();
+                return Some(rest.to_string());
+            }
+        }
+    }
+    None
 }
 
 /// Gesprächsverlauf und offenen Vorschlag vergessen (Knopf „Neu“ im Fenster).
@@ -904,6 +1073,28 @@ mod tests {
         let r = parse_reply(&out);
         println!("Ja, passt so. → {r:?}");
         assert!(r.confirm && r.actions.is_empty());
+    }
+
+    #[test]
+    fn rufname() {
+        let m = |t: &str| wake_match(t, "Cockpit");
+        assert_eq!(m("Cockpit, was ist gerade los?").as_deref(), Some("was ist gerade los?"));
+        assert_eq!(m("Hey Cockpit was ist los").as_deref(), Some("was ist los"));
+        assert_eq!(m("Kokpit, wie weit ist der Export?").as_deref(), Some("wie weit ist der Export?"));
+        assert_eq!(m("Cock-Pit: Status bitte.").as_deref(), Some("Status bitte."));
+        assert_eq!(m("Hallo Cockpit!").as_deref(), Some(""));
+        assert_eq!(m("Okay, Cockpits, leg eine Aufgabe an").as_deref(), Some("leg eine Aufgabe an"));
+        // Nicht am Anfang oder nur ähnlich: nicht gemeint
+        assert_eq!(m("Das Cockpit im Flugzeug ist klein."), None);
+        assert_eq!(m("Ich ruf dich gleich zurück."), None);
+        assert_eq!(m("Kopie bitte"), None);
+        assert_eq!(m(""), None);
+        // Eigener Rufname
+        assert_eq!(wake_match("Hey Jarvis, was läuft?", "Jarvis").as_deref(), Some("was läuft?"));
+        assert_eq!(wake_match("Jarvi was läuft?", "Jarvis").as_deref(), Some("was läuft?")); // ab 6 Buchstaben: 1 Fehler
+        assert_eq!(wake_match("Hugo, Status?", "Hugo").as_deref(), Some("Status?"));
+        assert_eq!(wake_match("Hugi, Status?", "Hugo"), None); // kurze Namen: genau
+        assert_eq!(wake_match("Cockpit", ""), None);
     }
 
     #[test]
