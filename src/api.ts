@@ -324,6 +324,8 @@ export interface AssistantReply {
   rejected: string[];
 }
 
+export type WakeState = { on: boolean; error: string | null };
+
 export interface AssistantOutcome {
   ok: boolean;
   text: string;
@@ -347,6 +349,12 @@ export const api = {
   /** Aufnahme beenden und erkennen (language: „de“, „en“ … oder „auto“) */
   voiceStop: (modelId: string, language: string) => invoke<string>("voice_stop", { modelId, language }),
   voiceCancel: () => invoke<void>("voice_cancel"),
+  /** Freihändig: auf den Rufname lauschen (an/aus); Ergebnis mit Fehler, falls es nicht ging */
+  assistantWake: (enabled: boolean, name: string, model: string, language: string) =>
+    invoke<WakeState>("assistant_wake", { enabled, name, model, language }),
+  assistantWakeState: () => invoke<WakeState>("assistant_wake_state"),
+  /** Frage nach dem Rufname abholen (einmal) */
+  assistantTakeHeard: () => invoke<string | null>("assistant_take_heard"),
   /** VAD-Modell bereitstellen (lädt beim ersten Mal 0,9 MB); false = nicht verfügbar */
   voiceVad: () => invoke<boolean>("voice_vad"),
   /** Während der Aufnahme: wird gerade gesprochen? null = kein VAD (dann Lautstärke) */

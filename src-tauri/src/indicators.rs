@@ -63,6 +63,14 @@ fn rank(s: Status) -> u8 {
 }
 
 /// Menüleiste und Dock auf den aktuellen Stand bringen.
+/// Sprachassistent lauscht auf seinen Rufname (🎙 in der Menüleiste)
+static LISTENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_listening(app: &AppHandle, on: bool) {
+    LISTENING.store(on, std::sync::atomic::Ordering::Relaxed);
+    refresh(app);
+}
+
 pub fn refresh(app: &AppHandle) {
     let Some(state) = app.try_state::<AppState>() else { return };
     let mut list: Vec<SessionInfo> = state
@@ -87,6 +95,7 @@ pub fn refresh(app: &AppHandle) {
         .iter()
         .map(|s| format!("{}:{:?}:{}", s.id, s.status, s.title))
         .chain(due.iter().map(|(id, t)| format!("due:{id}:{t}")))
+        .chain(std::iter::once(format!("mic:{}", LISTENING.load(std::sync::atomic::Ordering::Relaxed))))
         .collect::<Vec<_>>()
         .join("|");
     {
@@ -100,6 +109,9 @@ pub fn refresh(app: &AppHandle) {
     let count = |st: Status| list.iter().filter(|s| s.status == st).count();
     let (questions, working, done) = (count(Status::NeedsInput), count(Status::Working), count(Status::Waiting));
     let mut title = String::from("◆");
+    if LISTENING.load(std::sync::atomic::Ordering::Relaxed) {
+        title += " 🎙";
+    }
     if questions > 0 {
         title += &format!(" ?{questions}");
     }

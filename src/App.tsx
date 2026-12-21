@@ -30,6 +30,8 @@ import { KanbanBoard, KanbanLayout, loadKanbanLayout, loadShowArchived, saveKanb
 import { SessionTitle } from "./SessionTitle";
 import { UpdateDialog } from "./UpdateDialog";
 import { useUpdate } from "./update";
+import { useSettings } from "./theme";
+import { voiceLanguage, voiceModel } from "./voice";
 import { WhatsNewDialog } from "./WhatsNewDialog";
 import { RELEASES, releasesBetween, WhatsNewRelease } from "./whatsnew";
 
@@ -64,6 +66,8 @@ import { ColorSwatches } from "./ColorPicker";
 
 const params = new URLSearchParams(window.location.search);
 const windowSessionId = params.get("session");
+/** Rufname wurde in dieser Sitzung schon einmal geschaltet (dann auch „aus“ an den Kern melden) */
+let wakeTouched = false;
 
 function StatusDot({ s }: { s: SessionInfo }) {
   // Terminals melden keinen Status: eigenes Zeichen statt „startet“.
@@ -106,6 +110,14 @@ export default function App() {
   const [startMode, setStartMode] = useState("");
   // Update-Prüfung nur im Hauptfenster
   const update = useUpdate(!windowSessionId);
+  // Sprachassistent freihändig: Zuhörer im Kern passend zur Einstellung ein-/ausschalten (nur Hauptfenster)
+  const settings = useSettings();
+  useEffect(() => {
+    if (windowSessionId) return;
+    if (!settings.assistantWake && !wakeTouched) return; // beim Start nichts tun, wenn aus
+    wakeTouched = true;
+    api.assistantWake(settings.assistantWake, settings.assistantWakeName, voiceModel(), voiceLanguage()).catch(() => {});
+  }, [settings.assistantWake, settings.assistantWakeName]);
   // Popup „Neu in Version X“: einmalig nach einem Update, nur im Hauptfenster
   const [whatsNew, setWhatsNew] = useState<WhatsNewRelease[] | null>(null);
   useEffect(() => {

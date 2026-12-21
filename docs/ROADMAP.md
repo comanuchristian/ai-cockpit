@@ -547,7 +547,13 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    weiterhören → Telefonsatz überhört → Nachfrage ohne Knopf → still beendet). **Offen:** mit echtem Mikrofon im
    Raum ausprobieren (VAD-Schwelle 0,5, Pause 1,2 s, Nachhören 7 s ggf. anpassen); Echo, wenn Lautsprecher sehr laut
    sind (Aufnahme startet erst nach dem Vorlesen, Nachhall kann aber kurz mitkommen).
-   Nächstes: Stufe 4 (Rufname, Dauerzuhören), schneller durch dauerhaften Claude-Prozess.
+   **Stufe 4 umgesetzt (21.12.):** freihändig mit Rufname (Standard aus, Rufname wählbar, 🎙 in der Menüleiste).
+   Dauerzuhören im Kern: VAD schneidet Sprachstücke aus, Whisper offline, nur Sätze mit Rufname am Anfang gehen weiter.
+   Geprüft: `rufname` (13 Fälle inkl. „Kokpit“, „Cock-Pit“, „Hey Cockpit“, „Das Cockpit im Flugzeug“ = nein),
+   `rufname_echt` mit Datei (Rauschen + Telefonsatz + Klicken + „Cockpit, was ist gerade los bei mir?“ → genau zwei
+   Stücke, beide richtig erkannt, 1,1 s mit Modell „base“), Fenster übernimmt die Frage (WebKit). **Offen:** mit
+   echtem Mikrofon im Raum (Fehlauslöser, Rechenlast bei viel Gespräch im Raum, Akku), Windows ungetestet; ggf.
+   kleineres Modell nur für den Rufname. Nächstes: schneller durch dauerhaften Claude-Prozess.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.

@@ -385,7 +385,7 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   (an der Schreibmarke mit Leerzeichen). Chat: Knopf + ⌘⇧M/Strg+⇧M; „+ Aufgabe“: ohne Titel erster Satz → Titel;
   Esc (Capture-Phase) verwirft vor anderen Esc-Bedeutungen.
 
-## Sprachassistent (Stufen 1 bis 3)
+## Sprachassistent (Stufen 1 bis 4)
 
 Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Fenster:** Label `assistant`, `index.html?assistant=1[&listen=1]`; `main.tsx` zeigt dann nur
@@ -431,6 +431,19 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   Wahrscheinlichkeiten (je 32 ms ≈ 0,4 s) über 0,5 liegt. Das Fenster fragt alle 150 ms (nie zwei Anfragen
   gleichzeitig); Ende nach 1,2 s ohne Sprache. `None` (kein Modell, Fehler, Windows-Pfad mit Umlauten) → Lautstärke.
   Geprüft: `cargo test --features voice vad_echt -- --ignored` (Satz von `say` ja; Stille, Rauschen, Klicken nein).
+- **Freihändig (Stufe 4, `assistantWake`, Standard aus):** Das Hauptfenster ruft `assistant_wake(enabled, name,
+  model, language)` beim Start (nur wenn an) und bei jeder Änderung. Der Kern startet in `voice.rs` einen eigenen
+  Thread „rufname“ mit eigenem Mikrofon-Stream (Eingang gedeckelt auf 15 s). `Segmenter` schneidet per VAD
+  Sprachstücke aus (0,5 s Vorlauf, Ende nach 0,8 s ohne Sprache, höchstens 15 s; Zeit in Tonproben, daher mit
+  Datei testbar), Whisper wandelt sie in Text (Modell je Stück geladen und wieder frei – kein dauerhafter Speicher
+  von mehreren 100 MB, dafür ca. 0,5 s je Stück). Pausiert, solange das Cockpit selbst aufnimmt oder vorliest.
+  `wake_match` prüft, ob der Text mit dem Rufname beginnt (bis zu zwei Füllwörter wie „Hey“ davor, grobe Lautschrift
+  ck/c→k, ph→f, doppelte Buchstaben; ab 6 Buchstaben ein Fehler erlaubt; Name aus bis zu 3 Wörtern zusammengesetzt,
+  „Cock-Pit“). Treffer: Rest in `HEARD`, Fenster öffnen bzw. `assistant-heard` senden; das Fenster holt die Frage mit
+  `assistant_take_heard` ab. Nur Rufname → wie das Kürzel. Sonst wird der Text verworfen. Menüleiste: 🎙 über
+  `indicators::set_listening`. Fehler beim Einschalten (kein Modell, kein Mikrofon) zeigt `assistant_wake_state` in
+  den Einstellungen (Ereignis `assistant-wake-changed`). Tests: `rufname` (Treffer, Hörfehler, Füllwörter,
+  Nicht-Treffer) und ignoriert `rufname_echt` (WAV → Segmenter → Whisper).
 - **Vorlesen** (`assistant_speak`/`assistant_speaking`/`assistant_stop_speaking`): ein Prozess zur Zeit, Text über
   die Standardeingabe (Markdown-Zeichen entfernt, ≤ 3000 Zeichen). macOS `/usr/bin/say -v <Stimme>`, Stimme aus
   `say -v ?` passend zur Sprache der Spracheingabe (Premium/Erweitert vor „Anna“ vor der ersten). Windows: PowerShell

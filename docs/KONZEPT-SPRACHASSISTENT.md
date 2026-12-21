@@ -1,6 +1,6 @@
 # Konzept: Mit dem Cockpit sprechen (Sprachassistent)
 
-Stand: 21.12.2026 · Status: **Stufen 1 bis 3 umgesetzt** (Variante B, Technik in ARCHITEKTUR.md „Sprachassistent“), Stufe 4 offen
+Stand: 21.12.2026 · Status: **Stufen 1 bis 4 umgesetzt** (Variante B, Technik in ARCHITEKTUR.md „Sprachassistent“)
 
 ## Der Wunsch
 Mit AI-Cockpit über Projekte und Sitzungen **sprechen**: Das Cockpit soll Dinge eintragen (Aufgaben anlegen, einer

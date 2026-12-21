@@ -35,6 +35,10 @@ export interface Settings {
   assistantModel: string;
   /** Sprachassistent: Gesprächsmodus – nach jeder gesprochenen Antwort weiter zuhören */
   assistantConversation: boolean;
+  /** Sprachassistent: freihändig auf den Rufname lauschen (Mikrofon dauerhaft an, Standard aus) */
+  assistantWake: boolean;
+  /** Rufname, mit dem eine Frage beginnt („Cockpit, …“) */
+  assistantWakeName: string;
 }
 
 const CACHE_KEY = "ai-cockpit.settings";
@@ -51,6 +55,8 @@ function normalize(raw: unknown): Settings {
     assistantShortcut: r.assistantShortcut !== false,
     assistantSpeak: r.assistantSpeak !== false,
     assistantConversation: r.assistantConversation !== false,
+    assistantWake: r.assistantWake === true,
+    assistantWakeName: typeof r.assistantWakeName === "string" && r.assistantWakeName.trim() ? r.assistantWakeName.slice(0, 30) : "Cockpit",
     assistantModel: ["haiku", "sonnet", "opus"].includes(r.assistantModel as string) ? (r.assistantModel as string) : "haiku",
   };
 }
