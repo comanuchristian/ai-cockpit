@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { CSSProperties, useEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, nodePath, Question, SkillInfo, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
 import { SessionView, useViewMode, ViewToggle } from "./SessionView";
@@ -6,12 +6,14 @@ import { ModelModePicker, modeLabel, modelLabel } from "./StartOptions";
 import { TerminalPopup } from "./TerminalPopup";
 import { modKey, shortcut } from "./platform";
 import { ProjectIcon } from "./ProjectIcon";
+import { effectiveColor } from "./colors";
 import { findTicketNumber, TicketPicker, ticketDescription, ticketTitle } from "./TicketPicker";
 import { Icon } from "./Icons";
 import { ProcessBar, ProcessChips, processLabel, useSessionBrowsers, useSessionProcesses } from "./SessionProcesses";
 import { SkillsDialog } from "./SkillsDialog";
 import { DictateButton, insertText, useDictation } from "./voice";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
+import { PinButton, PinDivider, PinMark, splitPinned, usePins } from "./pins";
 
 type Column = "open" | "working" | "question" | "review" | "done";
 /** Zielspalte einer Karte nach einem Klick; „gone“ = verschwindet (gelöscht, archiviert) */
@@ -122,6 +124,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
       <ProjectIcon nodes={nodes} id={id} size={14} />
     </span>
   );
+  /** Projektfarbe (eigene oder vom Ordner geerbt) dezent auf der Karte: Streifen oben + leichte Tönung (App.css). */
+  const colorProps = (projectId: string): { style?: CSSProperties; colored: string } => {
+    const hex = effectiveColor(nodes, projectId);
+    return hex ? { style: { "--project-color": hex } as CSSProperties, colored: " colored" } : { colored: "" };
+  };
   // Ausgewählt ist entweder eine Aufgabe (selected) oder eine Sitzung ohne Aufgabe (selectedSession).
   const [selected, setSelectedTask] = useState<string | null>(null);
   const [selectedSession, setSelectedSessionId] = useState<string | null>(null);
@@ -232,6 +239,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   );
   // Offene Cockpit-Browserfenster je Sitzung (Kern: browser.rs)
   const browsers = useSessionBrowsers();
+  // Angeheftete Aufgaben/Sitzungen stehen in ihrer Spalte oben (pins.tsx)
+  const { isPinned, setPinned } = usePins(tasks, sessions);
 
   /**
    * Führt eine Aktion einer Karte aus. `fn` gibt `false` zurück, wenn nichts geschehen ist (Rückfrage
@@ -363,48 +372,70 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     );
 
   /** Karte einer Sitzung ohne Aufgabe: nur Anzeige des Stands, Klick öffnet sie rechts. */
-  const sessionCard = (s: SessionInfo, col: Column) => (
-    <div
-      key={s.id}
-      className={"kanban-card session-card" + (selectedSession === s.id ? " active" : "") + (busy === s.id ? " busy" : "")}
-      onClick={() => selectSession(s.id)}
-      title="Sitzung ohne Aufgabe (aus der Liste)"
-    >
-      <div className="kanban-card-title">
-        <span className={`dot ${s.status}`} title={STATUS_LABEL[s.status]} />
-        {s.title}
-      </div>
-      {col === "question" && s.questions?.length > 0 && <QuestionList questions={s.questions} compact />}
-      {projectLine(s.projectId)}
-      <div className="kanban-card-meta">
-        <span className="with-icon">
-          <Icon name="terminal" /> Sitzung · {statusLabel(s)} · {ago(s.lastActivity)}
-        </span>
-      </div>
-      <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
-        {busy === s.id && <Spinner />}
-        {s.status !== "exited" && (
-          <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(s.id, s.title)}>
-            <Icon name="window" />
+  const sessionCard = (s: SessionInfo, col: Column) => {
+    const pc = colorProps(s.projectId);
+    return (
+      <div
+        key={s.id}
+        className={
+          "kanban-card session-card" +
+          pc.colored +
+          (selectedSession === s.id ? " active" : "") +
+          (busy === s.id ? " busy" : "") +
+          (isPinned(`s:${s.id}`) ? " pinned" : "")
+        }
+        style={pc.style}
+        onClick={() => selectSession(s.id)}
+        title="Sitzung ohne Aufgabe (aus der Liste)"
+      >
+        <div className="kanban-card-title">
+          <span className={`dot ${s.status}`} title={STATUS_LABEL[s.status]} />
+          {isPinned(`s:${s.id}`) && <PinMark />}
+          {s.title}
+        </div>
+        {col === "question" && s.questions?.length > 0 && <QuestionList questions={s.questions} compact />}
+        {projectLine(s.projectId)}
+        <div className="kanban-card-meta">
+          <span className="with-icon">
+            <Icon name="terminal" /> Sitzung · {statusLabel(s)} · {ago(s.lastActivity)}
+          </span>
+        </div>
+        <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
+          {busy === s.id && <Spinner />}
+          <PinButton pinned={isPinned(`s:${s.id}`)} onToggle={() => setPinned(`s:${s.id}`, !isPinned(`s:${s.id}`))} />
+          {s.status !== "exited" && (
+            <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(s.id, s.title)}>
+              <Icon name="window" />
+            </button>
+          )}
+          <button className="danger" disabled={!!busy} title={s.status === "exited" ? "Entfernen" : "Beenden"} onClick={() => endSession(s)}>
+            <Icon name="x" />
           </button>
-        )}
-        <button className="danger" disabled={!!busy} title={s.status === "exited" ? "Entfernen" : "Beenden"} onClick={() => endSession(s)}>
-          <Icon name="x" />
-        </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const card = (t: Task, col: Column) => {
     const s = sessions.find((x) => x.id === t.sessionId);
+    const pc = colorProps(t.projectId);
     return (
       <div
         key={t.id}
-        className={"kanban-card" + (selected === t.id ? " active" : "") + (busy === t.id ? " busy" : "") + (t.archived ? " archived" : "")}
+        style={pc.style}
+        className={
+          "kanban-card" +
+          pc.colored +
+          (selected === t.id ? " active" : "") +
+          (busy === t.id ? " busy" : "") +
+          (t.archived ? " archived" : "") +
+          (isPinned(`t:${t.id}`) ? " pinned" : "")
+        }
         onClick={() => setSelected(t.id)}
       >
         <div className="kanban-card-title">
           {s && <span className={`dot ${s.status}`} title={STATUS_LABEL[s.status]} />}
+          {isPinned(`t:${t.id}`) && <PinMark />}
           {t.title}
         </div>
         {col === "question" && s?.questions?.length ? (
@@ -439,6 +470,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         />
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === t.id && <Spinner />}
+          {/* Noch nicht im Kern gespeicherte Aufgabe (gerade angelegt): erst anheftbar, wenn sie in der Liste steht */}
+          {tasks.some((x) => x.id === t.id) && (
+            <PinButton pinned={isPinned(`t:${t.id}`)} onToggle={() => setPinned(`t:${t.id}`, !isPinned(`t:${t.id}`))} />
+          )}
           {col === "open" && (
             <button className="primary" disabled={!!busy} onClick={() => start(t)}>
               <Icon name="play" /> Starten
@@ -501,6 +536,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
           const loose = looseSessions
             .filter((s) => sessionColumn(s) === c.id)
             .sort((a, b) => b.lastActivity - a.lastActivity);
+          // Angeheftete oben, durch eine Linie abgegrenzt (Aufgaben vor Sitzungen wie im Rest der Spalte)
+          const [pinnedTasks, restTasks] = splitPinned(list, (t) => isPinned(`t:${t.id}`));
+          const [pinnedLoose, restLoose] = splitPinned(loose, (s) => isPinned(`s:${s.id}`));
+          const anyPinned = pinnedTasks.length + pinnedLoose.length > 0;
           return (
             <div key={c.id} className={`kanban-col col-${c.id}`}>
               <div className="kanban-col-head" title={c.hint}>
@@ -516,6 +555,9 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
                   </button>
                 )}
               </div>
+              {pinnedTasks.map((t) => card(t, c.id))}
+              {pinnedLoose.map((s) => sessionCard(s, c.id))}
+              {anyPinned && <PinDivider />}
               {c.id === "open" &&
                 (adding ? (
                   <NewTask
@@ -540,8 +582,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
                     + Aufgabe
                   </button>
                 ))}
-              {list.map((t) => card(t, c.id))}
-              {loose.map((s) => sessionCard(s, c.id))}
+              {restTasks.map((t) => card(t, c.id))}
+              {restLoose.map((s) => sessionCard(s, c.id))}
             </div>
           );
         })}

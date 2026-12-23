@@ -48,6 +48,9 @@ pub struct SessionInfo {
     /// Archivier-Vorschlag bis zu diesem Zeitpunkt zurückgestellt
     #[serde(default)]
     pub snoozed_until: u64,
+    /// Angeheftet: steht in der Liste und im Kanban oben, abgegrenzt von den anderen
+    #[serde(default)]
+    pub pinned: bool,
     /// Temporäres Terminal (per Button ein- und ausklappbar): erscheint nicht in der
     /// Übersicht, nicht in Menüleiste/Dock und wird nicht über einen Neustart gerettet.
     pub temporary: bool,
@@ -158,6 +161,8 @@ pub struct SavedSession {
     pub claude_id: Option<String>,
     #[serde(default)]
     pub snoozed_until: u64,
+    #[serde(default)]
+    pub pinned: bool,
     /// Eigene Ordner der Sitzung (z. B. Worktree einer Aufgabe); leer = die des Projekts
     #[serde(default)]
     pub folders: Vec<String>,
@@ -354,6 +359,8 @@ pub struct StartOptions {
     /// Bei fortgesetzten Sitzungen: wann zuletzt angefasst (sonst jetzt)
     pub last_activity: Option<u64>,
     pub snoozed_until: u64,
+    /// Angeheftet (beim Fortsetzen übernommen)
+    pub pinned: bool,
     pub claude_id: Option<String>,
     pub project_id: String,
     pub title: String,
@@ -519,6 +526,7 @@ impl Sessions {
                     claude_id: s.claude_id.clone(),
                     folders: s.folders.clone(),
                     snoozed_until: s.info.snoozed_until,
+                    pinned: s.info.pinned,
                     model: s.info.model.clone(),
                     mode: s.info.mode.clone(),
                 })
@@ -632,6 +640,7 @@ impl Sessions {
             started_at: opt.started_at.unwrap_or(t),
             last_activity: opt.last_activity.unwrap_or(t),
             snoozed_until: opt.snoozed_until,
+            pinned: opt.pinned,
             temporary: opt.temporary,
             questions: Vec::new(),
             pending_tool: None,
@@ -904,6 +913,22 @@ impl Sessions {
         };
         self.save();
         let _ = app.emit("session-status", info);
+    }
+
+    /// Sitzung anheften bzw. lösen (gespeichert, übersteht Neustarts).
+    pub fn set_pinned(&self, app: &AppHandle, id: &str, pinned: bool) -> Result<(), String> {
+        let info = {
+            let mut map = self.inner.lock().unwrap();
+            let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
+            if s.info.pinned == pinned {
+                return Ok(());
+            }
+            s.info.pinned = pinned;
+            s.info.clone()
+        };
+        self.save();
+        let _ = app.emit("session-status", info);
+        Ok(())
     }
 
     pub fn list(&self) -> Vec<SessionInfo> {

@@ -32,7 +32,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 - **Farbe:** Rechtsklick auf einen Ordner oder ein Projekt im Baum → „Farbe …“, oder „Farbe“ in der Projekt-/Ordneransicht.
   Projekte ohne eigene Farbe erben die ihres Ordners (z. B. alle Projekte von „Kunde A“ blau). Die Farbe erscheint am
   Symbol im Baum, als Streifen links an jeder Sitzung und jedem Archiveintrag (Übersicht, Ordner, Projekt) und als Punkt
-  im Kopf der geöffneten Sitzung. In der Kanban-Gesamtübersicht ist das Projektsymbol auf jeder Karte eingefärbt.
+  im Kopf der geöffneten Sitzung. Im Kanban trägt jede Karte (Aufgabe oder Sitzung) dezent die Projektfarbe: einen dünnen
+  Streifen oben und eine leichte Tönung; in der Gesamtübersicht ist zusätzlich das Projektsymbol eingefärbt.
   Das Feld ✕ entfernt die eigene Farbe.
 - **Logo:** Liegt in einem verknüpften Ordner ein Logo (z. B. `logo.svg`, `public/logo.png`, ein Favicon oder das
   App-Symbol), zeigt das Projekt es als Symbol im Baum, im Kopf der Projektansicht und auf den Kanban-Karten.
@@ -69,6 +70,10 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   die Shell läuft weiter, ein Klick auf die Leiste öffnet sie wieder. ✕ (oder `exit`) beendet es. Es erscheint nicht
   in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
   (Stecknadel) wird daraus ein dauerhaftes Terminal.
+- **Anheften:** Die Stecknadel in einer Zeile der Sitzungsliste (erscheint beim Darüberfahren) heftet die Sitzung an:
+  Sie steht dann ganz oben, durch eine gestrichelte Linie von den anderen getrennt; die Stecknadel bleibt farbig
+  sichtbar. Erneuter Klick löst sie. Gehört die Sitzung zu einer Kanban-Aufgabe, wird die Aufgabe angeheftet – sie
+  steht dann auch im Kanban oben. Bleibt nach einem Neustart erhalten.
 - **Modell und Modus wählen (freiwillig):** Neben „Sitzung starten“ stehen zwei Auswahllisten. *Modell* (Fable, Opus,
   Sonnet, Haiku) und *Modus*: **Planmodus** (Claude plant erst und ändert nichts, bis du freigibst), *Jede Änderung
   fragen*, *Änderungen annehmen* (Dateien ohne Rückfrage), *Automatisch* und *Ohne Rückfragen* (nur in sicherer
@@ -145,7 +150,11 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   **Stimme** (macOS): „Automatisch“ nimmt die beste installierte Stimme der Sprache; „Probe hören“ spielt sie ab.
   Natürlicher klingen die kostenlosen Premium-Stimmen von Apple, z. B. „Anna (Premium)“: „Systemeinstellungen
   öffnen“ → Systemstimme → „Stimmen verwalten …“ → Deutsch aufklappen → Anna (Premium) laden (einige hundert MB).
-  Zurück im Cockpit erscheint sie in der Liste und kann gewählt werden. Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
+  Zurück im Cockpit erscheint sie in der Liste und kann gewählt werden.
+  **Piper-Stimmen** (macOS) klingen noch natürlicher und laufen ebenfalls offline: In der Liste darunter bei einer
+  Stimme „Herunterladen“ drücken (Thorsten in bester Qualität 116 MB, die anderen 67 MB; beim ersten Mal kommt das
+  Wiedergabeprogramm mit 44 MB dazu). Danach ist sie ausgewählt und spielt eine Probe. Es gibt nur deutsche
+  Piper-Stimmen – wer englisch spricht, bleibt bei einer Systemstimme. „Löschen“ gibt den Platz wieder frei. Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Bewegung:** Knöpfe, Listen und Dialoge reagieren mit kurzen Animationen. Wer sie nicht möchte, stellt in den
   macOS-Einstellungen unter Bedienungshilfen → Anzeige „Bewegung reduzieren“ ein.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt
@@ -372,6 +381,10 @@ Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repositor
   Branch bleiben erhalten. Der Filter **Archiv** oben rechts im Board (mit der Zahl archivierter Aufgaben) zeigt sie
   wieder an – gestrichelt und blasser, mit **Zurückholen**. **↺** (Wieder öffnen) holt eine Aufgabe ebenfalls aus
   dem Archiv. Der Filter gilt für alle Boards und bleibt gemerkt. Aufs Handy gehen archivierte Aufgaben nicht.
+- **Anheften** (Stecknadel auf der Karte, auch bei Sitzungen ohne Aufgabe): Die Karte steht in jeder Spalte, in die
+  sie wandert, ganz oben, durch eine gestrichelte Linie von den übrigen getrennt und mit einer Stecknadel vor dem Titel. Erneuter
+  Klick löst sie. Eine angeheftete Aufgabe ist mit ihrer Sitzung auch in der Liste angeheftet (und umgekehrt).
+  Bleibt nach einem Neustart erhalten.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**. Gibt es noch
   Änderungen, die nicht im Haupt-Repository sind, warnt die Rückfrage ausdrücklich davor.
 

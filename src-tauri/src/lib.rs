@@ -9,6 +9,7 @@ mod drives;
 mod indicators;
 mod logo;
 mod paste;
+mod piper;
 mod processes;
 mod projectfacts;
 pub mod platform;
@@ -150,6 +151,7 @@ pub(crate) fn start_project_session(
             started_at: None,
             last_activity: None,
             snoozed_until: 0,
+            pinned: false,
             claude_id: None,
             project_id,
             title,
@@ -197,6 +199,7 @@ fn start_temp_terminal(
             started_at: None,
             last_activity: None,
             snoozed_until: 0,
+            pinned: false,
             claude_id: None,
             project_id: project_id.unwrap_or_default(),
             title: "Terminal (temporär)".into(),
@@ -228,6 +231,12 @@ fn rename_session(app: AppHandle, state: State<AppState>, id: String, title: Str
         let _ = w.set_title(&info.title);
     }
     Ok(info)
+}
+
+/// Sitzung anheften bzw. lösen.
+#[tauri::command]
+fn set_session_pinned(app: AppHandle, state: State<AppState>, id: String, pinned: bool) -> Result<(), String> {
+    state.sessions.set_pinned(&app, &id, pinned)
 }
 
 #[tauri::command]
@@ -311,6 +320,7 @@ fn resume_saved_sessions(app: &AppHandle, saved: Vec<sessions::SavedSession>) {
                 started_at: Some(s.started_at),
                 last_activity: Some(s.last_activity),
                 snoozed_until: s.snoozed_until,
+                pinned: s.pinned,
                 claude_id: s.claude_id,
                 project_id: s.project_id,
                 title: s.title,
@@ -416,9 +426,13 @@ pub fn run() {
             assistant::assistant_stop_speaking,
             assistant::assistant_voices,
             assistant::open_voice_settings,
+            piper::piper_state,
+            piper::piper_download,
+            piper::piper_delete,
             start_temp_terminal,
             keep_session,
             rename_session,
+            set_session_pinned,
             write_session,
             paste::save_pasted_image,
             paste::save_task_image,
@@ -443,6 +457,7 @@ pub fn run() {
             tasks::update_task,
             tasks::set_task_state,
             tasks::set_tasks_archived,
+            tasks::set_task_pinned,
             tasks::start_task,
             workflow::check_workflow,
             tasks::delete_task,

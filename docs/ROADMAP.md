@@ -39,6 +39,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Schreibwerkzeuge gesperrt, meldet sich nur bei `"neu": true`), Stufe 3 Vorschlag von Claude beim Archivieren.
       Wächter-Thread prüft jede Minute. Vorschlag „archivieren?“ nach 1 Tag ohne Eingabe/Statuswechsel (Später/Nie).
       Menüleiste ⏰, Dock-Zahl und Mitteilungen auch für Wiedervorlagen.
+- [x] Projektfarbe im Kanban (23.12.): Karten (Aufgaben und Sitzungen) zeigen die Farbe des Projekts bzw. des Ordners
+      dezent als 3-px-Streifen oben und 5 % Tönung (`.kanban-card.colored`, CSS-Variable `--project-color`). Oben statt
+      links, weil der linke Streifen die Spalte „Rückfrage“ markiert. Auch in der Projektansicht (bekommt dafür `nodes`).
 - [x] Kanban pro Projekt (02.12.): Umschalter Liste/Kanban, Aufgaben in `tasks.json`, Start legt Worktree
       `<repo>/.worktrees/<name>` auf Branch `ai-cockpit/<name>` an (`.git/info/exclude`), Claude bekommt die Aufgabe als
       erste Nachricht. Ohne Git direkt im Projektordner. „Übernehmen“ = `git merge --no-ff` in den aktuellen Branch des
@@ -564,6 +567,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    (`stimme_waehlen` mit echten macOS-Namen wie „Eddy (Deutsch (Deutschland))“), Link in macOS 26 öffnet
    „Lesen & Sprechen“. **Offen:** Premium-Anna laden und in der App auswählen/anhören (Download nur per Hand in den
    Systemeinstellungen); Auswahl unter Windows.
+   **Piper-Stimmen (23.12.):** natürlichere Offline-Stimmen zum Herunterladen (Thorsten high/medium, Ramona,
+   Kerstin; CC0) über sherpa-onnx 1.13.8 (Piper-Mac-Paket defekt, sherpa-onnx 2.x ohne espeak). Gemessen für einen
+   Satz von 6–7 s: Thorsten medium 0,2 s, high 1,3 s Rechenzeit (int8-Varianten auf dem Mac langsamer, nicht genommen).
+   Geprüft: `cargo test` (Katalog, Argumentschutz), `piper_echt` (Auspacken der echten Archive, Vorlesen mit Thorsten,
+   Programm endet von selbst), `cargo check --features voice`, `tsc`, `vite build`. **Offen:** Laden und Auswahl in der
+   echten App (Fortschritt, Abbrechen), Klang/Tempo im Alltag, englische Piper-Stimme, Windows.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.
@@ -601,6 +610,12 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
 - [x] **Titel bei Ticket-Aufgaben** (16.12.): `[Nummer] Modul – Betreff` (Modul = erste Kategorie); Beschreibung nur
       eine Zeile, Details holt Claude selbst aus dem Ticket. Ticketnummer von Hand im Titel (z. B. kopierter Befehl)
       wird beim Anlegen erkannt und ebenso umgestellt, der Text wandert in die Beschreibung.
+- [x] **Anheften** (23.12.): Aufgaben und Sitzungen per Stecknadel anheften – im Kanban stehen sie in jeder Spalte
+      oben, in der Liste ganz oben, jeweils durch eine gestrichelte Linie abgegrenzt. Gespeichert im Kern (`pinned` in
+      `tasks.json`/`sessions.json`), übersteht Neustarts. Entscheidung: Die Sitzung einer Aufgabe folgt der Aufgabe
+      (ein Zustand für Kanban und Liste); angeheftete Karten stehen in „Offen“ über „+ Aufgabe“; gekennzeichnet mit Stecknadel vor dem Titel, weil der Streifen oben die Projektfarbe zeigt.
+      Offen: nur per Typprüfung, Build und `cargo test` geprüft, in `npm run app:dev` noch nicht angesehen; am Handy
+      wird das Anheften (noch) nicht angezeigt.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
 - [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
       Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.
