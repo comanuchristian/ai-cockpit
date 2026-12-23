@@ -14,6 +14,7 @@ import { SkillsDialog } from "./SkillsDialog";
 import { DictateButton, insertText, useDictation } from "./voice";
 import { imagePasteHandler, removeImage, shortDescription, TaskImageStrip } from "./TaskImages";
 import { PinButton, PinDivider, PinMark, splitPinned, usePins } from "./pins";
+import { matchesTerms, searchTerms } from "./search";
 
 type Column = "open" | "working" | "question" | "review" | "done";
 /** Zielspalte einer Karte nach einem Klick; „gone“ = verschwindet (gelöscht, archiviert) */
@@ -110,10 +111,12 @@ interface Props {
   layout?: KanbanLayout;
   /** Filter „Archiv“: archivierte (erledigte) Aufgaben mit anzeigen */
   showArchived?: boolean;
+  /** Suche: nur passende Aufgaben/Sitzungen zeigen (Titel, Beschreibung, Projekt, Branch) */
+  query?: string;
 }
 
 /** Kanban-Ansicht eines Projekts oder aller Projekte: jede Aufgabe löst eine eigene Sitzung (bei Git im eigenen Worktree). */
-export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject, layout = "columns", showArchived = false }: Props) {
+export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject, layout = "columns", showArchived = false, query = "" }: Props) {
   const overview = !project;
   const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
   // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
@@ -231,6 +234,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
   // sonst tauchte ihre Sitzung als Karte „ohne Aufgabe“ auf.
   const visibleTasks = showArchived ? tasks : tasks.filter((t) => !t.archived);
   const task = visibleTasks.find((t) => t.id === selected) ?? null;
+  // Suche filtert nur die Spalten; eine geöffnete Karte bleibt rechts offen, auch wenn sie nicht mehr passt.
+  const terms = searchTerms(query);
+  const taskMatches = (t: Task) => matchesTerms(terms, t.title, t.description, t.branch, projectName(t.projectId));
+  const sessionMatches = (s: SessionInfo) => matchesTerms(terms, s.title, projectName(s.projectId));
   const session = task ? sessions.find((s) => s.id === task.sessionId) ?? null : null;
   const running = !!session && session.status !== "exited";
   // Dev-Server und Browser, die die Sitzungen der Aufgaben gestartet haben (auch nach dem Schließen der Sitzung)
@@ -530,11 +537,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
       <div className={layout === "rows" ? "kanban-columns kanban-rows" : "kanban-columns"}>
         {COLUMNS.map((c) => {
           const list = [...visibleTasks, ...created.filter((x) => !tasks.some((t) => t.id === x.id))]
-            .filter((t) => (moved[t.id] ?? columnOf(t, sessions)) === c.id)
+            .filter((t) => (moved[t.id] ?? columnOf(t, sessions)) === c.id && taskMatches(t))
             .sort((a, b) => a.createdAt - b.createdAt);
           // Sitzungen ohne Aufgabe nach den Aufgaben, die zuletzt aktive zuerst
           const loose = looseSessions
-            .filter((s) => sessionColumn(s) === c.id)
+            .filter((s) => sessionColumn(s) === c.id && sessionMatches(s))
             .sort((a, b) => b.lastActivity - a.lastActivity);
           // Angeheftete oben, durch eine Linie abgegrenzt (Aufgaben vor Sitzungen wie im Rest der Spalte)
           const [pinnedTasks, restTasks] = splitPinned(list, (t) => isPinned(`t:${t.id}`));

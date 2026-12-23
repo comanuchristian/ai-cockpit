@@ -74,6 +74,11 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Sie steht dann ganz oben, durch eine gestrichelte Linie von den anderen getrennt; die Stecknadel bleibt farbig
   sichtbar. Erneuter Klick löst sie. Gehört die Sitzung zu einer Kanban-Aufgabe, wird die Aufgabe angeheftet – sie
   steht dann auch im Kanban oben. Bleibt nach einem Neustart erhalten.
+- **Suchen:** Das Suchfeld oben neben dem Umschalter Liste/Kanban (oder **⌘F**, unter Windows **Strg+F**) filtert die
+  Liste beim Tippen: Es bleiben Sitzungen, deren Titel, Projekt (mit Ordnerpfad) oder zugehörige Aufgabe passt; das
+  Archiv wird ebenso gefiltert. Mehrere Wörter müssen alle vorkommen (Reihenfolge egal), Groß-/Kleinschreibung und
+  Akzente zählen nicht. In der Gesamtübersicht stehen passende **Projekte** als Knöpfe darunter – ein Klick öffnet
+  das Projekt. **Esc** oder ✕ leert die Suche. Sie gilt für Liste und Kanban gemeinsam und wird nicht gespeichert.
 - **Modell und Modus wählen (freiwillig):** Neben „Sitzung starten“ stehen zwei Auswahllisten. *Modell* (Fable, Opus,
   Sonnet, Haiku) und *Modus*: **Planmodus** (Claude plant erst und ändert nichts, bis du freigibst), *Jede Änderung
   fragen*, *Änderungen annehmen* (Dateien ohne Rückfrage), *Automatisch* und *Ohne Rückfragen* (nur in sicherer
@@ -385,6 +390,10 @@ Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repositor
   sie wandert, ganz oben, durch eine gestrichelte Linie von den übrigen getrennt und mit einer Stecknadel vor dem Titel. Erneuter
   Klick löst sie. Eine angeheftete Aufgabe ist mit ihrer Sitzung auch in der Liste angeheftet (und umgekehrt).
   Bleibt nach einem Neustart erhalten.
+- **Suchen** (Suchfeld oben im Board, **⌘F** bzw. **Strg+F**): zeigt nur Karten, deren Titel, Beschreibung, Branch oder
+  Projekt zum Suchbegriff passt; die Zahlen in den Spaltenköpfen zählen dann nur die Treffer. Eine geöffnete Karte
+  bleibt rechts offen. In der Gesamtübersicht erscheinen passende Projekte als Knöpfe zum Öffnen. Archivierte Aufgaben
+  werden nur mit dem Filter **Archiv** durchsucht. **Esc** oder ✕ leert die Suche.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**. Gibt es noch
   Änderungen, die nicht im Haupt-Repository sind, warnt die Rückfrage ausdrücklich davor.
 

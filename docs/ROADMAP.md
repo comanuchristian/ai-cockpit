@@ -619,6 +619,11 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
       (ein Zustand für Kanban und Liste); angeheftete Karten stehen in „Offen“ über „+ Aufgabe“; gekennzeichnet mit Stecknadel vor dem Titel, weil der Streifen oben die Projektfarbe zeigt.
       Offen: nur per Typprüfung, Build und `cargo test` geprüft, in `npm run app:dev` noch nicht angesehen; am Handy
       wird das Anheften (noch) nicht angezeigt.
+- [x] **Suche in Liste und Kanban** (23.12.): Suchfeld im Kopf (⌘F/Strg+F, Esc leert) filtert Aufgaben und Sitzungen
+      nach Titel, Beschreibung, Branch und Projektpfad; in der Gesamtübersicht passende Projekte als Knöpfe zum Öffnen.
+      Entscheidung: eine Suche für alle Ansichten, nur im Speicher; reines Frontend (`src/search.tsx`), kein neuer
+      Kern-Befehl. Gruppen-Ansicht hat (noch) kein Suchfeld. Offen: nur per Typprüfung und Build geprüft, in
+      `npm run app:dev` noch nicht angesehen.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
 - [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
       Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.

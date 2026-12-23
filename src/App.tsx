@@ -61,6 +61,7 @@ import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
 import { PinButton, PinDivider, sessionPinKey, splitPinned, usePins } from "./pins";
+import { matchesTerms, ProjectHits, projectHits, SearchBox, searchTerms } from "./search";
 import { ProjectIcon, refreshProjectLogos } from "./ProjectIcon";
 import { effectiveColor } from "./colors";
 import { ColorSwatches } from "./ColorPicker";
@@ -172,6 +173,9 @@ export default function App() {
   const [temp, setTemp] = useState<TempTerminal | null>(null);
   const [tempOpen, setTempOpen] = useState(false);
   const toggleTempRef = useRef<() => void>(() => {});
+  /** Suche in Liste und Kanban (gilt für alle Ansichten, nur im Speicher) */
+  const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
 
   // ⌘, (Windows: Strg+,) öffnet die Einstellungen, ⌘J (Strg+J) das temporäre Terminal.
   // In der Capture-Phase, damit das Terminal die Taste nicht vorher schluckt.
@@ -185,6 +189,12 @@ export default function App() {
         e.preventDefault();
         e.stopPropagation();
         toggleTempRef.current();
+      } else if (modKey(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f" && searchRef.current) {
+        // ⌘F (Strg+F): Suchfeld der Liste bzw. des Kanbans
+        e.preventDefault();
+        e.stopPropagation();
+        searchRef.current.focus();
+        searchRef.current.select();
       }
     };
     window.addEventListener("keydown", onKey, true);
@@ -850,6 +860,24 @@ export default function App() {
     );
   };
 
+  // ---------- Suche (Liste und Kanban) ----------
+  const terms = searchTerms(search);
+  /** Sitzung passt: Titel, Projekt oder Titel/Beschreibung ihrer Aufgabe */
+  const sessionHit = (s: SessionInfo) => {
+    if (!terms.length) return true;
+    const t = tasks.find((x) => x.sessionId === s.id);
+    return matchesTerms(terms, s.title, nodePath(nodes, s.projectId), t?.title, t?.description);
+  };
+  const archiveHit = (e: ArchiveEntry) => matchesTerms(terms, e.title, e.note, nodePath(nodes, e.projectId));
+  /** Suchfeld im Kopf; `withRef` nur am sichtbaren Feld (die Liste bleibt im Kanban ausgeblendet im DOM) */
+  const searchBox = (withRef: boolean, placeholder?: string) => (
+    <SearchBox ref={withRef ? searchRef : undefined} value={search} onChange={setSearch} placeholder={placeholder} />
+  );
+  const hits = projectHits(nodes, terms);
+  const projectHitRow = <ProjectHits nodes={nodes} hits={hits} onOpen={(id) => selectNode(id)} />;
+  const noHits = (n: number) =>
+    terms.length > 0 && n === 0 && <p className="muted">Keine Sitzung passt zu „{search.trim()}“.</p>;
+
   const order: SessionInfo["status"][] = ["needs_input", "waiting", "working", "starting", "exited"];
   const sortedSessions = [...sessions].sort(
     (a, b) => order.indexOf(a.status) - order.indexOf(b.status) || b.lastActivity - a.lastActivity
@@ -932,10 +960,13 @@ export default function App() {
           <div className="kanban-top">
             <h2>Alle Aufgaben und Sitzungen</h2>
             {viewToggle(null)}
+            {searchBox(true, "Projekte, Aufgaben suchen …")}
             {layoutToggle}
             {archiveToggle(null)}
           </div>
+          {projectHitRow}
           <KanbanBoard
+            query={search}
             layout={kanbanLayout}
             showArchived={showArchived}
             project={null}
@@ -954,10 +985,12 @@ export default function App() {
               <span className="h-text">{nodePath(nodes, selected.id)}</span>
             </h2>
             {viewToggle(selected)}
+            {searchBox(true, "Aufgaben suchen …")}
             {layoutToggle}
             {archiveToggle(selected)}
           </div>
           <KanbanBoard
+            query={search}
             layout={kanbanLayout}
             showArchived={showArchived}
             project={selected}
@@ -985,12 +1018,15 @@ export default function App() {
             <div className="kanban-top">
               <h2>Alle Sitzungen</h2>
               {viewToggle(null)}
+              {searchBox(!kanban, "Projekte, Sitzungen suchen …")}
             </div>
-            {archivePanel(() => true, true, "due")}
-            {idleHint(idle)}
+            {projectHitRow}
+            {archivePanel(archiveHit, true, "due")}
+            {idleHint(idle.filter(sessionHit))}
             {sessions.length === 0 && <p className="muted">Keine laufende Sitzung. Wähle links ein Projekt und starte einen Agenten.</p>}
-            {sessionRows(sortedSessions, true)}
-            {archivePanel(() => true, true, "rest")}
+            {sessions.length > 0 && noHits(sortedSessions.filter(sessionHit).length)}
+            {sessionRows(sortedSessions.filter(sessionHit), true)}
+            {archivePanel(archiveHit, true, "rest")}
           </>
         )}
 
@@ -1027,6 +1063,7 @@ export default function App() {
                 <span className="h-text">{nodePath(nodes, selected.id)}</span>
               </h2>
               {viewToggle(selected)}
+              {searchBox(!kanban, "Sitzungen suchen …")}
             </div>
             {colorRow(selected)}
             <div className="color-row">
@@ -1110,10 +1147,12 @@ export default function App() {
             <button onClick={() => addFolders(selected)}><Icon name="link" /> Ordner verknüpfen</button>
             <h3>Sitzungen</h3>
             {(byProject.get(selected.id) ?? []).length === 0 && <p className="muted">Keine.</p>}
-            {archivePanel((e) => e.projectId === selected.id, false, "due")}
-            {idleHint(idle.filter((s) => s.projectId === selected.id))}
-            {sessionRows(byProject.get(selected.id) ?? [], false)}
-            {archivePanel((e) => e.projectId === selected.id, false, "rest")}
+            {(byProject.get(selected.id) ?? []).length > 0 &&
+              noHits((byProject.get(selected.id) ?? []).filter(sessionHit).length)}
+            {archivePanel((e) => e.projectId === selected.id && archiveHit(e), false, "due")}
+            {idleHint(idle.filter((s) => s.projectId === selected.id && sessionHit(s)))}
+            {sessionRows((byProject.get(selected.id) ?? []).filter(sessionHit), false)}
+            {archivePanel((e) => e.projectId === selected.id && archiveHit(e), false, "rest")}
           </>
         )}
       </section>
