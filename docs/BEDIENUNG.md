@@ -32,7 +32,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 - **Farbe:** Rechtsklick auf einen Ordner oder ein Projekt im Baum → „Farbe …“, oder „Farbe“ in der Projekt-/Ordneransicht.
   Projekte ohne eigene Farbe erben die ihres Ordners (z. B. alle Projekte von „Kunde A“ blau). Die Farbe erscheint am
   Symbol im Baum, als Streifen links an jeder Sitzung und jedem Archiveintrag (Übersicht, Ordner, Projekt) und als Punkt
-  im Kopf der geöffneten Sitzung. In der Kanban-Gesamtübersicht ist das Projektsymbol auf jeder Karte eingefärbt.
+  im Kopf der geöffneten Sitzung. Im Kanban trägt jede Karte (Aufgabe oder Sitzung) dezent die Projektfarbe: einen dünnen
+  Streifen oben und eine leichte Tönung; in der Gesamtübersicht ist zusätzlich das Projektsymbol eingefärbt.
   Das Feld ✕ entfernt die eigene Farbe.
 - **Logo:** Liegt in einem verknüpften Ordner ein Logo (z. B. `logo.svg`, `public/logo.png`, ein Favicon oder das
   App-Symbol), zeigt das Projekt es als Symbol im Baum, im Kopf der Projektansicht und auf den Kanban-Karten.
@@ -381,7 +382,7 @@ Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repositor
   wieder an – gestrichelt und blasser, mit **Zurückholen**. **↺** (Wieder öffnen) holt eine Aufgabe ebenfalls aus
   dem Archiv. Der Filter gilt für alle Boards und bleibt gemerkt. Aufs Handy gehen archivierte Aufgaben nicht.
 - **Anheften** (Stecknadel auf der Karte, auch bei Sitzungen ohne Aufgabe): Die Karte steht in jeder Spalte, in die
-  sie wandert, ganz oben, durch eine gestrichelte Linie von den übrigen getrennt und mit farbiger Oberkante. Erneuter
+  sie wandert, ganz oben, durch eine gestrichelte Linie von den übrigen getrennt und mit einer Stecknadel vor dem Titel. Erneuter
   Klick löst sie. Eine angeheftete Aufgabe ist mit ihrer Sitzung auch in der Liste angeheftet (und umgekehrt).
   Bleibt nach einem Neustart erhalten.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**. Gibt es noch

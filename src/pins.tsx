@@ -83,6 +83,15 @@ export function PinButton({ pinned, onToggle, disabled }: { pinned: boolean; onT
   );
 }
 
+/** Kleine Stecknadel vor dem Titel einer angehefteten Karte (der Streifen oben gehört der Projektfarbe). */
+export function PinMark() {
+  return (
+    <span className="pin-mark" title="Angeheftet">
+      <Icon name="pin" />
+    </span>
+  );
+}
+
 /** Trennlinie zwischen angehefteten und übrigen Einträgen. */
 export function PinDivider() {
   return <div className="pin-divider" role="separator" aria-label="Ende der angehefteten Einträge" />;

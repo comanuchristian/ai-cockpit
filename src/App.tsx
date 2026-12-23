@@ -963,6 +963,7 @@ export default function App() {
             project={selected}
             tasks={tasks.filter((t) => t.projectId === selected.id)}
             sessions={sessions}
+            nodes={nodes}
           />
         </section>
       )}

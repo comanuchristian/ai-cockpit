@@ -123,7 +123,7 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .pin-button.on { color: var(--accent); }
 .pin-divider { height: 0; border-top: 1px dashed var(--line); margin: 4px 2px; flex: none; }
 .kanban-rows .pin-divider { grid-column: 1 / -1; }
-.kanban-card.pinned { border-top: 2px solid var(--accent); }
+.pin-mark { color: var(--accent); display: inline-flex; vertical-align: -2px; margin-right: 3px; }
 .session-main { flex: 1; min-width: 0; }
 .session-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -289,6 +289,10 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .kanban-card.archived { opacity: .6; border-style: dashed; }
 .kanban-card.archived:hover, .kanban-card.archived.active { opacity: 1; }
 .col-question .kanban-card { border-left: 3px solid var(--orange); }
+/* Projektfarbe dezent: dünner Streifen oben (links ist der Rückfrage-Streifen) und ein Hauch Tönung */
+.kanban-card.colored { position: relative; background: color-mix(in srgb, var(--project-color) 5%, var(--panel)); }
+.kanban-card.colored::before { content: ""; position: absolute; top: -1px; left: -1px; right: -1px; height: 3px; border-radius: 6px 6px 0 0; background: var(--project-color); opacity: .75; pointer-events: none; }
+.col-question .kanban-card.colored::before { left: -3px; }
 .kanban-card-title { font-weight: 600; display: flex; align-items: center; gap: 6px; word-break: break-word; }
 /* Lange Titel (z. B. eingefügte Befehle) höchstens drei Zeilen */
 .kanban-card-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

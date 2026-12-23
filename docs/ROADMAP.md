@@ -39,6 +39,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Schreibwerkzeuge gesperrt, meldet sich nur bei `"neu": true`), Stufe 3 Vorschlag von Claude beim Archivieren.
       Wächter-Thread prüft jede Minute. Vorschlag „archivieren?“ nach 1 Tag ohne Eingabe/Statuswechsel (Später/Nie).
       Menüleiste ⏰, Dock-Zahl und Mitteilungen auch für Wiedervorlagen.
+- [x] Projektfarbe im Kanban (23.12.): Karten (Aufgaben und Sitzungen) zeigen die Farbe des Projekts bzw. des Ordners
+      dezent als 3-px-Streifen oben und 5 % Tönung (`.kanban-card.colored`, CSS-Variable `--project-color`). Oben statt
+      links, weil der linke Streifen die Spalte „Rückfrage“ markiert. Auch in der Projektansicht (bekommt dafür `nodes`).
 - [x] Kanban pro Projekt (02.12.): Umschalter Liste/Kanban, Aufgaben in `tasks.json`, Start legt Worktree
       `<repo>/.worktrees/<name>` auf Branch `ai-cockpit/<name>` an (`.git/info/exclude`), Claude bekommt die Aufgabe als
       erste Nachricht. Ohne Git direkt im Projektordner. „Übernehmen“ = `git merge --no-ff` in den aktuellen Branch des
@@ -606,7 +609,7 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
 - [x] **Anheften** (23.12.): Aufgaben und Sitzungen per Stecknadel anheften – im Kanban stehen sie in jeder Spalte
       oben, in der Liste ganz oben, jeweils durch eine gestrichelte Linie abgegrenzt. Gespeichert im Kern (`pinned` in
       `tasks.json`/`sessions.json`), übersteht Neustarts. Entscheidung: Die Sitzung einer Aufgabe folgt der Aufgabe
-      (ein Zustand für Kanban und Liste); angeheftete Karten stehen in „Offen“ über „+ Aufgabe“.
+      (ein Zustand für Kanban und Liste); angeheftete Karten stehen in „Offen“ über „+ Aufgabe“; gekennzeichnet mit Stecknadel vor dem Titel, weil der Streifen oben die Projektfarbe zeigt.
       Offen: nur per Typprüfung, Build und `cargo test` geprüft, in `npm run app:dev` noch nicht angesehen; am Handy
       wird das Anheften (noch) nicht angezeigt.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
