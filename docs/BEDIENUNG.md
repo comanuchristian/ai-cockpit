@@ -70,6 +70,10 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   die Shell läuft weiter, ein Klick auf die Leiste öffnet sie wieder. ✕ (oder `exit`) beendet es. Es erscheint nicht
   in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
   (Stecknadel) wird daraus ein dauerhaftes Terminal.
+- **Anheften:** Die Stecknadel in einer Zeile der Sitzungsliste (erscheint beim Darüberfahren) heftet die Sitzung an:
+  Sie steht dann ganz oben, durch eine gestrichelte Linie von den anderen getrennt; die Stecknadel bleibt farbig
+  sichtbar. Erneuter Klick löst sie. Gehört die Sitzung zu einer Kanban-Aufgabe, wird die Aufgabe angeheftet – sie
+  steht dann auch im Kanban oben. Bleibt nach einem Neustart erhalten.
 - **Modell und Modus wählen (freiwillig):** Neben „Sitzung starten“ stehen zwei Auswahllisten. *Modell* (Fable, Opus,
   Sonnet, Haiku) und *Modus*: **Planmodus** (Claude plant erst und ändert nichts, bis du freigibst), *Jede Änderung
   fragen*, *Änderungen annehmen* (Dateien ohne Rückfrage), *Automatisch* und *Ohne Rückfragen* (nur in sicherer
@@ -377,6 +381,10 @@ Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repositor
   Branch bleiben erhalten. Der Filter **Archiv** oben rechts im Board (mit der Zahl archivierter Aufgaben) zeigt sie
   wieder an – gestrichelt und blasser, mit **Zurückholen**. **↺** (Wieder öffnen) holt eine Aufgabe ebenfalls aus
   dem Archiv. Der Filter gilt für alle Boards und bleibt gemerkt. Aufs Handy gehen archivierte Aufgaben nicht.
+- **Anheften** (Stecknadel auf der Karte, auch bei Sitzungen ohne Aufgabe): Die Karte steht in jeder Spalte, in die
+  sie wandert, ganz oben, durch eine gestrichelte Linie von den übrigen getrennt und mit einer Stecknadel vor dem Titel. Erneuter
+  Klick löst sie. Eine angeheftete Aufgabe ist mit ihrer Sitzung auch in der Liste angeheftet (und umgekehrt).
+  Bleibt nach einem Neustart erhalten.
 - **✕ Löschen:** entfernt die Aufgabe; ein vorhandener Worktree samt Branch wird **verworfen**. Gibt es noch
   Änderungen, die nicht im Haupt-Repository sind, warnt die Rückfrage ausdrücklich davor.
 

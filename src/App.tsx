@@ -60,6 +60,7 @@ function loadLastSessions(): Record<string, string> {
 import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
+import { PinButton, PinDivider, sessionPinKey, splitPinned, usePins } from "./pins";
 import { ProjectIcon, refreshProjectLogos } from "./ProjectIcon";
 import { effectiveColor } from "./colors";
 import { ColorSwatches } from "./ColorPicker";
@@ -577,6 +578,8 @@ export default function App() {
     for (const s of sessions) m.set(s.projectId, [...(m.get(s.projectId) ?? []), s]);
     return m;
   }, [sessions]);
+  // Angeheftete Sitzungen stehen in der Liste oben; die Sitzung einer Aufgabe folgt deren Anheften (pins.tsx)
+  const { isPinned, setPinned } = usePins(tasks, sessions);
 
   // Eigenes Fenster für genau eine Sitzung
   if (windowSessionId) {
@@ -789,6 +792,10 @@ export default function App() {
           {statusLabel(s)} · {ago(s.lastActivity)}
         </div>
       </div>
+      <PinButton
+        pinned={isPinned(sessionPinKey(s, tasks))}
+        onToggle={() => setPinned(sessionPinKey(s, tasks), !isPinned(sessionPinKey(s, tasks)))}
+      />
       <button
         title="Umbenennen"
         onClick={(e) => {
@@ -830,6 +837,18 @@ export default function App() {
       </button>
     </div>
   );
+
+  /** Zeilen einer Sitzungsliste: angeheftete oben, durch eine Linie abgegrenzt, sonst in der gegebenen Reihenfolge. */
+  const sessionRows = (list: SessionInfo[], showProject: boolean) => {
+    const [pinned, rest] = splitPinned(list, (s) => isPinned(sessionPinKey(s, tasks)));
+    return (
+      <>
+        {pinned.map((s) => sessionRow(s, showProject))}
+        {pinned.length > 0 && <PinDivider />}
+        {rest.map((s) => sessionRow(s, showProject))}
+      </>
+    );
+  };
 
   const order: SessionInfo["status"][] = ["needs_input", "waiting", "working", "starting", "exited"];
   const sortedSessions = [...sessions].sort(
@@ -970,7 +989,7 @@ export default function App() {
             {archivePanel(() => true, true, "due")}
             {idleHint(idle)}
             {sessions.length === 0 && <p className="muted">Keine laufende Sitzung. Wähle links ein Projekt und starte einen Agenten.</p>}
-            {sortedSessions.map((s) => sessionRow(s, true))}
+            {sessionRows(sortedSessions, true)}
             {archivePanel(() => true, true, "rest")}
           </>
         )}
@@ -984,9 +1003,10 @@ export default function App() {
             <p className="muted">
               Ordner zum Sortieren. Lege darin Projekte an (Button „+ Projekt“ unten links).
             </p>
-            {sortedSessions
-              .filter((s) => nodePath(nodes, s.projectId).startsWith(nodePath(nodes, selected.id)))
-              .map((s) => sessionRow(s, true))}
+            {sessionRows(
+              sortedSessions.filter((s) => nodePath(nodes, s.projectId).startsWith(nodePath(nodes, selected.id))),
+              true
+            )}
             {(["due", "rest"] as const).map((part) => (
               <div key={part}>
                 {archivePanel(
@@ -1092,7 +1112,7 @@ export default function App() {
             {(byProject.get(selected.id) ?? []).length === 0 && <p className="muted">Keine.</p>}
             {archivePanel((e) => e.projectId === selected.id, false, "due")}
             {idleHint(idle.filter((s) => s.projectId === selected.id))}
-            {(byProject.get(selected.id) ?? []).map((s) => sessionRow(s, false))}
+            {sessionRows(byProject.get(selected.id) ?? [], false)}
             {archivePanel((e) => e.projectId === selected.id, false, "rest")}
           </>
         )}

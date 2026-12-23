@@ -118,6 +118,12 @@ button.danger:hover { background: var(--danger-bg); border-color: var(--red); }
 .session-row.active { background: var(--select); border-color: var(--select-line); }
 .session-row button { padding: 2px 7px; opacity: 0; }
 .session-row:hover button { opacity: 1; }
+/* Anheften (pins.tsx): angeheftete Einträge oben, Linie darunter; Knopf bleibt bei angehefteten sichtbar */
+.session-row button.pin-button.on { opacity: 1; }
+.pin-button.on { color: var(--accent); }
+.pin-divider { height: 0; border-top: 1px dashed var(--line); margin: 4px 2px; flex: none; }
+.kanban-rows .pin-divider { grid-column: 1 / -1; }
+.pin-mark { color: var(--accent); display: inline-flex; vertical-align: -2px; margin-right: 3px; }
 .session-main { flex: 1; min-width: 0; }
 .session-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

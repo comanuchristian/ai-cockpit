@@ -29,6 +29,8 @@ export interface SessionInfo {
   lastActivity: number;
   /** Archivier-Vorschlag bis dahin zurückgestellt */
   snoozedUntil: number;
+  /** Angeheftet: steht in Liste und Kanban oben (bei Aufgaben-Sitzungen zählt `Task.pinned`) */
+  pinned: boolean;
   /** Temporäres Terminal (ein-/ausklappbar, nicht in der Übersicht) */
   temporary: boolean;
   /** Offene Rückfrage von Claude (AskUserQuestion), sonst leer */
@@ -139,6 +141,8 @@ export interface Task {
   merged: boolean;
   /** Erledigt und archiviert: im Kanban nur sichtbar, wenn der Filter „Archiv“ an ist */
   archived: boolean;
+  /** Angeheftet: steht in ihrer Kanban-Spalte und mit ihrer Sitzung in der Liste oben */
+  pinned: boolean;
   /** Etwas zu übernehmen: neue Commits oder offene Änderungen im Worktree (beim Auflisten berechnet) */
   hasChanges: boolean;
   /** Modell und Modus für Claude beim Start (null = Standard) */
@@ -428,6 +432,7 @@ export const api = {
     invoke<SessionInfo>("start_temp_terminal", { projectId, sessionId, cols, rows }),
   keepSession: (id: string, title: string) => invoke<SessionInfo>("keep_session", { id, title }),
   renameSession: (id: string, title: string) => invoke<SessionInfo>("rename_session", { id, title }),
+  setSessionPinned: (id: string, pinned: boolean) => invoke<void>("set_session_pinned", { id, pinned }),
   sessionBuffer: (id: string) => invoke<string>("session_buffer", { id }),
   closeSession: (id: string) => invoke<void>("close_session", { id }),
   openSessionWindow: (id: string, title: string) =>
@@ -463,6 +468,7 @@ export const api = {
   setTaskState: (id: string, taskState: TaskState) => invoke<void>("set_task_state", { id, taskState }),
   /** Erledigte Aufgaben archivieren bzw. zurückholen (nicht erledigte überspringt der Kern) */
   setTasksArchived: (ids: string[], archived: boolean) => invoke<void>("set_tasks_archived", { ids, archived }),
+  setTaskPinned: (id: string, pinned: boolean) => invoke<void>("set_task_pinned", { id, pinned }),
   startTask: (id: string) => invoke<SessionInfo>("start_task", { id }),
   /** Beschreiben die Vorgaben des Projekts (CLAUDE.md …), wie Aufgaben abgeschlossen werden? */
   checkWorkflow: (projectId: string) => invoke<WorkflowCheck>("check_workflow", { projectId }),
