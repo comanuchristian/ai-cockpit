@@ -560,6 +560,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    (`stimme_waehlen` mit echten macOS-Namen wie „Eddy (Deutsch (Deutschland))“), Link in macOS 26 öffnet
    „Lesen & Sprechen“. **Offen:** Premium-Anna laden und in der App auswählen/anhören (Download nur per Hand in den
    Systemeinstellungen); Auswahl unter Windows.
+   **Piper-Stimmen (23.12.):** natürlichere Offline-Stimmen zum Herunterladen (Thorsten high/medium, Ramona,
+   Kerstin; CC0) über sherpa-onnx 1.13.8 (Piper-Mac-Paket defekt, sherpa-onnx 2.x ohne espeak). Gemessen für einen
+   Satz von 6–7 s: Thorsten medium 0,2 s, high 1,3 s Rechenzeit (int8-Varianten auf dem Mac langsamer, nicht genommen).
+   Geprüft: `cargo test` (Katalog, Argumentschutz), `piper_echt` (Auspacken der echten Archive, Vorlesen mit Thorsten,
+   Programm endet von selbst), `cargo check --features voice`, `tsc`, `vite build`. **Offen:** Laden und Auswahl in der
+   echten App (Fortschritt, Abbrechen), Klang/Tempo im Alltag, englische Piper-Stimme, Windows.
 
 ## Wünsche aus der Praxis (Feedback-Gespräch 16.12.2026)
 Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeitet. Umgesetzt am 16.12.

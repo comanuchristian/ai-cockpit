@@ -145,7 +145,11 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   **Stimme** (macOS): „Automatisch“ nimmt die beste installierte Stimme der Sprache; „Probe hören“ spielt sie ab.
   Natürlicher klingen die kostenlosen Premium-Stimmen von Apple, z. B. „Anna (Premium)“: „Systemeinstellungen
   öffnen“ → Systemstimme → „Stimmen verwalten …“ → Deutsch aufklappen → Anna (Premium) laden (einige hundert MB).
-  Zurück im Cockpit erscheint sie in der Liste und kann gewählt werden. Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
+  Zurück im Cockpit erscheint sie in der Liste und kann gewählt werden.
+  **Piper-Stimmen** (macOS) klingen noch natürlicher und laufen ebenfalls offline: In der Liste darunter bei einer
+  Stimme „Herunterladen“ drücken (Thorsten in bester Qualität 116 MB, die anderen 67 MB; beim ersten Mal kommt das
+  Wiedergabeprogramm mit 44 MB dazu). Danach ist sie ausgewählt und spielt eine Probe. Es gibt nur deutsche
+  Piper-Stimmen – wer englisch spricht, bleibt bei einer Systemstimme. „Löschen“ gibt den Platz wieder frei. Konzept und Stufen: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSISTENT.md).
 - **Bewegung:** Knöpfe, Listen und Dialoge reagieren mit kurzen Animationen. Wer sie nicht möchte, stellt in den
   macOS-Einstellungen unter Bedienungshilfen → Anzeige „Bewegung reduzieren“ ein.
 - **Ansehen:** Klick auf eine Sitzung zeigt sie rechts. Ein Klick auf ein Projekt im Baum zeigt sofort dessen zuletzt

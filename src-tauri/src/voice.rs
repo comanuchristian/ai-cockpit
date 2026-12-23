@@ -164,6 +164,26 @@ pub async fn voice_download(app: AppHandle, model_id: String) -> Result<(), Stri
 }
 
 fn download(app: &AppHandle, m: &'static Model, dest: &std::path::Path) -> Result<(), String> {
+    let url = format!("https://huggingface.co/{}/resolve/main/{}", m.repo, m.file);
+    fetch(app, "voice-download", m.id, &url, m.bytes, m.sha256, dest)
+        .map_err(|e| if e == CORRUPT { "Das geladene Sprachmodell ist beschädigt. Bitte noch einmal versuchen.".into() } else { e })
+}
+
+/// Fehlertext von `fetch` bei falscher Prüfsumme
+pub(crate) const CORRUPT: &str = "Die geladene Datei ist beschädigt. Bitte noch einmal versuchen.";
+
+/// Lädt `url` nach `dest` (curl, setzt abgebrochene Downloads fort), meldet den Fortschritt per Ereignis
+/// `event` ({ model: id, done, total }) und prüft die Prüfsumme, bevor die Datei ihren endgültigen Namen bekommt.
+/// Immer nur ein Download zur Zeit (auch für die Piper-Stimmen, `piper.rs`); abbrechen mit `voice_cancel_download`.
+pub(crate) fn fetch(
+    app: &AppHandle,
+    event: &str,
+    id: &str,
+    url: &str,
+    bytes: u64,
+    sha256: &str,
+    dest: &std::path::Path,
+) -> Result<(), String> {
     use std::process::{Command, Stdio};
     use tauri::Emitter;
     std::fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
@@ -171,13 +191,12 @@ fn download(app: &AppHandle, m: &'static Model, dest: &std::path::Path) -> Resul
     {
         let mut slot = DOWNLOAD.lock().unwrap();
         if slot.is_some() {
-            return Err("Es wird schon ein Sprachmodell geladen.".into());
+            return Err("Es wird schon etwas geladen (Sprachmodell oder Stimme).".into());
         }
-        let url = format!("https://huggingface.co/{}/resolve/main/{}", m.repo, m.file);
         let mut cmd = Command::new("curl");
         cmd.args(["-sS", "-L", "--fail", "-C", "-", "--retry", "3", "-o"])
             .arg(&part)
-            .arg(&url)
+            .arg(url)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
@@ -187,7 +206,7 @@ fn download(app: &AppHandle, m: &'static Model, dest: &std::path::Path) -> Resul
     // Fortschritt aus der Dateigröße, bis curl fertig ist
     let status = loop {
         let size = std::fs::metadata(&part).map(|x| x.len()).unwrap_or(0);
-        let _ = app.emit("voice-download", Progress { model: m.id.into(), done: size, total: m.bytes });
+        let _ = app.emit(event, Progress { model: id.into(), done: size, total: bytes });
         let mut slot = DOWNLOAD.lock().unwrap();
         let Some(child) = slot.as_mut() else {
             return Err("Abgebrochen.".into());
@@ -217,10 +236,10 @@ fn download(app: &AppHandle, m: &'static Model, dest: &std::path::Path) -> Resul
     if let Err(e) = status {
         return Err(if e.is_empty() { "Download fehlgeschlagen (offline?).".into() } else { format!("Download fehlgeschlagen: {e}") });
     }
-    let _ = app.emit("voice-download", Progress { model: m.id.into(), done: m.bytes, total: m.bytes });
-    if sha256_file(&part)? != m.sha256 {
+    let _ = app.emit(event, Progress { model: id.into(), done: bytes, total: bytes });
+    if sha256_file(&part)? != sha256 {
         let _ = std::fs::remove_file(&part);
-        return Err("Das geladene Sprachmodell ist beschädigt. Bitte noch einmal versuchen.".into());
+        return Err(CORRUPT.into());
     }
     std::fs::rename(&part, dest).map_err(|e| e.to_string())
 }

@@ -319,6 +319,14 @@ export interface SpeechVoice {
   quality: "premium" | "enhanced" | "standard";
 }
 
+/** Piper-Stimmen fürs Vorlesen (piper.rs) */
+export interface PiperState {
+  available: boolean;
+  engineInstalled: boolean;
+  engineMb: number;
+  voices: { id: string; label: string; hint: string; sizeMb: number; installed: boolean }[];
+}
+
 /** Antwort des Sprachassistenten (assistant.rs) */
 export interface AssistantReply {
   /** Claude hält sich für angesprochen; sonst wurde der Satz überhört */
@@ -379,6 +387,10 @@ export const api = {
   assistantVoices: (refresh = false) => invoke<SpeechVoice[]>("assistant_voices", { refresh }),
   /** Systemeinstellungen „Gesprochene Inhalte“ öffnen (dort weitere Stimmen laden) */
   openVoiceSettings: () => invoke<void>("open_voice_settings"),
+  piperState: () => invoke<PiperState>("piper_state"),
+  /** Lädt Stimme (und beim ersten Mal das Programm); Fortschritt per „piper-download“ ({ model, done, total }) */
+  piperDownload: (voiceId: string) => invoke<void>("piper_download", { voiceId }),
+  piperDelete: (voiceId: string) => invoke<void>("piper_delete", { voiceId }),
   assistantSpeaking: () => invoke<boolean>("assistant_speaking"),
   assistantStopSpeaking: () => invoke<void>("assistant_stop_speaking"),
   getNodes: () => invoke<TreeNode[]>("get_nodes"),

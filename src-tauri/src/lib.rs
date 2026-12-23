@@ -9,6 +9,7 @@ mod drives;
 mod indicators;
 mod logo;
 mod paste;
+mod piper;
 mod processes;
 mod projectfacts;
 pub mod platform;
@@ -416,6 +417,9 @@ pub fn run() {
             assistant::assistant_stop_speaking,
             assistant::assistant_voices,
             assistant::open_voice_settings,
+            piper::piper_state,
+            piper::piper_download,
+            piper::piper_delete,
             start_temp_terminal,
             keep_session,
             rename_session,
