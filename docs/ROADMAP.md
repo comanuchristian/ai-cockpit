@@ -566,6 +566,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    Stücke, beide richtig erkannt, 1,1 s mit Modell „base“), Fenster übernimmt die Frage (WebKit). **Offen:** mit
    echtem Mikrofon im Raum (Fehlauslöser, Rechenlast bei viel Gespräch im Raum, Akku), Windows ungetestet; ggf.
    kleineres Modell nur für den Rufname. Nächstes: schneller durch dauerhaften Claude-Prozess.
+   **Rufname zuverlässiger (23.12.):** Ursachen, warum er oft nicht reagierte, gemessen mit `rufname_echt`: Während der
+   Erkennung (3–10 s mit großem Modell) war er taub und verwarf alles; ein einzeln gerufener Name wurde falsch
+   verstanden („Cockteach“, „Bitte“, „Kostik“); leise Rufe fielen weg; Name nach einem anderen Satz zählte nicht;
+   getrenntes Mikrofon oder ein während der Aufnahme per Titelleiste geschlossenes Fenster machten ihn dauerhaft taub.
+   Jetzt: Erkennung in eigenem Thread, Modell bleibt bis 60 s nach dem letzten Satz geladen, Vorbild mit dem Namen,
+   Anhebung leiser Stücke, Mikrofon wird überwacht und neu geöffnet; auf Apple Silicon Erkennung auf der GPU (Metal,
+   ca. 0,6 s, auch für die Spracheingabe). **Offen:** mit echtem Mikrofon im Raum
+   (Headset-Wechsel, Ruhezustand), Windows; ähnlich Klingendes („Copilot“, „Komm mit“) kann wecken;
+   „Hey Cockpit“ bei starkem Rauschen wird noch verfehlt („Helikopter“); Release-Build (universal) mit Metal bauen.
    **Stimme wählbar (21.12.):** Einstellungen → Assistent → Stimme: installierte Systemstimmen (Premium/Erweitert
    zuerst), „Probe hören“, „Systemeinstellungen öffnen“ zum Laden kostenloser Premium-Stimmen (z. B. Anna (Premium)),
    Liste wird beim Zurückkehren neu gelesen. Gewählte, aber fehlende Stimme → automatisch. Geprüft: `cargo test`

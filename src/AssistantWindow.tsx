@@ -146,6 +146,7 @@ export function AssistantWindow() {
     } finally {
       thinkingRef.current = false;
       setThinking(false);
+      askWaiting();
     }
   };
 
@@ -204,7 +205,20 @@ export function AssistantWindow() {
     } finally {
       thinkingRef.current = false;
       setThinking(false);
+      askWaiting();
     }
+  };
+
+  /** Per Rufname gestellte Frage, die während einer laufenden kam: danach dran (nur die letzte) */
+  const waiting = useRef<string | null>(null);
+  const askWaiting = () => {
+    const t = waiting.current;
+    if (!t) return;
+    waiting.current = null;
+    listenAfter.current = false;
+    api.assistantStopSpeaking().catch(() => {});
+    setSpeaking(false);
+    askRef.current(t, true);
   };
 
   const d = useDictation((t) => askCockpit(t, true));
@@ -267,6 +281,10 @@ export function AssistantWindow() {
         .assistantTakeHeard()
         .then((t) => {
           if (!t) return;
+          if (thinkingRef.current) {
+            waiting.current = t;
+            return;
+          }
           const dict = dRef.current;
           if (dict.phase === "recording") dict.cancel();
           api.assistantStopSpeaking().catch(() => {});
@@ -276,6 +294,16 @@ export function AssistantWindow() {
         .catch(() => {});
     take();
     const un = listen("assistant-heard", take);
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
+  // Nur der Rufname: zuhören – anders als das Kürzel beendet er eine laufende Aufnahme nicht
+  useEffect(() => {
+    const un = listen("assistant-listen", () => {
+      if (dRef.current.phase === "idle") toggleRef.current();
+    });
     return () => {
       un.then((f) => f());
     };

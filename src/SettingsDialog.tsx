@@ -277,9 +277,9 @@ function WakeSettings({ name }: { name: string }) {
         <input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
       </label>
       <p className="hint">
-        „{name}, was ist gerade los?“ öffnet den Assistenten mit der Frage. Alles, was nicht mit dem Rufnamen beginnt,
-        wird sofort verworfen. Solange er lauscht, steht 🎙 in der Menüleiste.{" "}
-        {state?.on ? <b>Lauscht gerade.</b> : state?.error ? <b>Aus: {state.error}</b> : "Startet …"}
+        „{name}, was ist gerade los?“ öffnet den Assistenten mit der Frage. Sätze ohne den Rufnamen am Anfang werden
+        sofort verworfen. Solange er lauscht, steht 🎙 in der Menüleiste.{" "}
+        {state?.on ? <b>Lauscht gerade.</b> : state?.error ? <b>Hört gerade nicht: {state.error}</b> : "Startet …"}
       </p>
     </>
   );

@@ -271,10 +271,28 @@ fn sha256_file(p: &std::path::Path) -> Result<String, String> {
 
 // ---------- Aufnahme und Erkennung ----------
 
+/// Fenster, das die laufende Aufnahme gestartet hat
+static OWNER: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
 /// Aufnahme starten (Standard-Mikrofon).
 #[tauri::command]
-pub fn voice_start() -> Result<(), String> {
-    imp::start()
+pub fn voice_start(window: tauri::Window) -> Result<(), String> {
+    imp::start()?;
+    *OWNER.lock().unwrap() = window.label().to_string();
+    Ok(())
+}
+
+/// Fenster geschlossen (auch über den Knopf in der Titelleiste, dann räumt die Seite nicht mehr selbst auf):
+/// seine Aufnahme verwerfen. Sonst bliebe das Mikrofon an und der Rufname-Zuhörer dauerhaft pausiert.
+pub fn window_closed(label: &str) {
+    if *OWNER.lock().unwrap() == label && imp::is_recording() {
+        std::thread::spawn(|| imp::stop().map(|_| ()));
+    }
+}
+
+/// Beim Beenden der App: Zuhörer anhalten und das gehaltene Modell freigeben.
+pub fn shutdown() {
+    imp::shutdown()
 }
 
 /// Lautstärke der letzten Millisekunden (0…1) für die Pegelanzeige.
@@ -306,28 +324,41 @@ pub async fn voice_speech(app: AppHandle) -> Option<bool> {
 }
 
 /// Pfade für den Hintergrund-Zuhörer des Assistenten (Stufe 4): VAD- und Whisper-Modell müssen da sein.
+/// Fehlt das gewählte Whisper-Modell, gilt ein anderes schon geladenes.
 pub fn listener_models(app: &AppHandle, model_id: &str) -> Result<(PathBuf, PathBuf), String> {
     let vad = model_path(app, &VAD_MODEL)?;
-    let whisper = model_path(app, model(model_id)?)?;
-    if !whisper.is_file() {
-        return Err("Das Sprachmodell fehlt – bitte einmal die Spracheingabe benutzen oder es in den Einstellungen laden.".into());
-    }
+    let whisper = model(model_id)
+        .into_iter()
+        .chain(MODELS)
+        .filter_map(|m| model_path(app, m).ok())
+        .find(|p| p.is_file())
+        .ok_or("Das Sprachmodell fehlt – bitte einmal die Spracheingabe benutzen oder es in den Einstellungen laden.")?;
     if !vad.is_file() {
         return Err("Das Erkennungsmodell (VAD) fehlt.".into());
     }
     Ok((vad, whisper))
 }
 
+/// Was der Hintergrund-Zuhörer braucht und wem er Bescheid gibt.
+#[cfg_attr(not(feature = "voice"), allow(dead_code))]
+pub struct ListenerConfig {
+    pub vad: PathBuf,
+    pub whisper: PathBuf,
+    pub language: String,
+    /// Vorbild für die Erkennung (enthält den Rufname, damit Whisper ihn richtig schreibt)
+    pub prompt: String,
+    /// Eigene Aufnahme oder Vorlesen: nichts sammeln
+    pub paused: fn() -> bool,
+    /// Erkannter Text eines Sprachstücks (leer: nichts verstanden); `true`: es wird gerade weitergesprochen
+    pub on_text: Box<dyn Fn(String, bool) + Send>,
+    /// Zustand des Mikrofons geändert: `None` = hört, sonst der Grund, warum nicht
+    pub on_state: Box<dyn Fn(Option<String>) + Send>,
+}
+
 /// Hintergrund-Zuhörer starten: nimmt dauerhaft auf, schneidet per VAD Sprachstücke aus (≤ 15 s) und gibt
-/// deren Text an `on_text`. Pausiert, solange `paused()` wahr ist (eigene Aufnahme, Vorlesen).
-pub fn listener_start(
-    vad: PathBuf,
-    whisper: PathBuf,
-    language: &str,
-    paused: fn() -> bool,
-    on_text: Box<dyn Fn(String) + Send>,
-) -> Result<(), String> {
-    imp::listener_start(vad, whisper, clean_language(language), paused, on_text)
+/// deren Text weiter. Fällt das Mikrofon aus oder wechselt es, verbindet er sich von selbst neu.
+pub fn listener_start(config: ListenerConfig) -> Result<(), String> {
+    imp::listener_start(config)
 }
 
 pub fn listener_stop() {
@@ -362,7 +393,7 @@ pub async fn voice_stop(app: AppHandle, model_id: String, language: String) -> R
     tauri::async_runtime::spawn_blocking(move || {
         let audio = resample(&samples, rate, 16_000);
         drop(samples);
-        imp::transcribe(&path, audio, lang)
+        imp::transcribe(&path, audio, lang, None)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -416,8 +447,9 @@ mod imp {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{FromSample, Sample, SampleFormat, SizedSample};
     use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-    use std::sync::{mpsc, Arc, Mutex};
-    use std::time::Duration;
+    use std::collections::VecDeque;
+    use std::sync::{mpsc, Arc, Condvar, Mutex};
+    use std::time::{Duration, Instant};
 
     struct Recording {
         stop: Arc<AtomicBool>,
@@ -430,11 +462,16 @@ mod imp {
     static LIVE: Mutex<Option<(Arc<Mutex<Vec<f32>>>, u32)>> = Mutex::new(None);
     /// Geladenes VAD-Modell, nur während einer Aufnahme (wird mit `stop` freigegeben)
     static VAD: Mutex<Option<whisper_rs::WhisperVadContext>> = Mutex::new(None);
-    /// Nur eine Erkennung zur Zeit (jede belegt das ganze Modell im Speicher).
-    static BUSY: Mutex<()> = Mutex::new(());
+    /// Geladenes Whisper-Modell. Die Sperre sorgt zugleich dafür, dass nur eine Erkennung zur Zeit läuft und nie
+    /// zwei Modelle im Speicher liegen. Gehalten wird es nur, solange `KEEP_MODEL` gilt (Rufname-Zuhörer).
+    static MODEL: Mutex<Option<(std::path::PathBuf, whisper_rs::WhisperContext)>> = Mutex::new(None);
+    static KEEP_MODEL: AtomicBool = AtomicBool::new(false);
+    /// App wird beendet: kein Modell mehr laden
+    static EXITING: AtomicBool = AtomicBool::new(false);
 
+    /// Läuft eine Aufnahme? (Eine an `MAX_SECS` von selbst beendete zählt nicht mehr.)
     pub fn is_recording() -> bool {
-        REC.lock().unwrap().is_some()
+        REC.lock().unwrap().as_ref().is_some_and(|r| !r.handle.is_finished())
     }
 
     pub fn level() -> f32 {
@@ -573,9 +610,18 @@ mod imp {
 
     /// Längstes Sprachstück und Vorlauf vor dem Sprachbeginn
     const SEG_MAX_S: usize = 15;
-    const PREROLL_MS: usize = 500;
+    const PREROLL_MS: usize = 800;
     /// Sprachstück endet nach so viel Stille
     const SEG_END_MS: u128 = 800;
+    /// Höchstens so viele Sprachstücke warten auf die Erkennung (das älteste fällt weg)
+    const MAX_QUEUE: usize = 2;
+    /// So lange nach dem letzten Sprachstück bleibt das Whisper-Modell geladen
+    const KEEP_MODEL_S: u64 = 60;
+    /// Mikrofon: Prüfabstand, längste Zeit ganz ohne Daten, Hinweis bzw. Neuaufbau bei reiner Stille (nur Nullen)
+    const MIC_CHECK: Duration = Duration::from_secs(3);
+    const MIC_DEAD: Duration = Duration::from_secs(5);
+    const MIC_MUTE_HINT: Duration = Duration::from_secs(10);
+    const MIC_MUTE_REOPEN: Duration = Duration::from_secs(60);
 
     pub fn listener_running() -> bool {
         LISTENER.lock().unwrap().is_some()
@@ -589,104 +635,275 @@ mod imp {
         }
     }
 
-    pub fn listener_start(
-        vad: std::path::PathBuf,
-        whisper: std::path::PathBuf,
-        lang: &'static str,
-        paused: fn() -> bool,
-        on_text: Box<dyn Fn(String) + Send>,
-    ) -> Result<(), String> {
+    #[cfg(test)]
+    pub fn keep_model() {
+        KEEP_MODEL.store(true, Ordering::Relaxed);
+    }
+
+    /// Öffnet das Mikrofon, bis zwei Prüfungen vorbei sind: (Tonproben, muss neu geöffnet werden?)
+    #[cfg(test)]
+    pub fn mic_check() -> (usize, bool) {
+        let mut m = open_mic().unwrap();
+        std::thread::sleep(Duration::from_secs(4));
+        let n = m.input.lock().unwrap().len();
+        m.last_data = Instant::now();
+        (n, m.stale())
+    }
+
+    /// Test ohne Mikrofon: Stücke kommen, während noch erkannt wird; liefert Text und „es geht weiter“.
+    #[cfg(test)]
+    pub fn recognize_all(whisper: &std::path::Path, pieces: Vec<Vec<f32>>, prompt: &str) -> Vec<(String, bool)> {
+        let (q, n) = (Queue::default(), pieces.len());
+        let out = Mutex::new(vec![]);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                recognize(&q, whisper, "de", prompt, &|t, more| {
+                    let mut o = out.lock().unwrap();
+                    o.push((t, more));
+                    if o.len() == n {
+                        q.update(|s| s.stop = true);
+                    }
+                })
+            });
+            for p in pieces {
+                q.update(|s| s.pieces.push_back(p));
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        });
+        out.into_inner().unwrap()
+    }
+
+    /// Ohne `join`: Der Zuhörer meldet seinen Zustand an die Menüleiste und braucht dafür den Haupt-Thread, der
+    /// hier gerade wartet.
+    pub fn shutdown() {
+        EXITING.store(true, Ordering::Relaxed);
+        if let Some(l) = LISTENER.lock().unwrap().as_ref() {
+            l.stop.store(true, Ordering::Relaxed);
+        }
+        for _ in 0..30 {
+            if let Ok(mut m) = MODEL.try_lock() {
+                *m = None;
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    pub fn listener_start(config: super::ListenerConfig) -> Result<(), String> {
         let mut slot = LISTENER.lock().unwrap();
         if slot.is_some() {
             return Ok(());
         }
-        let ctx = vad_context(&vad)?; // Fehler gleich melden
+        let ctx = vad_context(&config.vad)?; // Fehler gleich melden
         let stop = Arc::new(AtomicBool::new(false));
-        let (tx, rx) = mpsc::channel();
         let s = stop.clone();
         let handle = std::thread::Builder::new()
             .name("rufname".into())
-            .spawn(move || listen(s, tx, ctx, whisper, lang, paused, on_text))
+            .spawn(move || listen(s, ctx, config))
             .map_err(|e| e.to_string())?;
-        match rx.recv_timeout(Duration::from_secs(10)) {
-            Ok(Ok(())) => {
-                *slot = Some(Listener { stop, handle });
-                Ok(())
-            }
-            Ok(Err(e)) => {
-                let _ = handle.join();
-                Err(e)
-            }
-            Err(_) => {
-                stop.store(true, Ordering::Relaxed);
-                Err("Das Mikrofon reagiert nicht.".into())
-            }
-        }
+        *slot = Some(Listener { stop, handle });
+        Ok(())
     }
 
-    fn listen(
-        stop: Arc<AtomicBool>,
-        ready: mpsc::Sender<Result<(), String>>,
-        mut ctx: whisper_rs::WhisperVadContext,
-        whisper: std::path::PathBuf,
-        lang: &'static str,
-        paused: fn() -> bool,
-        on_text: Box<dyn Fn(String) + Send>,
-    ) {
-        let host = cpal::default_host();
-        let Some(device) = host.default_input_device() else {
-            let _ = ready.send(Err("Kein Mikrofon gefunden.".into()));
-            return;
-        };
-        let config = match device.default_input_config() {
-            Ok(c) => c,
-            Err(e) => {
-                let _ = ready.send(Err(format!("Mikrofon nicht nutzbar: {e}")));
-                return;
-            }
-        };
+    /// Offenes Mikrofon des Zuhörers
+    struct Mic {
+        _stream: cpal::Stream,
+        input: Arc<Mutex<Vec<f32>>>,
+        rate: u32,
+        /// Vom System gemeldet: Gerät weg oder Stream ungültig
+        lost: Arc<AtomicBool>,
+        id: Option<cpal::DeviceId>,
+        /// Zuletzt überhaupt Daten bzw. zuletzt echten Ton (nicht nur Nullen) bekommen
+        last_data: Instant,
+        last_sound: Instant,
+        had_sound: bool,
+    }
+
+    fn open_mic() -> Result<Mic, String> {
+        let device = cpal::default_host().default_input_device().ok_or("Kein Mikrofon gefunden.")?;
+        let config = device.default_input_config().map_err(|e| format!("Mikrofon nicht nutzbar: {e}"))?;
         let channels = (config.channels() as usize).max(1);
         let rate = config.sample_rate();
         // Eingang des Mikrofons; der Thread holt ihn alle 100 ms ab (gedeckelt auf SEG_MAX_S)
         let max_in = rate as usize * SEG_MAX_S;
         let input = Arc::new(Mutex::new(Vec::<f32>::with_capacity(rate as usize)));
+        let lost = Arc::new(AtomicBool::new(false));
         let format = config.sample_format();
         let cfg: cpal::StreamConfig = config.into();
+        let (i, l) = (input.clone(), lost.clone());
         let stream = match format {
-            SampleFormat::F32 => build_quiet::<f32>(&device, cfg, channels, input.clone(), max_in),
-            SampleFormat::I16 => build_quiet::<i16>(&device, cfg, channels, input.clone(), max_in),
-            SampleFormat::U16 => build_quiet::<u16>(&device, cfg, channels, input.clone(), max_in),
-            SampleFormat::I32 => build_quiet::<i32>(&device, cfg, channels, input.clone(), max_in),
+            SampleFormat::F32 => build_quiet::<f32>(&device, cfg, channels, i, max_in, l),
+            SampleFormat::I16 => build_quiet::<i16>(&device, cfg, channels, i, max_in, l),
+            SampleFormat::U16 => build_quiet::<u16>(&device, cfg, channels, i, max_in, l),
+            SampleFormat::I32 => build_quiet::<i32>(&device, cfg, channels, i, max_in, l),
             f => Err(format!("Nicht unterstütztes Tonformat des Mikrofons ({f}).")),
-        };
-        let stream = match stream.and_then(|s| s.play().map(|_| s).map_err(|e| e.to_string())) {
-            Ok(s) => s,
-            Err(e) => {
-                let _ = ready.send(Err(e));
+        }?;
+        stream.play().map_err(|e| format!("Mikrofon nicht nutzbar: {e}"))?;
+        let now = Instant::now();
+        Ok(Mic { _stream: stream, input, rate, lost, id: device.id().ok(), last_data: now, last_sound: now, had_sound: false })
+    }
+
+    impl Mic {
+        /// Muss neu geöffnet werden: weg, liefert nichts mehr (z. B. nach dem Ruhezustand), lange nur Nullen
+        /// (z. B. Deckel zu) oder im System ist inzwischen ein anderes Mikrofon eingestellt.
+        fn stale(&self) -> bool {
+            self.lost.load(Ordering::Relaxed)
+                || self.last_data.elapsed() > MIC_DEAD
+                || self.last_sound.elapsed() > MIC_MUTE_REOPEN
+                || cpal::default_host()
+                    .default_input_device()
+                    .and_then(|d| d.id().ok())
+                    .is_some_and(|now| self.id.as_ref().is_some_and(|id| *id != now))
+        }
+    }
+
+    /// Sprachstücke auf dem Weg vom Zuhörer zur Erkennung. Eigener Thread, damit während der Erkennung weiter
+    /// zugehört wird.
+    #[derive(Default)]
+    struct Queue {
+        state: Mutex<QueueState>,
+        ready: Condvar,
+        /// Es wird gerade gesprochen (Sprachstück noch offen)
+        talking: AtomicBool,
+    }
+    #[derive(Default)]
+    struct QueueState {
+        pieces: VecDeque<Vec<f32>>,
+        /// Sprache hat begonnen: Modell schon laden, während noch gesprochen wird
+        warm: bool,
+        stop: bool,
+    }
+
+    impl Queue {
+        fn update(&self, f: impl FnOnce(&mut QueueState)) {
+            f(&mut self.state.lock().unwrap());
+            self.ready.notify_one();
+        }
+    }
+
+    fn recognize(
+        q: &Queue,
+        whisper: &std::path::Path,
+        lang: &'static str,
+        prompt: &str,
+        on_text: &dyn Fn(String, bool),
+    ) {
+        loop {
+            let (stop, piece) = {
+                let idle = |s: &mut QueueState| !s.stop && !s.warm && s.pieces.is_empty();
+                let (mut s, timeout) =
+                    q.ready.wait_timeout_while(q.state.lock().unwrap(), Duration::from_secs(KEEP_MODEL_S), idle).unwrap();
+                if timeout.timed_out() {
+                    drop(s);
+                    *MODEL.lock().unwrap() = None; // länger still: Speicher freigeben
+                    continue;
+                }
+                s.warm = false;
+                (s.stop, s.pieces.pop_front())
+            };
+            if stop {
                 return;
             }
+            let Some(mut piece) = piece else {
+                let _ = with_model(whisper, |_| Ok(()));
+                continue;
+            };
+            boost(&mut piece);
+            let text = transcribe(whisper, piece, lang, Some(prompt)).unwrap_or_else(|e| {
+                eprintln!("Rufname: {e}");
+                String::new()
+            });
+            let s = q.state.lock().unwrap();
+            let (stop, more) = (s.stop, !s.pieces.is_empty() || q.talking.load(Ordering::Relaxed));
+            drop(s);
+            if !stop {
+                on_text(text.trim().to_string(), more);
+            }
+        }
+    }
+
+    /// Leise Rufe (weit weg vom Mikrofon) auf übliche Lautstärke anheben; dass gesprochen wird, hat der VAD
+    /// schon entschieden.
+    pub fn boost(audio: &mut [f32]) {
+        let peak = audio.iter().fold(0f32, |m, v| m.max(v.abs()));
+        if peak > 0.0 && peak < 0.5 {
+            let gain = (0.5 / peak).min(60.0);
+            audio.iter_mut().for_each(|v| *v *= gain);
+        }
+    }
+
+    fn listen(stop: Arc<AtomicBool>, mut ctx: whisper_rs::WhisperVadContext, config: super::ListenerConfig) {
+        let super::ListenerConfig { whisper, language, prompt, paused, on_text, on_state, .. } = config;
+        let lang = super::clean_language(&language);
+        KEEP_MODEL.store(true, Ordering::Relaxed);
+        let queue = Arc::new(Queue::default());
+        let q = queue.clone();
+        let worker = std::thread::spawn(move || recognize(&q, &whisper, lang, &prompt, &on_text));
+
+        // Zustand nur bei Änderung melden
+        let mut reported: Option<Option<String>> = None;
+        let mut report = |state: Option<String>| {
+            if reported.as_ref() != Some(&state) {
+                on_state(state.clone());
+                reported = Some(state);
+            }
         };
-        let _ = ready.send(Ok(()));
+        let mut mic: Option<Mic> = None;
+        let mut next_check = Instant::now();
         let mut seg = Segmenter::default();
         while !stop.load(Ordering::Relaxed) {
+            if Instant::now() >= next_check {
+                next_check = Instant::now() + MIC_CHECK;
+                if mic.as_ref().is_none_or(Mic::stale) {
+                    drop(mic.take()); // erst schließen, dann neu öffnen
+                    seg = Segmenter::default();
+                    queue.talking.store(false, Ordering::Relaxed);
+                    match open_mic() {
+                        Ok(m) => mic = Some(m),
+                        Err(e) => report(Some(e)),
+                    }
+                }
+            }
             std::thread::sleep(Duration::from_millis(100));
-            let chunk = std::mem::take(&mut *input.lock().unwrap());
+            let Some(m) = mic.as_mut() else { continue };
+            let chunk = std::mem::take(&mut *m.input.lock().unwrap());
+            if !chunk.is_empty() {
+                m.last_data = Instant::now();
+                if chunk.iter().any(|v| *v != 0.0) {
+                    m.last_sound = m.last_data;
+                    m.had_sound = true;
+                    report(None);
+                }
+            }
+            if !m.had_sound && m.last_sound.elapsed() > MIC_MUTE_HINT {
+                report(Some("Kein Ton vom Mikrofon – stummgeschaltet, oder AI-Cockpit darf es nicht nutzen?".into()));
+            }
             if paused() {
                 // Eigene Aufnahme oder Vorlesen: nichts sammeln (sonst hört er sich selbst)
                 seg = Segmenter::default();
+                queue.talking.store(false, Ordering::Relaxed);
                 continue;
             }
-            if let Some(piece) = seg.push(&super::resample(&chunk, rate, 16_000), &mut ctx) {
-                if let Ok(text) = transcribe(&whisper, piece, lang) {
-                    let text = text.trim().to_string();
-                    if !text.is_empty() && !stop.load(Ordering::Relaxed) {
-                        on_text(text);
+            let was = seg.in_speech;
+            let piece = seg.push(&super::resample(&chunk, m.rate, 16_000), &mut ctx);
+            queue.talking.store(seg.in_speech, Ordering::Relaxed);
+            if seg.in_speech && !was {
+                queue.update(|s| s.warm = true);
+            }
+            if let Some(piece) = piece {
+                queue.update(|s| {
+                    if s.pieces.len() >= MAX_QUEUE {
+                        s.pieces.pop_front();
                     }
-                }
-                input.lock().unwrap().clear(); // während der Erkennung Aufgelaufenes nicht nachträglich auswerten
+                    s.pieces.push_back(piece);
+                });
             }
         }
-        drop(stream);
+        drop(mic);
+        queue.update(|s| s.stop = true);
+        let _ = worker.join();
+        KEEP_MODEL.store(false, Ordering::Relaxed);
+        *MODEL.lock().unwrap() = None;
     }
 
     /// Schneidet aus fortlaufendem 16-kHz-Ton Sprachstücke aus: Beginn, sobald der VAD Sprache meldet (mit
@@ -737,6 +954,7 @@ mod imp {
         channels: usize,
         buf: Arc<Mutex<Vec<f32>>>,
         max: usize,
+        lost: Arc<AtomicBool>,
     ) -> Result<cpal::Stream, String>
     where
         T: SizedSample,
@@ -753,7 +971,13 @@ mod imp {
                         }
                     }
                 },
-                |e| eprintln!("Rufname: {e}"),
+                move |e| {
+                    // Kurze Aussetzer (Xrun u. Ä.) sind harmlos, diese beiden beenden den Stream
+                    if matches!(e.kind(), cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated) {
+                        lost.store(true, Ordering::Relaxed);
+                    }
+                    eprintln!("Rufname: {e}");
+                },
                 None,
             )
             .map_err(|e| format!("Mikrofon nicht nutzbar: {e}"))
@@ -793,8 +1017,49 @@ mod imp {
         Ok(p[p.len().saturating_sub(12)..].iter().any(|&x| x > 0.5))
     }
 
-    pub fn transcribe(path: &std::path::Path, mut audio: Vec<f32>, lang: &'static str) -> Result<String, String> {
-        use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+    /// Mit dem geladenen Modell arbeiten (lädt es bei Bedarf); danach wieder freigeben, außer der Zuhörer hält es.
+    fn with_model<T>(
+        path: &std::path::Path,
+        f: impl FnOnce(&whisper_rs::WhisperContext) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let mut slot = MODEL.lock().unwrap();
+        if EXITING.load(Ordering::Relaxed) {
+            return Err("App wird beendet.".into());
+        }
+        if slot.as_ref().is_none_or(|(p, _)| p != path) {
+            *slot = None; // erst freigeben, dann laden: nie zwei Modelle im Speicher
+            *slot = Some((path.to_path_buf(), load_model(path)?));
+        }
+        let out = f(&slot.as_ref().unwrap().1);
+        if !KEEP_MODEL.load(Ordering::Relaxed) || EXITING.load(Ordering::Relaxed) {
+            *slot = None;
+        }
+        out
+    }
+
+    fn load_model(path: &std::path::Path) -> Result<whisper_rs::WhisperContext, String> {
+        use whisper_rs::{WhisperContext, WhisperContextParameters};
+        whisper_rs::install_logging_hooks();
+        let path_s = path.to_str().ok_or("Ungültiger Pfad zum Sprachmodell.")?;
+        // Windows: whisper.cpp öffnet Pfade in der ANSI-Codepage – mit Umlauten im Benutzernamen scheitert das.
+        // Dann das Modell selbst lesen (kurzzeitig doppelter Speicher, nur für das Laden).
+        if cfg!(windows) && !path_s.is_ascii() {
+            let bytes = std::fs::read(path).map_err(|e| format!("Sprachmodell nicht lesbar: {e}"))?;
+            WhisperContext::new_from_buffer_with_params(&bytes, WhisperContextParameters::default())
+        } else {
+            WhisperContext::new_with_params(path_s, WhisperContextParameters::default())
+        }
+        .map_err(|e| format!("Sprachmodell nicht ladbar: {e}"))
+    }
+
+    /// `prompt`: Vorbild für kurze Rufname-Stücke (≤ 15 s); ohne gilt das der Spracheingabe.
+    pub fn transcribe(
+        path: &std::path::Path,
+        mut audio: Vec<f32>,
+        lang: &'static str,
+        prompt: Option<&str>,
+    ) -> Result<String, String> {
+        use whisper_rs::{FullParams, SamplingStrategy};
         let peak = audio.iter().fold(0f32, |m, v| m.max(v.abs()));
         if peak == 0.0 {
             return Err(if cfg!(target_os = "macos") {
@@ -813,50 +1078,43 @@ mod imp {
         if audio.len() < 17_600 {
             audio.resize(17_600, 0.0);
         }
-        let _busy = BUSY.lock().unwrap();
-        whisper_rs::install_logging_hooks();
-        let path_s = path.to_str().ok_or("Ungültiger Pfad zum Sprachmodell.")?;
-        // Windows: whisper.cpp öffnet Pfade in der ANSI-Codepage – mit Umlauten im Benutzernamen scheitert das.
-        // Dann das Modell selbst lesen (kurzzeitig doppelter Speicher, nur für das Laden).
-        let ctx = if cfg!(windows) && !path_s.is_ascii() {
-            let bytes = std::fs::read(path).map_err(|e| format!("Sprachmodell nicht lesbar: {e}"))?;
-            WhisperContext::new_from_buffer_with_params(&bytes, WhisperContextParameters::default())
-        } else {
-            WhisperContext::new_with_params(path_s, WhisperContextParameters::default())
-        }
-        .map_err(|e| format!("Sprachmodell nicht ladbar: {e}"))?;
-        let mut state = ctx.create_state().map_err(|e| e.to_string())?;
-        let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8);
-        p.set_n_threads(threads as i32);
-        p.set_language(Some(lang));
-        p.set_print_special(false);
-        p.set_print_progress(false);
-        p.set_print_realtime(false);
-        p.set_print_timestamps(false);
-        p.set_no_context(true);
-        p.set_suppress_nst(true);
-        if lang == "de" {
-            // Vorbild für Zeichensetzung und Fachbegriffe
-            p.set_initial_prompt("Hallo Claude, bitte prüfe den Code, schreib einen Test und mach danach einen Commit.");
-        }
-        state.full(p, &audio).map_err(|e| format!("Erkennung fehlgeschlagen: {e}"))?;
-        let mut out = String::new();
-        for seg in state.as_iter() {
-            if seg.no_speech_probability() > 0.6 {
-                continue;
+        with_model(path, |ctx| {
+            let mut state = ctx.create_state().map_err(|e| e.to_string())?;
+            let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+            let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8);
+            p.set_n_threads(threads as i32);
+            p.set_language(Some(lang));
+            p.set_print_special(false);
+            p.set_print_progress(false);
+            p.set_print_realtime(false);
+            p.set_print_timestamps(false);
+            p.set_no_context(true);
+            p.set_suppress_nst(true);
+            if let Some(prompt) = prompt {
+                p.set_initial_prompt(&prompt.replace('\0', ""));
+                // Kein verkürztes Rechenfenster (`audio_ctx`): schneller, aber Whisper wiederholt dann Sätze.
+            } else if lang == "de" {
+                // Vorbild für Zeichensetzung und Fachbegriffe
+                p.set_initial_prompt("Hallo Claude, bitte prüfe den Code, schreib einen Test und mach danach einen Commit.");
             }
-            let t = seg.to_str_lossy().map_err(|e| e.to_string())?;
-            let t = t.trim();
-            if t.is_empty() || super::is_hallucination(t) {
-                continue;
+            state.full(p, &audio).map_err(|e| format!("Erkennung fehlgeschlagen: {e}"))?;
+            let mut out = String::new();
+            for seg in state.as_iter() {
+                if seg.no_speech_probability() > 0.6 {
+                    continue;
+                }
+                let t = seg.to_str_lossy().map_err(|e| e.to_string())?;
+                let t = t.trim();
+                if t.is_empty() || super::is_hallucination(t) {
+                    continue;
+                }
+                if !out.is_empty() {
+                    out.push(' ');
+                }
+                out.push_str(t);
             }
-            if !out.is_empty() {
-                out.push(' ');
-            }
-            out.push_str(t);
-        }
-        Ok(out)
+            Ok(out)
+        })
     }
 }
 
@@ -867,15 +1125,10 @@ mod imp {
     pub fn speech(_: &std::path::Path) -> Option<bool> {
         None
     }
-    pub fn listener_start(
-        _: std::path::PathBuf,
-        _: std::path::PathBuf,
-        _: &'static str,
-        _: fn() -> bool,
-        _: Box<dyn Fn(String) + Send>,
-    ) -> Result<(), String> {
+    pub fn listener_start(_: super::ListenerConfig) -> Result<(), String> {
         Err(MISSING.into())
     }
+    pub fn shutdown() {}
     pub fn listener_stop() {}
     pub fn listener_running() -> bool {
         false
@@ -892,7 +1145,7 @@ mod imp {
     pub fn stop() -> Result<(Vec<f32>, u32), String> {
         Err(MISSING.into())
     }
-    pub fn transcribe(_: &std::path::Path, _: Vec<f32>, _: &'static str) -> Result<String, String> {
+    pub fn transcribe(_: &std::path::Path, _: Vec<f32>, _: &'static str, _: Option<&str>) -> Result<String, String> {
         Err(MISSING.into())
     }
 }
@@ -927,32 +1180,71 @@ mod tests {
         let pos = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
         let audio: Vec<f32> = wav[pos..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
         let t0 = std::time::Instant::now();
-        let text = imp::transcribe(std::path::Path::new(&model), audio, "de").unwrap();
+        let text = imp::transcribe(std::path::Path::new(&model), audio, "de", None).unwrap();
         println!("{:.1}s: {text}", t0.elapsed().as_secs_f32());
         assert!(text.to_lowercase().contains("login"), "{text}");
     }
 
-    /// Echter Rufname-Ablauf ohne Mikrofon: Datei in 100-ms-Häppchen durch Segmenter → Whisper → `on_text`.
-    /// `AIC_VAD_MODEL=… AIC_WHISPER_MODEL=… AIC_WAV=<16 kHz mono PCM16> cargo test --features voice
-    /// rufname_echt -- --ignored --nocapture` – gibt die erkannten Stücke aus.
+    #[cfg(feature = "voice")]
+    fn read_wav(file: &str) -> Vec<f32> {
+        let wav = std::fs::read(file).unwrap();
+        let pos = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
+        let mut audio: Vec<f32> = wav[pos..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+        audio.extend(vec![0.0; 32_000]); // Stille am Ende
+        audio
+    }
+
+    /// Echter Rufname-Ablauf ohne Mikrofon: Dateien in 100-ms-Häppchen durch Segmenter → Whisper → `wake_match`.
+    /// `AIC_VAD_MODEL=… AIC_WHISPER_MODEL=… AIC_WAV=<16 kHz mono PCM16, mehrere mit Komma> cargo test --features
+    /// voice rufname_echt -- --ignored --nocapture` – gibt je Stück Dauer, Text und Treffer aus.
     #[cfg(feature = "voice")]
     #[test]
     #[ignore]
     fn rufname_echt() {
         let mut ctx = imp::vad_context(std::path::Path::new(&std::env::var("AIC_VAD_MODEL").unwrap())).unwrap();
         let whisper = std::env::var("AIC_WHISPER_MODEL").unwrap();
-        let wav = std::fs::read(std::env::var("AIC_WAV").unwrap()).unwrap();
-        let pos = wav.windows(4).position(|w| w == b"data").unwrap() + 8;
-        let mut audio: Vec<f32> = wav[pos..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
-        audio.extend(vec![0.0; 32_000]); // Stille am Ende
-        let mut seg = imp::Segmenter::default();
-        for chunk in audio.chunks(1600) {
-            if let Some(piece) = seg.push(chunk, &mut ctx) {
+        let prompt = crate::assistant::wake_prompt("Cockpit", "de");
+        imp::keep_model();
+        for file in std::env::var("AIC_WAV").unwrap().split(',') {
+            println!("{file}");
+            let mut seg = imp::Segmenter::default();
+            for chunk in read_wav(file).chunks(1600) {
+                let Some(mut piece) = seg.push(chunk, &mut ctx) else { continue };
                 let secs = piece.len() as f32 / 16_000.0;
-                let text = imp::transcribe(std::path::Path::new(&whisper), piece, "de").unwrap();
-                println!("STÜCK {secs:.1} s: {text}");
+                imp::boost(&mut piece);
+                let t = std::time::Instant::now();
+                let text = imp::transcribe(std::path::Path::new(&whisper), piece, "de", Some(&prompt)).unwrap();
+                let hit = crate::assistant::wake_match(&text, "Cockpit");
+                println!("STÜCK {secs:.1} s ({:.1} s): {text} → {hit:?}", t.elapsed().as_secs_f32());
             }
         }
+        imp::shutdown();
+    }
+
+    /// Echtes Mikrofon des Zuhörers: liefert Daten und gilt nicht als veraltet (nichts wird erkannt oder gespeichert).
+    #[cfg(feature = "voice")]
+    #[test]
+    #[ignore]
+    fn mikrofon_echt() {
+        let (samples, stale) = imp::mic_check();
+        println!("{samples} Tonproben, veraltet: {stale}");
+        assert!(samples > 16_000 && !stale);
+    }
+
+    /// Während der Erkennung Gesprochenes geht nicht verloren: `AIC_WAV=<erste>,<zweite Datei>` (Modell wie oben).
+    #[cfg(feature = "voice")]
+    #[test]
+    #[ignore]
+    fn warteschlange_echt() {
+        let whisper = std::env::var("AIC_WHISPER_MODEL").unwrap();
+        let pieces: Vec<_> = std::env::var("AIC_WAV").unwrap().split(',').map(read_wav).collect();
+        let n = pieces.len();
+        let out = imp::recognize_all(std::path::Path::new(&whisper), pieces, &crate::assistant::wake_prompt("Cockpit", "de"));
+        println!("{out:?}");
+        assert_eq!(out.len(), n);
+        assert!(out[0].1, "„es geht weiter“ fehlt");
+        assert!(!out[n - 1].1);
+        imp::shutdown();
     }
 
     /// Echter VAD: `AIC_VAD_MODEL=<ggml-silero-….bin> AIC_WAV=<16 kHz mono PCM16, gesprochen> cargo test --features

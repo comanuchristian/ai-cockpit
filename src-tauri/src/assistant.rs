@@ -21,6 +21,7 @@ use serde::Serialize;
 use std::collections::VecDeque;
 use std::io::Write;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -190,10 +191,16 @@ static WAKE_NAME: Mutex<String> = Mutex::new(String::new());
 static HEARD: Mutex<Option<String>> = Mutex::new(None);
 /// Letzter Fehler beim Einschalten (für die Einstellungen)
 static WAKE_ERROR: Mutex<Option<String>> = Mutex::new(None);
+/// Das Mikrofon des Zuhörers liefert Ton
+static WAKE_HEARS: AtomicBool = AtomicBool::new(false);
+/// Nur der Rufname kam, es wird aber schon weitergesprochen: Das nächste Sprachstück ist die Frage.
+static ARMED: Mutex<Option<Instant>> = Mutex::new(None);
+const ARMED_FOR: Duration = Duration::from_secs(30);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WakeState {
+    /// Hört wirklich (Zuhörer läuft und das Mikrofon liefert Ton)
     on: bool,
     error: Option<String>,
 }
@@ -213,21 +220,38 @@ pub async fn assistant_wake(
     model: Option<String>,
     language: Option<String>,
 ) -> Result<WakeState, String> {
-    crate::voice::listener_stop();
+    // Nacheinander, sonst könnte ein noch startender Aufruf ein schnelles „aus“ überholen
+    static ORDER: tauri::async_runtime::Mutex<()> = tauri::async_runtime::Mutex::const_new(());
+    let _order = ORDER.lock().await;
+    let _ = tauri::async_runtime::spawn_blocking(crate::voice::listener_stop).await;
     *WAKE_ERROR.lock().unwrap() = None;
+    *ARMED.lock().unwrap() = None;
+    WAKE_HEARS.store(false, Ordering::Relaxed);
     if enabled {
         let name: String = name.unwrap_or_default().trim().chars().take(30).collect();
-        *WAKE_NAME.lock().unwrap() = if words(&name).is_empty() { "Cockpit".into() } else { name };
+        let name = if words(&name).is_empty() { "Cockpit".into() } else { name };
+        *WAKE_NAME.lock().unwrap() = name.clone();
         let started = async {
             if !crate::voice::voice_vad(app.clone()).await {
                 return Err("Das Erkennungsmodell (VAD) ließ sich nicht laden (offline?).".to_string());
             }
             let (vad, whisper) = crate::voice::listener_models(&app, model.as_deref().unwrap_or("small"))?;
-            let a = app.clone();
-            let lang = language.unwrap_or_else(|| "de".into());
-            tauri::async_runtime::spawn_blocking(move || {
-                crate::voice::listener_start(vad, whisper, &lang, wake_paused, Box::new(move |t| on_heard(&a, &t)))
-            })
+            let (a, b) = (app.clone(), app.clone());
+            let language = language.unwrap_or_else(|| "de".into());
+            let config = crate::voice::ListenerConfig {
+                vad,
+                whisper,
+                prompt: wake_prompt(&name, &language),
+                language,
+                paused: wake_paused,
+                on_text: Box::new(move |t, more| on_heard(&a, &t, more)),
+                on_state: Box::new(move |error| {
+                    WAKE_HEARS.store(error.is_none(), Ordering::Relaxed);
+                    *WAKE_ERROR.lock().unwrap() = error;
+                    wake_changed(&b);
+                }),
+            };
+            tauri::async_runtime::spawn_blocking(move || crate::voice::listener_start(config))
             .await
             .map_err(|e| e.to_string())?
         }
@@ -236,14 +260,28 @@ pub async fn assistant_wake(
             *WAKE_ERROR.lock().unwrap() = Some(e);
         }
     }
-    crate::indicators::set_listening(&app, crate::voice::listener_running());
-    let _ = app.emit("assistant-wake-changed", ());
+    wake_changed(&app);
     Ok(assistant_wake_state())
+}
+
+fn wake_changed(app: &AppHandle) {
+    crate::indicators::set_listening(app, assistant_wake_state().on);
+    let _ = app.emit("assistant-wake-changed", ());
+}
+
+/// Vorbild für die Erkennung: Ohne Zusammenhang versteht Whisper einen einzeln gerufenen Namen oft falsch.
+/// Der Wortlaut ist ausprobiert (`rufname_echt`): Fragen oder Ausrufe mit dem Namen plappert Whisper bei
+/// ähnlichen Lauten nach, und steht der Name ganz am Ende, lässt es ihn am Anfang des Gehörten weg.
+pub(crate) fn wake_prompt(name: &str, language: &str) -> String {
+    match language {
+        "de" => format!("Der Assistent heißt {name}. Manche rufen {name}, andere reden nur."),
+        _ => format!("The assistant is called {name}. Some people call {name}, others just talk."),
+    }
 }
 
 #[tauri::command]
 pub fn assistant_wake_state() -> WakeState {
-    WakeState { on: crate::voice::listener_running(), error: WAKE_ERROR.lock().unwrap().clone() }
+    WakeState { on: crate::voice::listener_running() && WAKE_HEARS.load(Ordering::Relaxed), error: WAKE_ERROR.lock().unwrap().clone() }
 }
 
 /// Vom Fenster abgeholt: Frage, die nach dem Rufname kam.
@@ -252,27 +290,45 @@ pub fn assistant_take_heard() -> Option<String> {
     HEARD.lock().unwrap().take()
 }
 
-fn on_heard(app: &AppHandle, text: &str) {
+fn on_heard(app: &AppHandle, text: &str, more: bool) {
     let name = WAKE_NAME.lock().unwrap().clone();
-    let Some(rest) = wake_match(text, &name) else { return }; // nicht gemeint: verwerfen
+    let armed = ARMED.lock().unwrap().take().is_some_and(|t| t.elapsed() < ARMED_FOR);
+    let rest = match wake_match(text, &name) {
+        Some(rest) => rest,
+        None if armed => text.to_string(), // gehört zum eben gerufenen Namen
+        None => return,                    // nicht gemeint: verwerfen
+    };
     if rest.is_empty() {
-        // Nur der Rufname: wie das Tastenkürzel – Fenster öffnen und zuhören
-        let _ = shortcut_pressed(app);
+        if more && !armed {
+            // „Cockpit … was ist los?“ mit Pause dazwischen: Die Frage nimmt der Zuhörer schon auf
+            *ARMED.lock().unwrap() = Some(Instant::now());
+            show_window(app, false, None);
+        } else {
+            // Nur der Rufname: Fenster öffnen und zuhören
+            show_window(app, true, Some("assistant-listen"));
+        }
         return;
     }
     let mut c = rest.chars();
     let rest: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
     *HEARD.lock().unwrap() = Some(rest);
+    show_window(app, false, Some("assistant-heard"));
+}
+
+/// Fenster zeigen: ein offenes bekommt `event`, ein neues beginnt mit `listen` gleich zuzuhören.
+fn show_window(app: &AppHandle, listen: bool, event: Option<&str>) {
     match app.get_webview_window(LABEL) {
         Some(w) => {
             let _ = w.unminimize();
             let _ = w.show();
-            let _ = app.emit_to(LABEL, "assistant-heard", ());
+            if let Some(event) = event {
+                let _ = app.emit_to(LABEL, event, ());
+            }
         }
         None => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(e) = open_window(&app, false) {
+                if let Err(e) = open_window(&app, listen) {
                     eprintln!("Assistent: {e}");
                 }
             });
@@ -322,9 +378,25 @@ fn distance(a: &str, b: &str) -> usize {
     prev[b.len()]
 }
 
+/// Beginnt ein Satz des Textes mit dem Rufname? Dann der Rest danach (ohne wiederholte Rufe: „Cockpit! Cockpit, …“).
+/// Auch spätere Sätze zählen: Wer ohne Pause weiterspricht („… erledigt. Cockpit, was ist los?“), landet mit
+/// beidem im selben Sprachstück.
+pub(crate) fn wake_match(text: &str, name: &str) -> Option<String> {
+    let after_sentence = text
+        .char_indices()
+        .filter(|(_, c)| matches!(c, '.' | '!' | '?' | '…'))
+        .map(|(i, c)| i + c.len_utf8())
+        .filter(|&i| text[i..].starts_with(char::is_whitespace));
+    let mut rest = std::iter::once(0).chain(after_sentence).find_map(|i| wake_at_start(&text[i..], name))?;
+    while let Some(again) = wake_at_start(&rest, name) {
+        rest = again;
+    }
+    Some(rest)
+}
+
 /// Beginnt der Text mit dem Rufname (höchstens zwei Füllwörter davor, z. B. „Hey“)? Dann der Rest danach.
-fn wake_match(text: &str, name: &str) -> Option<String> {
-    const FILLER: &[&str] = &["hey", "hei", "he", "hi", "hallo", "ok", "okay", "na", "du", "also", "äh", "ähm"];
+fn wake_at_start(text: &str, name: &str) -> Option<String> {
+    const FILLER: &[&str] = &["hey", "hei", "hai", "hay", "high", "ey", "he", "hi", "hallo", "ok", "okay", "na", "du", "also", "äh", "ähm"];
     let target = phonetic(&words(name).into_iter().map(|(w, _)| w).collect::<String>());
     if target.is_empty() {
         return None;
@@ -1195,6 +1267,7 @@ mod tests {
         let m = |t: &str| wake_match(t, "Cockpit");
         assert_eq!(m("Cockpit, was ist gerade los?").as_deref(), Some("was ist gerade los?"));
         assert_eq!(m("Hey Cockpit was ist los").as_deref(), Some("was ist los"));
+        assert_eq!(m("High Cockpit.").as_deref(), Some("")); // Hörfehler für „Hey“
         assert_eq!(m("Kokpit, wie weit ist der Export?").as_deref(), Some("wie weit ist der Export?"));
         assert_eq!(m("Cock-Pit: Status bitte.").as_deref(), Some("Status bitte."));
         assert_eq!(m("Hallo Cockpit!").as_deref(), Some(""));
@@ -1204,6 +1277,12 @@ mod tests {
         assert_eq!(m("Ich ruf dich gleich zurück."), None);
         assert_eq!(m("Kopie bitte"), None);
         assert_eq!(m(""), None);
+        // Mitten im Sprachstück, aber am Satzanfang; mehrfach gerufen
+        assert_eq!(m("Das wäre erledigt. Cockpit, was ist los? Und sonst?").as_deref(), Some("was ist los? Und sonst?"));
+        assert_eq!(m("Cockpit! Hey Cockpit, Status?").as_deref(), Some("Status?"));
+        assert_eq!(m("Cockpit. Cockpit!").as_deref(), Some(""));
+        assert_eq!(m("Er saß lange im Cockpit. Dann kam die Landung."), None);
+        assert_eq!(m("Schau auf z.B.Cockpit…"), None);
         // Eigener Rufname
         assert_eq!(wake_match("Hey Jarvis, was läuft?", "Jarvis").as_deref(), Some("was läuft?"));
         assert_eq!(wake_match("Jarvi was läuft?", "Jarvis").as_deref(), Some("was läuft?")); // ab 6 Buchstaben: 1 Fehler
