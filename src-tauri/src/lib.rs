@@ -360,8 +360,9 @@ pub fn run() {
                     let _ = webview.set_focus();
                 }
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (window, event);
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                voice::window_closed(window.label());
+            }
         })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -490,6 +491,7 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<AppState>().sessions.kill_all();
+                voice::shutdown();
             }
         });
 }

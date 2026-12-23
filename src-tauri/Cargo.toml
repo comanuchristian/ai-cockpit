@@ -53,6 +53,11 @@ strip = true
 [features]
 voice = ["dep:whisper-rs", "dep:cpal"]
 
+# Apple Silicon: Spracherkennung auf der GPU (Metal) – schnell, auch wenn die CPU ausgelastet ist. Intel-Macs
+# rechnen weiter auf der CPU.
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+whisper-rs = { version = "0.16", optional = true, features = ["metal"] }
+
 # Windows: Prozessliste samt Umgebung (AI_COCKPIT_SESSION) für die Dev-Server-Erkennung (processes.rs)
 [target.'cfg(windows)'.dependencies]
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }

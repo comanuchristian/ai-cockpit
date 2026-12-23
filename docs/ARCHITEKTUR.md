@@ -445,18 +445,29 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   gleichzeitig); Ende nach 1,2 s ohne Sprache. `None` (kein Modell, Fehler, Windows-Pfad mit Umlauten) → Lautstärke.
   Geprüft: `cargo test --features voice vad_echt -- --ignored` (Satz von `say` ja; Stille, Rauschen, Klicken nein).
 - **Freihändig (Stufe 4, `assistantWake`, Standard aus):** Das Hauptfenster ruft `assistant_wake(enabled, name,
-  model, language)` beim Start (nur wenn an) und bei jeder Änderung. Der Kern startet in `voice.rs` einen eigenen
-  Thread „rufname“ mit eigenem Mikrofon-Stream (Eingang gedeckelt auf 15 s). `Segmenter` schneidet per VAD
-  Sprachstücke aus (0,5 s Vorlauf, Ende nach 0,8 s ohne Sprache, höchstens 15 s; Zeit in Tonproben, daher mit
-  Datei testbar), Whisper wandelt sie in Text (Modell je Stück geladen und wieder frei – kein dauerhafter Speicher
-  von mehreren 100 MB, dafür ca. 0,5 s je Stück). Pausiert, solange das Cockpit selbst aufnimmt oder vorliest.
-  `wake_match` prüft, ob der Text mit dem Rufname beginnt (bis zu zwei Füllwörter wie „Hey“ davor, grobe Lautschrift
-  ck/c→k, ph→f, doppelte Buchstaben; ab 6 Buchstaben ein Fehler erlaubt; Name aus bis zu 3 Wörtern zusammengesetzt,
-  „Cock-Pit“). Treffer: Rest in `HEARD`, Fenster öffnen bzw. `assistant-heard` senden; das Fenster holt die Frage mit
-  `assistant_take_heard` ab. Nur Rufname → wie das Kürzel. Sonst wird der Text verworfen. Menüleiste: 🎙 über
-  `indicators::set_listening`. Fehler beim Einschalten (kein Modell, kein Mikrofon) zeigt `assistant_wake_state` in
-  den Einstellungen (Ereignis `assistant-wake-changed`). Tests: `rufname` (Treffer, Hörfehler, Füllwörter,
-  Nicht-Treffer) und ignoriert `rufname_echt` (WAV → Segmenter → Whisper).
+  model, language)` beim Start (nur wenn an) und bei jeder Änderung. `voice.rs` startet zwei Threads:
+  - **Zuhörer** („rufname“, eigener Mikrofon-Stream, Eingang gedeckelt auf 15 s): `Segmenter` schneidet per VAD
+    Sprachstücke aus (0,8 s Vorlauf, Ende nach 0,8 s ohne Sprache, höchstens 15 s; Zeit in Tonproben, daher mit
+    Datei testbar). Pausiert, solange das Cockpit selbst aufnimmt oder vorliest. Alle 3 s prüft er das Mikrofon
+    (`Mic::stale`) und öffnet es neu, wenn das Gerät weg ist, 5 s keine Daten oder 60 s nur Nullen kommen oder im
+    System ein anderes Mikrofon eingestellt ist. Ohne Mikrofon versucht er es weiter.
+  - **Erkennung** (`recognize`): Warteschlange mit höchstens 2 Stücken, damit während der Erkennung weiter zugehört
+    wird. Leise Stücke hebt `boost` an. Das Whisper-Modell (`MODEL`, nie zwei gleichzeitig) lädt schon bei
+    Sprachbeginn und wird 60 s nach dem letzten Stück freigegeben (`KEEP_MODEL_S`); ohne Zuhörer wie bisher sofort
+    nach jeder Erkennung. Vorbild ist `wake_prompt` (nennt den Namen; ohne versteht Whisper einzelne Rufe oft
+    falsch). Auf Apple Silicon rechnet Whisper auf der GPU (Feature `metal`, nur für dieses Ziel in `Cargo.toml`):
+    etwa 0,6 s je Stück statt 3–20 s auf einer ausgelasteten CPU; gilt auch für die Spracheingabe. Intel-Macs und
+    Windows rechnen auf der CPU. Metal verlangt, dass das Modell vor dem Prozessende frei ist (`voice::shutdown`).
+  `wake_match` prüft, ob ein Satz des Stücks mit dem Rufname beginnt (bis zu zwei Füllwörter wie „Hey“ davor, grobe
+  Lautschrift ck/c→k, ph→f, doppelte Buchstaben; ab 6 Buchstaben ein Fehler erlaubt; Name aus bis zu 3 Wörtern
+  zusammengesetzt, „Cock-Pit“). Treffer: Rest in `HEARD`, Fenster öffnen bzw. `assistant-heard` senden; das Fenster
+  holt die Frage mit `assistant_take_heard` ab (denkt es gerade nach, kommt sie danach dran). Nur Rufname → Fenster
+  hört zu (`assistant-listen`); wird schon weitergesprochen, gilt stattdessen das nächste Stück als Frage (`ARMED`).
+  Sonst wird der Text verworfen. Menüleiste: 🎙 über `indicators::set_listening`, nur solange das Mikrofon Ton
+  liefert; der Grund für eine Störung steht über `assistant_wake_state` in den Einstellungen (Ereignis
+  `assistant-wake-changed`). `voice::window_closed` verwirft die Aufnahme eines geschlossenen Fensters (sonst bliebe der
+  Zuhörer pausiert), `voice::shutdown` gibt das Modell beim Beenden frei. Tests: `rufname` und ignoriert
+  `rufname_echt` (WAV → Segmenter → Whisper → Treffer), `warteschlange_echt`, `mikrofon_echt`.
 - **Vorlesen** (`assistant_speak`/`assistant_speaking`/`assistant_stop_speaking`): ein Prozess zur Zeit, Text über
   die Standardeingabe (Markdown-Zeichen entfernt, ≤ 3000 Zeichen). macOS `/usr/bin/say -v <Stimme>`, Stimme aus
   `say -v ?` passend zur Sprache der Spracheingabe (Premium/Erweitert vor „Anna“ vor der ersten), oder die in den

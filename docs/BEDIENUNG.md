@@ -151,9 +151,14 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   holt ihn zurück.
   **Freihändig** (Einstellungen → Assistent, Standard aus): Der Assistent lauscht auf seinen Rufname (Standard
   „Cockpit“, frei wählbar). „Cockpit, was ist gerade los?“ öffnet das Fenster und beantwortet die Frage, „Hey Cockpit“
-  allein öffnet es zum Zuhören. Das Mikrofon bleibt dafür an (🎙 in der Menüleiste); erkannt wird nur auf diesem
-  Rechner, alles ohne Rufname am Anfang wird sofort verworfen und nie an Claude geschickt. Voraussetzung: ein
-  geladenes Sprachmodell der Spracheingabe. Kostet etwas Rechenzeit, solange im Raum gesprochen wird. Einstellungen → Assistent: Kürzel an/aus,
+  allein öffnet es zum Zuhören. Auch mitten im Reden: Es genügt, wenn ein Satz mit dem Rufname beginnt. Das Mikrofon
+  bleibt dafür an (🎙 in der Menüleiste; fehlt es, hört er gerade nicht – der Grund steht in den Einstellungen).
+  Er nimmt das im System eingestellte Mikrofon und verbindet sich nach Headset-Wechsel oder Ruhezustand selbst neu.
+  Erkannt wird nur auf diesem Rechner, alles ohne Rufname wird sofort verworfen und nie an Claude geschickt. Zwischen
+  Ruf und Reaktion liegen etwa 2 s (Macs mit Apple-Chip), auf Intel-Macs und Windows mehr. Ähnlich klingende Wörter („Copilot“) können
+  ihn versehentlich wecken. Während er vorliest, hört er nicht auf den Namen (Esc beendet das Vorlesen).
+  Voraussetzung: ein geladenes Sprachmodell der Spracheingabe. Kostet Rechenzeit, solange im Raum gesprochen wird, und
+  hält das Sprachmodell bis eine Minute nach dem letzten Satz im Speicher. Einstellungen → Assistent: Kürzel an/aus,
   Vorlesen an/aus, Stimme, Gesprächsmodus an/aus, Freihändig + Rufname, Modell (Haiku empfohlen).
   **Stimme** (macOS): „Automatisch“ nimmt die beste installierte Stimme der Sprache; „Probe hören“ spielt sie ab.
   Natürlicher klingen die kostenlosen Premium-Stimmen von Apple, z. B. „Anna (Premium)“: „Systemeinstellungen
