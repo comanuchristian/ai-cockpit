@@ -417,7 +417,7 @@ export function AssistantWindow() {
   const lvl = Math.min(1, Math.sqrt(d.level) * 4);
 
   return (
-    <div className="assistant">
+    <div className="assistant-window">
       <header className="assistant-head">
         <button
           className={`assistant-orb ${phase.cls}`}

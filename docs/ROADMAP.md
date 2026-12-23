@@ -443,6 +443,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       „Wieder öffnen“ unverändert bleiben; Worktree/Branch bleiben (entfernt erst Löschen); laufende Sitzungen werden
       beim Archivieren nach Rückfrage beendet (Speicher); Filter global für alle Boards. Archivierte Aufgaben gehen
       nicht ans Handy. **Noch in der Dev-Version ausprobieren** (geprüft: `tsc`, `vite build`, `cargo test`).
+- [x] Chat-Antworten als riesiger Kasten (23.12.): Die Klasse `.assistant` des Sprachassistent-Fensters
+      (`height: 100vh`, Hintergrund) traf auch die Antworten im Chat (`chat-msg assistant`); jede Antwort wurde ein
+      fensterhoher grauer Kasten. Umbenannt in `.assistant-window`. Geprüft: Nachbau des Chats mit echtem Gespräch
+      im Browser, `tsc`, `vite build`.
 - [x] MCP-Rückfrage in Worktrees (18.12.): „New MCP server found in this project“ erschien bei jeder Kanban-Aufgabe
       neu, weil Claude die Freigabe je Ordner speichert. Die Cockpit-Einstellungen (`claude-hooks.json`, per
       `--settings`) setzen jetzt `enableAllProjectMcpServers: true`. Geprüft: `cargo test`. Offen: unter Windows
