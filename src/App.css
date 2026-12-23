@@ -274,6 +274,9 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 .search-box input:focus { border-color: var(--accent); }
 .search-project .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .search-box.filled input { border-color: var(--accent); }
+/* Schmale Listenspalte: Überschrift nicht ganz verdrängen */
+.panel .kanban-top h2 { min-width: 5.5em; }
+.panel .search-box { flex-basis: 150px; min-width: 90px; }
 .search-box .search-clear { position: absolute; right: 2px; padding: 0 4px; border: none; background: none; color: var(--muted); font-size: 11px; }
 .search-box .search-clear:hover { color: var(--text); }
 .search-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 10px; font-size: 12px; }
