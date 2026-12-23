@@ -658,7 +658,8 @@ button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px -8px var(--accent);
 .voice-model .spacer { flex: 1; }
 
 /* ---------- Sprachassistent: schwebendes Fenster (AssistantWindow.tsx) ---------- */
-.assistant { height: 100vh; display: flex; flex-direction: column; background: var(--panel); color: var(--text); box-sizing: border-box; }
+/* Eigener Name: „.assistant“ allein träfe auch die Chat-Antworten (chat-msg assistant) */
+.assistant-window { height: 100vh; display: flex; flex-direction: column; background: var(--panel); color: var(--text); box-sizing: border-box; }
 .assistant-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px; border-bottom: 1px solid var(--line); }
 .assistant-orb { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--button); color: var(--text); transition: box-shadow .12s ease-out, background .2s; }
 .assistant-orb.listening, .assistant-orb.speaking { background: var(--accent); color: var(--on-accent); }
