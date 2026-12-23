@@ -39,6 +39,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Schreibwerkzeuge gesperrt, meldet sich nur bei `"neu": true`), Stufe 3 Vorschlag von Claude beim Archivieren.
       Wächter-Thread prüft jede Minute. Vorschlag „archivieren?“ nach 1 Tag ohne Eingabe/Statuswechsel (Später/Nie).
       Menüleiste ⏰, Dock-Zahl und Mitteilungen auch für Wiedervorlagen.
+- [x] Projektfarbe im Kanban (23.12.): Karten (Aufgaben und Sitzungen) zeigen die Farbe des Projekts bzw. des Ordners
+      dezent als 3-px-Streifen oben und 5 % Tönung (`.kanban-card.colored`, CSS-Variable `--project-color`). Oben statt
+      links, weil der linke Streifen die Spalte „Rückfrage“ markiert. Auch in der Projektansicht (bekommt dafür `nodes`).
 - [x] Kanban pro Projekt (02.12.): Umschalter Liste/Kanban, Aufgaben in `tasks.json`, Start legt Worktree
       `<repo>/.worktrees/<name>` auf Branch `ai-cockpit/<name>` an (`.git/info/exclude`), Claude bekommt die Aufgabe als
       erste Nachricht. Ohne Git direkt im Projektordner. „Übernehmen“ = `git merge --no-ff` in den aktuellen Branch des
