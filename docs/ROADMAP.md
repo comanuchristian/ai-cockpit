@@ -242,6 +242,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       beginnt mit `/<skill>`. Geprüft: `cargo test` (Namensprüfung), WebKit-Test mit Beispieldaten (Auswahl,
       Anzeige auf der Karte), echter Claude-Start mit `/context` als Startnachricht führt den Befehl aus.
       Offen: Handy-Aufträge (`remote.rs`) haben noch keinen Skill.
+- [x] Release **0.1.13** (23.12.): Sprachassistent, Spracheingabe, Aufgabe mit Skill, Anheften, Projektfarbe auf den
+      Karten, Piper-Stimmen, MCP-Server ohne Rückfrage. Popup mit vier Screenshots (WebKit, nachgebildeter Kern,
+      Beispieldaten Webshop/Kunde A/Verein). Erstes Release mit whisper.cpp (Feature `voice`) in Mac- und Windows-Build.
 - [x] Release **0.1.12** (18.12.): Skills im Chat (Vorschläge, Übersicht), Windows-Start mit npm-Installation.
       Tag `v0.1.12` (erstes Release mit dem neuen Workflow: jeder Build lädt einzeln hoch), danach
       `scripts/release.sh --upload`.
