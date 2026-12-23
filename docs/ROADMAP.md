@@ -603,6 +603,12 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
 - [x] **Titel bei Ticket-Aufgaben** (16.12.): `[Nummer] Modul – Betreff` (Modul = erste Kategorie); Beschreibung nur
       eine Zeile, Details holt Claude selbst aus dem Ticket. Ticketnummer von Hand im Titel (z. B. kopierter Befehl)
       wird beim Anlegen erkannt und ebenso umgestellt, der Text wandert in die Beschreibung.
+- [x] **Anheften** (23.12.): Aufgaben und Sitzungen per Stecknadel anheften – im Kanban stehen sie in jeder Spalte
+      oben, in der Liste ganz oben, jeweils durch eine gestrichelte Linie abgegrenzt. Gespeichert im Kern (`pinned` in
+      `tasks.json`/`sessions.json`), übersteht Neustarts. Entscheidung: Die Sitzung einer Aufgabe folgt der Aufgabe
+      (ein Zustand für Kanban und Liste); angeheftete Karten stehen in „Offen“ über „+ Aufgabe“.
+      Offen: nur per Typprüfung, Build und `cargo test` geprüft, in `npm run app:dev` noch nicht angesehen; am Handy
+      wird das Anheften (noch) nicht angezeigt.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
 - [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
       Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.

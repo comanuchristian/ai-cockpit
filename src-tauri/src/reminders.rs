@@ -141,6 +141,7 @@ pub fn restore_archive(app: AppHandle, state: State<AppState>, id: String) -> Re
             started_at: Some(entry.started_at),
             last_activity: None,
             snoozed_until: 0,
+            pinned: false,
             claude_id: entry.claude_id.clone(),
             project_id: entry.project_id.clone(),
             title: entry.title.clone(),

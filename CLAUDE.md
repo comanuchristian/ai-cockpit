@@ -77,6 +77,7 @@ Technik und Weg zu den Screenshots: `docs/ROADMAP.md` (Popup „Neu in Version X
 | `src/ArchiveDialog.tsx`, `src/ArchivePanel.tsx` | Archivieren mit Wiedervorlage/Prüfauftrag/Vorschlag; Anzeige „Meldet sich“ und Archiv |
 | `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt und in der Gesamtübersicht (Umschalter Liste/Kanban) |
 | `src/TaskImages.tsx` | Screenshots in Aufgaben: ⌘V ins Detailfeld, `[Bild: …]`-Markierung, Vorschau |
+| `src/pins.tsx` | Anheften: angeheftete Aufgaben/Sitzungen oben in Kanban-Spalte und Liste (Kern: `pinned` in tasks/sessions) |
 | `src/TerminalView.tsx` | xterm.js-Ansicht einer Sitzung |
 | `src-tauri/src/chat.rs`, `src/ChatView.tsx`, `src/ChatParts.tsx`, `src/Markdown.tsx` | Chatfenster (Gespräch aus Claudes JSONL, Diff, Gedanken, Kopieren, Kürzel) |
 | `src-tauri/src/editor.rs` | Chatfenster: `@`-Dateisuche, Dateien im Editor öffnen |

@@ -70,6 +70,9 @@ pub struct Task {
     /// Gilt nur zusammen mit `Done`; „Wieder öffnen“ hebt es auf.
     #[serde(default)]
     pub archived: bool,
+    /// Angeheftet: steht in ihrer Kanban-Spalte (und mit ihrer Sitzung in der Liste) oben, abgegrenzt vom Rest
+    #[serde(default)]
+    pub pinned: bool,
     /// Modell und Modus für Claude beim Start (None = Standard), siehe `sessions::valid_model`/`valid_mode`
     #[serde(default)]
     pub model: Option<String>,
@@ -403,6 +406,7 @@ fn create(app: &AppHandle, state: &AppState, project_id: String, title: String, 
         base_branch: None,
         merged: false,
         archived: false,
+        pinned: false,
         model: None,
         mode: None,
         skill: None,
@@ -486,6 +490,24 @@ pub async fn set_tasks_archived(app: AppHandle, ids: Vec<String>, archived: bool
     .await
 }
 
+/// Aufgabe anheften bzw. lösen (Kanban und Liste zeigen angeheftete oben).
+#[tauri::command]
+pub async fn set_task_pinned(app: AppHandle, id: String, pinned: bool) -> Result<(), String> {
+    off_main(app, move |app, state| {
+        let mut store = state.tasks.lock().unwrap();
+        let t = store.tasks.iter_mut().find(|t| t.id == id).ok_or("Aufgabe nicht gefunden")?;
+        if t.pinned == pinned {
+            return Ok(());
+        }
+        t.pinned = pinned;
+        store.save()?;
+        drop(store);
+        changed(app);
+        Ok(())
+    })
+    .await
+}
+
 /// Startet die Aufgabe: Worktree anlegen (bei Git), Claude-Sitzung mit der Aufgabe starten.
 /// Hat die Aufgabe schon ein Gespräch, wird es fortgesetzt.
 #[tauri::command]
@@ -552,6 +574,7 @@ fn start(app: &AppHandle, state: &AppState, id: &str) -> Result<SessionInfo, Str
             started_at: None,
             last_activity: None,
             snoozed_until: 0,
+            pinned: false,
             initial_prompt: if resume.is_some() { None } else { Some(task_prompt(&t)) },
             temporary: false,
             model: t.model.clone(),
@@ -625,7 +648,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, model: None, mode: None, skill: None,
+            base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None,
             has_changes: false,
         };
         let (repo, wt, branch, _base, cwd) =
@@ -668,7 +691,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Rest".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, model: None, mode: None, skill: None,
+            base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None,
             has_changes: false,
         };
         // Übrig vom gescheiterten Versuch: Branch und halber Worktree-Ordner
@@ -692,7 +715,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
             description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, model: None, mode: None, skill: None, has_changes: false,
+            base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None, has_changes: false,
         };
         let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
         assert_ne!(base, "HEAD");
@@ -716,6 +739,21 @@ mod tests {
         )
         .unwrap();
         assert!(t.archived);
+    }
+
+    #[test]
+    fn angeheftet_fehlt_in_alten_daten() {
+        // tasks.json aus Versionen ohne Anheften lädt weiter, Aufgaben gelten als nicht angeheftet
+        let t: Task = serde_json::from_str(
+            r#"{"id":"a","projectId":"p","title":"T","createdAt":0,"state":"open"}"#,
+        )
+        .unwrap();
+        assert!(!t.pinned);
+        let t: Task = serde_json::from_str(
+            r#"{"id":"a","projectId":"p","title":"T","createdAt":0,"state":"open","pinned":true}"#,
+        )
+        .unwrap();
+        assert!(t.pinned);
     }
 
     #[test]

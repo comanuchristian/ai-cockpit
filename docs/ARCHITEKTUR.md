@@ -52,6 +52,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/Sidebar.tsx` | Projektbaum mit Drag & Drop, Rechtsklick-Menü (Umbenennen, Farbe → `ColorPopover`, Eine Ebene höher, Verschieben nach, Löschen) und Statusanzeigen. Verschieben läuft nur im Frontend über `onMove` (setzt `parentId`, speichert per `persist`), kein neuer Rust-Befehl. Ablegeziel: Ordner → hinein, Projekt → dessen Ordner, freie Fläche/Leiste „oberste Ebene“/„Übersicht“ → oberste Ebene (`parentId: null`). Zielprüfung in `canMoveTo` (nicht in sich selbst/eigene Unterordner/bisherigen Ort). Zeilen stoppen das Ereignis (`stopPropagation`), damit der Baum darunter nicht zusätzlich „oberste Ebene“ auslöst |
 | `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts oder aller Projekte (`project = null`, mit Projektzuordnung je Karte) mit Chat-Bereich; zeigt auch Sitzungen ohne Aufgabe als Karten (Spalte aus dem Status, `sessionColumn`); Darstellung Säulen/Balken (`KanbanLayout`, localStorage `ai-cockpit.kanbanLayout`, Umschalter in `App.tsx`, CSS-Klasse `kanban-rows`) |
 | `src/TaskImages.tsx` | Bilder in Aufgaben: ⌘V in Titel/Details → `save_task_image`, Markierung `[Bild: …]`, Vorschau über `task_image_data` |
+| `src/pins.tsx` | Anheften von Aufgaben/Sitzungen: `usePins` (sofortige Anzeige), `PinButton`, `PinDivider`, `splitPinned` |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
@@ -227,6 +228,12 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   „Sitzung ohne Aufgabe“ gezeigt. `App.tsx` übernimmt bei `tasks-changed` und `sessions-changed` nur die Antwort
   der jüngsten `list_tasks`- bzw. `list_sessions`-Anfrage, damit Karten nicht zurückspringen.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
+- **Anheften** (`pinned` in `tasks.json` bzw. `SessionInfo`/`SavedSession` in `sessions.json`, fehlt in alten Daten
+  = `false`): `set_task_pinned(id, pinned)` (sendet `tasks-changed`) und `set_session_pinned(id, pinned)`
+  (`Sessions::set_pinned`, sendet `session-status`). Die Sitzung einer Aufgabe folgt der Aufgabe: Die Oberfläche
+  liest und setzt dann `Task.pinned` (`src/pins.tsx`, `sessionPinKey`), nicht das Feld der Sitzung. `usePins` zeigt
+  den neuen Wert sofort und verwirft ihn, sobald die Daten ihn bestätigen. Angeheftete stehen je Kanban-Spalte bzw.
+  in der Liste (`sessionRows` in `App.tsx`) oben, danach `PinDivider`; die Reihenfolge innerhalb der Gruppen bleibt.
 - **Archiv** (`archived` in `tasks.json`, fehlt in alten Daten = `false`): nur für erledigte Aufgaben.
   `set_tasks_archived(ids, archived)` setzt es für mehrere auf einmal und überspringt nicht erledigte;
   `set_task_state` mit anderem Zustand als `done` und `start` heben es auf. Die Oberfläche blendet archivierte
