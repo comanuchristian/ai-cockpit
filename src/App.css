@@ -267,6 +267,17 @@ textarea.big-input { resize: vertical; font-family: inherit; }
 /* Filter „Archiv“ im Kanban-Kopf */
 .small-toggle { padding: 3px 10px; font-size: 12px; flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; }
 .small-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* Suche in Liste und Kanban (search.tsx) */
+.search-box { position: relative; display: inline-flex; align-items: center; flex: 0 1 220px; min-width: 110px; }
+.search-box > .ic { position: absolute; left: 7px; color: var(--muted); pointer-events: none; font-size: 12px; }
+.search-box input { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; font-size: 12px; padding: 3px 22px 3px 24px; outline: none; }
+.search-box input:focus { border-color: var(--accent); }
+.search-project .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.search-box.filled input { border-color: var(--accent); }
+.search-box .search-clear { position: absolute; right: 2px; padding: 0 4px; border: none; background: none; color: var(--muted); font-size: 11px; }
+.search-box .search-clear:hover { color: var(--text); }
+.search-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 10px; font-size: 12px; }
+.search-project { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; font-size: 12px; max-width: 260px; min-width: 0; }
 .kanban-area { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 14px 14px 0; background: var(--panel); }
 .kanban { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
 .kanban.with-detail { grid-template-columns: minmax(0, 1.25fr) minmax(420px, 1fr); }

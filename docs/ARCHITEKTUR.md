@@ -53,6 +53,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/KanbanBoard.tsx` | Kanban-Ansicht eines Projekts oder aller Projekte (`project = null`, mit Projektzuordnung je Karte) mit Chat-Bereich; zeigt auch Sitzungen ohne Aufgabe als Karten (Spalte aus dem Status, `sessionColumn`); Darstellung Säulen/Balken (`KanbanLayout`, localStorage `ai-cockpit.kanbanLayout`, Umschalter in `App.tsx`, CSS-Klasse `kanban-rows`) |
 | `src/TaskImages.tsx` | Bilder in Aufgaben: ⌘V in Titel/Details → `save_task_image`, Markierung `[Bild: …]`, Vorschau über `task_image_data` |
 | `src/pins.tsx` | Anheften von Aufgaben/Sitzungen: `usePins` (sofortige Anzeige), `PinButton`, `PinMark`, `PinDivider`, `splitPinned` |
+| `src/search.tsx` | Suche in Liste und Kanban: `searchTerms`/`matchesTerms` (Wörter, alle müssen vorkommen; klein, ohne Akzente), `projectHits`, `SearchBox` (Esc leert), `ProjectHits`. Zustand `search` in `App.tsx` (nur im Speicher, gilt für alle Ansichten); `KanbanBoard` bekommt ihn als `query` und filtert nur die Spalten (geöffnete Karte bleibt). ⌘F/Strg+F fokussiert das sichtbare Feld (`searchRef` hängt nur am sichtbaren Feld, weil die Liste im Kanban ausgeblendet im DOM bleibt) |
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
