@@ -70,9 +70,12 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   die Shell läuft weiter, ein Klick auf die Leiste öffnet sie wieder. ✕ (oder `exit`) beendet es. Es erscheint nicht
   in der Übersicht, nicht in Menüleiste/Dock und wird nach einem Neustart nicht wieder geöffnet. Mit „Behalten“
   (Stecknadel) wird daraus ein dauerhaftes Terminal.
+- **Zeile in der Liste:** Der Titel nutzt die ganze Breite (bis zwei Zeilen, vollständig im Tooltip). Darunter steht,
+  wann die **letzte Aktion** war (z. B. „vor 5 Min.“, genaue Zeit im Tooltip), dann Status und Projekt. Die Knöpfe
+  (Anheften, Umbenennen, Fenster, Archivieren, Beenden) erscheinen beim Darüberfahren rechts in dieser unteren Zeile.
 - **Anheften:** Die Stecknadel in einer Zeile der Sitzungsliste (erscheint beim Darüberfahren) heftet die Sitzung an:
-  Sie steht dann ganz oben, durch eine gestrichelte Linie von den anderen getrennt; die Stecknadel bleibt farbig
-  sichtbar. Erneuter Klick löst sie. Gehört die Sitzung zu einer Kanban-Aufgabe, wird die Aufgabe angeheftet – sie
+  Sie steht dann ganz oben, durch eine gestrichelte Linie von den anderen getrennt; vor dem Titel
+  steht eine farbige Stecknadel. Erneuter Klick löst sie. Gehört die Sitzung zu einer Kanban-Aufgabe, wird die Aufgabe angeheftet – sie
   steht dann auch im Kanban oben. Bleibt nach einem Neustart erhalten.
 - **Suchen:** Das Suchfeld oben neben dem Umschalter Liste/Kanban (oder **⌘F**, unter Windows **Strg+F**) filtert die
   Liste beim Tippen: Es bleiben Sitzungen, deren Titel, Projekt (mit Ordnerpfad) oder zugehörige Aufgabe passt; das
@@ -293,6 +296,10 @@ Plugins, dazu `/review`, `/security-review`, `/init`); „Auswählen“ übernim
 ihn. Ändern lässt er sich auch in der geöffneten Aufgabe, solange sie noch nicht gestartet ist.
 Die Karte zeigt die Details nur, solange die Aufgabe offen ist; in den anderen Spalten stehen nur Titel (höchstens
 drei Zeilen) und Status – die Details stehen in der geöffneten Aufgabe.
+
+**Letzte Aktion:** Jede Karte zeigt neben dem Uhr-Symbol, wann zuletzt etwas geschah: angelegt, bearbeitet, gestartet,
+Eingabe von dir, Arbeit von Claude oder Statuswechsel. Die genaue Uhrzeit steht im Tooltip. Die Angabe bleibt, wenn die
+Sitzung geschlossen ist; Anheften, Archivieren und bloßes Ansehen ändern sie nicht.
 
 **Screenshots in der Aufgabe:** Ein Bild aus der Zwischenablage (z. B. Bildschirmfoto mit ⌘⇧⌃4) lässt sich mit
 ⌘V (Windows: Strg+V) in Titel oder Details einfügen, auch später beim Bearbeiten einer noch nicht laufenden Aufgabe.

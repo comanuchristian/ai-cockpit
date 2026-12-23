@@ -10,7 +10,7 @@
 //! Projekt selbst in seinen Vorgaben (CLAUDE.md, AGENTS.md …); das Cockpit führt nichts zusammen.
 //! Ob ein solcher Ablauf beschrieben ist, prüft `workflow.rs` beim Start einer Aufgabe.
 
-use crate::sessions::{claude_transcript_exists, clean_choice, hook_settings_json, valid_mode, valid_model, SessionInfo, StartOptions};
+use crate::sessions::{claude_transcript_exists, claude_transcript_path, clean_choice, hook_settings_json, valid_mode, valid_model, SessionInfo, StartOptions};
 use crate::AppState;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -46,6 +46,10 @@ pub struct Task {
     #[serde(default)]
     pub description: String,
     pub created_at: u64,
+    /// Letzte Aktion (angelegt, bearbeitet, gestartet, Status gesetzt, Aktivität der beendeten Sitzung), Unix-Sekunden.
+    /// Bei laufender Sitzung ist deren `last_activity` neuer; die Oberfläche nimmt den späteren Wert.
+    #[serde(default)]
+    pub last_activity: u64,
     pub state: TaskState,
     #[serde(default)]
     pub session_id: Option<String>,
@@ -95,10 +99,14 @@ pub struct TaskStore {
 
 impl TaskStore {
     pub fn load(path: PathBuf) -> TaskStore {
-        let tasks = fs::read_to_string(&path)
+        let mut tasks: Vec<Task> = fs::read_to_string(&path)
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
+        // Aufgaben aus älteren Versionen: letzte Änderung des Gesprächs, sonst Anlegezeit
+        for t in tasks.iter_mut().filter(|t| t.last_activity == 0) {
+            t.last_activity = t.claude_id.as_deref().and_then(transcript_time).unwrap_or(0).max(t.created_at);
+        }
         TaskStore { tasks, path }
     }
 
@@ -123,6 +131,28 @@ impl TaskStore {
         }
         self.save()
     }
+}
+
+/// Wann wurde das Gespräch zuletzt fortgeschrieben (Änderungszeit der Verlaufsdatei)?
+fn transcript_time(claude_id: &str) -> Option<u64> {
+    let modified = fs::metadata(claude_transcript_path(claude_id)?).ok()?.modified().ok()?;
+    modified.duration_since(UNIX_EPOCH).ok().map(|d| d.as_secs())
+}
+
+/// Sitzung beendet oder geschlossen: ihre letzte Aktivität an der Aufgabe festhalten.
+pub fn session_ended(app: &AppHandle, session_id: &str, at: u64) {
+    let state = app.state::<AppState>();
+    let mut store = state.tasks.lock().unwrap();
+    let Some(t) = store.tasks.iter_mut().find(|t| t.session_id.as_deref() == Some(session_id)) else { return };
+    if t.last_activity >= at {
+        return;
+    }
+    t.last_activity = at;
+    if let Err(e) = store.save() {
+        eprintln!("Aufgaben konnten nicht gespeichert werden: {e}");
+    }
+    drop(store);
+    changed(app);
 }
 
 // ---------- Git ----------
@@ -396,6 +426,7 @@ fn create(app: &AppHandle, state: &AppState, project_id: String, title: String, 
         title,
         description: description.trim().to_string(),
         created_at: now(),
+        last_activity: now(),
         state: TaskState::Open,
         session_id: None,
         claude_id: None,
@@ -436,6 +467,7 @@ pub async fn update_task(
         t.model = clean_choice(model, valid_model);
         t.mode = clean_choice(mode, valid_mode);
         t.skill = clean_choice(skill, crate::skills::valid_skill);
+        t.last_activity = now();
         store.put(t)?;
         drop(store);
         cleanup_images(state);
@@ -456,6 +488,7 @@ pub fn set_state_blocking(app: &AppHandle, id: &str, task_state: TaskState) -> R
     let mut store = state.tasks.lock().unwrap();
     let mut t = store.get(id)?;
     t.state = task_state;
+    t.last_activity = now();
     if task_state != TaskState::Done {
         t.archived = false;
     }
@@ -593,6 +626,7 @@ fn start(app: &AppHandle, state: &AppState, id: &str) -> Result<SessionInfo, Str
     t.session_id = Some(info.id.clone());
     t.claude_id = state.sessions.meta(&info.id).and_then(|(_, c)| c);
     t.state = TaskState::Started;
+    t.last_activity = now();
     t.archived = false;
     state.tasks.lock().unwrap().put(t)?;
     changed(app);
@@ -646,7 +680,7 @@ mod tests {
         git(&d, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]).unwrap();
         let task = Task {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
-            description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
+            description: String::new(), created_at: 0, last_activity: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
             base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None,
             has_changes: false,
@@ -689,7 +723,7 @@ mod tests {
         git(&d, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]).unwrap();
         let task = Task {
             id: "abcdef123".into(), project_id: "p".into(), title: "Rest".into(),
-            description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
+            description: String::new(), created_at: 0, last_activity: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
             base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None,
             has_changes: false,
@@ -713,7 +747,7 @@ mod tests {
         fs::write(dir.join("a.txt"), "x").unwrap();
         let task = Task {
             id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
-            description: String::new(), created_at: 0, state: TaskState::Open, session_id: None,
+            description: String::new(), created_at: 0, last_activity: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
             base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None, has_changes: false,
         };
@@ -754,6 +788,22 @@ mod tests {
         )
         .unwrap();
         assert!(t.pinned);
+    }
+
+    #[test]
+    fn letzte_aktion_fehlt_in_alten_daten() {
+        // Ohne gespeicherte Zeit und ohne Gespräch gilt die Anlegezeit
+        let file = std::env::temp_dir().join(format!("aic-tasks-{}.json", uuid::Uuid::new_v4()));
+        fs::write(
+            &file,
+            r#"[{"id":"a","projectId":"p","title":"T","createdAt":100,"state":"done"},
+                {"id":"b","projectId":"p","title":"T","createdAt":100,"lastActivity":500,"state":"done"}]"#,
+        )
+        .unwrap();
+        let store = TaskStore::load(file.clone());
+        assert_eq!(store.tasks[0].last_activity, 100);
+        assert_eq!(store.tasks[1].last_activity, 500);
+        let _ = fs::remove_file(&file);
     }
 
     #[test]

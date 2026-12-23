@@ -129,6 +129,8 @@ export interface Task {
   title: string;
   description: string;
   createdAt: number;
+  /** Letzte Aktion laut Aufgabe, Unix-Sekunden; mit laufender Sitzung `lastAction` nehmen */
+  lastActivity: number;
   state: TaskState;
   sessionId: string | null;
   claudeId: string | null;
@@ -569,6 +571,25 @@ export const DAY = 86400;
 
 export function nowSec(): number {
   return Math.floor(Date.now() / 1000);
+}
+
+/** Zeit seit einem Zeitpunkt, kurz („vor 5 Min.“). */
+export function ago(ts: number): string {
+  const s = Math.max(0, nowSec() - ts);
+  if (s < 60) return "gerade eben";
+  if (s < 3600) return `vor ${Math.floor(s / 60)} Min.`;
+  if (s < 86400) return `vor ${Math.floor(s / 3600)} Std.`;
+  return `vor ${Math.floor(s / 86400)} Tg.`;
+}
+
+/** Letzte Aktion einer Aufgabe und/oder ihrer Sitzung: der spätere Zeitpunkt. */
+export function lastAction(task?: Task | null, session?: SessionInfo | null): number {
+  return Math.max(task?.lastActivity ?? 0, session?.lastActivity ?? 0);
+}
+
+/** Genauer Zeitpunkt als Tooltip, z. B. „Letzte Aktion: 23.12.26, 14:05“ */
+export function lastActionTitle(ts: number): string {
+  return `Letzte Aktion: ${new Date(ts * 1000).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}`;
 }
 
 /** Datum lesbar, z. B. „Mo., 7.12.“ */

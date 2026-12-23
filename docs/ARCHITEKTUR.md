@@ -156,7 +156,8 @@ zuletzt gewählte Projekt beim Anlegen einer Aufgabe in der Gesamtübersicht und
   „❯ Yes, add it“). Die Tasten schreibt ein kurzer Faden nach 800 ms bzw. 250 ms (Claude verwirft zu frühe Eingaben).
   Höchstens 4 Schritte je Zusatzordner; danach, und für die Frage zum Startordner, gilt wieder `needs_input`.
 - **Speicher:** Verlauf im Kern höchstens `SCROLLBACK_BYTES` (4 MB), in der Ansicht xterm `scrollback` 5.000 Zeilen.
-- **„Zuletzt angefasst“** (`lastActivity`) ändert sich bei jedem Statuswechsel und jeder Eingabe. Daraus entsteht der
+- **„Zuletzt angefasst“** (`lastActivity`) ändert sich bei jedem Statuswechsel und jeder Eingabe, nicht beim bloßen
+  Hochfahren (Start → wartet) und nicht bei automatischen Meldungen des Terminals (Fokus, Maus; `is_terminal_report`). Daraus entsteht der
   Archivier-Vorschlag nach einem Tag; `snoozedUntil` stellt ihn zurück. Beides übersteht Neustarts.
 - **Neustart:** Beim Beenden speichert `kill_all` die offenen Sitzungen in `sessions.json`, beim Start setzt
   `resume_saved_sessions` sie fort (Claude mit `--resume`, sofern das Gespräch gespeichert ist).
@@ -229,6 +230,10 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   „Sitzung ohne Aufgabe“ gezeigt. `App.tsx` übernimmt bei `tasks-changed` und `sessions-changed` nur die Antwort
   der jüngsten `list_tasks`- bzw. `list_sessions`-Anfrage, damit Karten nicht zurückspringen.
 - Die Sitzung merkt sich ihre **eigenen Ordner**, so bleibt sie auch nach Neustart oder Archivierung im Worktree.
+- **Letzte Aktion** (`lastActivity` in `tasks.json`): gesetzt beim Anlegen, Bearbeiten, Starten und Statuswechsel der
+  Aufgabe; endet oder schließt ihre Sitzung, übernimmt `tasks::session_ended` deren `lastActivity`. Die Oberfläche
+  zeigt den späteren Wert von Aufgabe und Sitzung (`lastAction` in `api.ts`). Fehlt das Feld (ältere Daten), gilt beim
+  Laden die Änderungszeit der Gesprächsdatei, sonst `createdAt`. Anheften und Archivieren zählen nicht.
 - **Anheften** (`pinned` in `tasks.json` bzw. `SessionInfo`/`SavedSession` in `sessions.json`, fehlt in alten Daten
   = `false`): `set_task_pinned(id, pinned)` (sendet `tasks-changed`) und `set_session_pinned(id, pinned)`
   (`Sessions::set_pinned`, sendet `session-status`). Die Sitzung einer Aufgabe folgt der Aufgabe: Die Oberfläche

@@ -330,6 +330,21 @@ fn questions_for_event(v: &serde_json::Value) -> Option<Vec<Question>> {
     }
 }
 
+/// Meldet das Terminal nur etwas von selbst (Fokus gewonnen/verloren, Maus/Scrollen, Antwort auf eine
+/// Abfrage des Programms)? Solche Daten kommen schon beim Anklicken einer Sitzung und sind keine Aktion.
+fn is_terminal_report(data: &str) -> bool {
+    if data.starts_with("\x1b]") || data.starts_with("\x1bP") {
+        return true; // Antworten auf Farb- bzw. Zustandsabfragen
+    }
+    let Some(rest) = data.strip_prefix("\x1b[") else { return false };
+    rest == "I"
+        || rest == "O"
+        || rest.starts_with(['<', '?', '>'])
+        || rest.starts_with('M')
+        // Cursorposition „<Zeile>;<Spalte>R“ und Gerätestatus „0n“
+        || (rest.starts_with(|c: char| c.is_ascii_digit()) && rest.ends_with(['R', 'n']))
+}
+
 /// Leitet aus einem Hook-Ereignis den Status ab. None = Status bleibt.
 fn status_for_event(v: &serde_json::Value) -> Option<Status> {
     let field = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("");
@@ -721,7 +736,7 @@ impl Sessions {
                                 let id = id.clone();
                                 thread::spawn(move || {
                                     thread::sleep(wait);
-                                    let _ = sessions.write(&id, keys);
+                                    let _ = sessions.send(&id, keys, false);
                                 });
                             }
                             if trust_prompt {
@@ -835,8 +850,13 @@ impl Sessions {
             if s.info.status == Status::Exited {
                 return;
             }
+            // Nur hochgefahren (z. B. nach einem Neustart der App fortgesetzt) ist keine Aktion:
+            // Die letzte Aktivität bleibt dann die gespeicherte.
+            let only_started = s.info.status == Status::Starting && matches!(status, Status::Waiting | Status::Exited);
             s.info.status = status;
-            s.info.last_activity = now();
+            if !only_started {
+                s.info.last_activity = now();
+            }
             if status == Status::Exited {
                 s.info.questions.clear();
                 s.info.pending_tool = None;
@@ -846,6 +866,7 @@ impl Sessions {
             // Selbst beendete Sitzungen nicht mehr fortsetzen.
             if status == Status::Exited {
                 self.save();
+                crate::tasks::session_ended(app, id, info.last_activity);
             }
             let _ = app.emit("session-status", info);
             crate::indicators::refresh(app);
@@ -975,10 +996,17 @@ impl Sessions {
         Ok(info)
     }
 
+    /// Eingabe des Nutzers. Zählt als Aktion, außer es sind nur automatische Meldungen des Terminals.
     pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
+        self.send(id, data, !is_terminal_report(data))
+    }
+
+    fn send(&self, id: &str, data: &str, action: bool) -> Result<(), String> {
         let mut map = self.inner.lock().unwrap();
         let s = map.get_mut(id).ok_or("Sitzung nicht gefunden")?;
-        s.info.last_activity = now();
+        if action {
+            s.info.last_activity = now();
+        }
         s.writer.write_all(data.as_bytes()).map_err(|e| e.to_string())?;
         s.writer.flush().map_err(|e| e.to_string())
     }
@@ -1004,10 +1032,15 @@ impl Sessions {
     /// Beendet den Prozess und entfernt die Sitzung aus der Liste.
     pub fn close(&self, app: &AppHandle, id: &str) -> Result<(), String> {
         let removed = self.inner.lock().unwrap().remove(id);
-        if let Some(mut s) = removed {
+        let last_activity = removed.map(|mut s| {
             let _ = s.child.kill();
-        }
+            s.info.last_activity
+        });
         self.save();
+        // Die Aufgabe merkt sich, wann zuletzt etwas geschah (die Sitzung ist jetzt weg)
+        if let Some(at) = last_activity {
+            crate::tasks::session_ended(app, id, at);
+        }
         let _ = app.emit("sessions-changed", ());
         crate::indicators::refresh(app);
         Ok(())
@@ -1048,6 +1081,16 @@ mod tests {
 
     fn st(v: serde_json::Value) -> Option<Status> {
         status_for_event(&v)
+    }
+
+    #[test]
+    fn terminal_meldungen_sind_keine_eingabe() {
+        for d in ["\x1b[I", "\x1b[O", "\x1b[<64;10;5M", "\x1b[?1;2c", "\x1b[12;40R", "\x1b[0n", "\x1b]11;rgb:0/0/0\x07"] {
+            assert!(is_terminal_report(d), "{d:?}");
+        }
+        for d in ["a", "\r", "\x1b", "\x1b[A", "\x1b[1;5C", "\x1b[3~", "\x1b[Z", "\x1b[200~Text\x1b[201~"] {
+            assert!(!is_terminal_report(d), "{d:?}");
+        }
     }
 
     #[test]

@@ -20,7 +20,7 @@ export function SessionTitle(p: {
     return (
       <Tag
         className={p.className}
-        title="Doppelklick zum Umbenennen"
+        title={`${p.title}\n(Doppelklick zum Umbenennen)`}
         onDoubleClick={(e) => {
           e.stopPropagation();
           p.onEdit(true);
