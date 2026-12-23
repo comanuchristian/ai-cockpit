@@ -626,6 +626,12 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
       Entscheidung: eine Suche für alle Ansichten, nur im Speicher; reines Frontend (`src/search.tsx`), kein neuer
       Kern-Befehl. Gruppen-Ansicht hat (noch) kein Suchfeld. Offen: nur per Typprüfung und Build geprüft, in
       `npm run app:dev` noch nicht angesehen.
+- [x] **Letzte Aktion und mehr Platz für Titel** (23.12.): Jede Kanban-Karte zeigt mit Uhr-Symbol, wann zuletzt etwas
+      geschah (genaue Zeit im Tooltip), auch im Kopf der geöffneten Aufgabe; in der Liste steht die Zeit jetzt vorn in
+      der Infozeile. Titel in der Liste nutzen die ganze Breite (bis zwei Zeilen), die Knöpfe liegen erst beim
+      Darüberfahren rechts über der Infozeile. Entscheidung: `lastActivity` an der Aufgabe speichern, damit die Zeit
+      das Schließen der Sitzung übersteht; Neustart der App und bloßes Anklicken/Scrollen zählen nicht als Aktion.
+      Geprüft: Typprüfung, Build, `cargo test`, Ansicht im Browser mit nachgebildetem Kern; in der echten App offen.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
 - [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
       Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.

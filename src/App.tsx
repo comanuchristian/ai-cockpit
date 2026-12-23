@@ -6,7 +6,10 @@ import {
   Agent,
   ArchiveEntry,
   ArchivePlan,
+  ago,
   DAY,
+  lastAction,
+  lastActionTitle,
   newId,
   nowSec,
   nodePath,
@@ -60,7 +63,7 @@ function loadLastSessions(): Record<string, string> {
 import "./App.css";
 import { modKey, shortcut } from "./platform";
 import { Icon } from "./Icons";
-import { PinButton, PinDivider, sessionPinKey, splitPinned, usePins } from "./pins";
+import { PinButton, PinDivider, PinMark, sessionPinKey, splitPinned, usePins } from "./pins";
 import { matchesTerms, ProjectHits, projectHits, SearchBox, searchTerms } from "./search";
 import { ProjectIcon, refreshProjectLogos } from "./ProjectIcon";
 import { effectiveColor } from "./colors";
@@ -83,14 +86,6 @@ interface TempTerminal {
   projectId: string;
   /** Wo es geöffnet wurde (Sitzung oder Projekt), nur zur Anzeige */
   where: string;
-}
-
-function ago(ts: number): string {
-  const s = Math.max(0, Math.floor(Date.now() / 1000) - ts);
-  if (s < 60) return "gerade eben";
-  if (s < 3600) return `vor ${Math.floor(s / 60)} Min.`;
-  if (s < 86400) return `vor ${Math.floor(s / 3600)} Std.`;
-  return `vor ${Math.floor(s / 86400)} Tg.`;
 }
 
 export default function App() {
@@ -783,70 +778,78 @@ export default function App() {
     </div>
   );
 
-  const sessionRow = (s: SessionInfo, showProject: boolean) => (
-    <div
-      key={s.id}
-      className={
-        "session-row" +
-        (activeSession === s.id ? " active" : "") +
-        (effectiveColor(nodes, s.projectId) ? " colored" : "")
-      }
-      style={colorStyle(s.projectId)}
-      onClick={() => setActiveSession(s.id)}
-    >
-      <StatusDot s={s} />
-      <div className="session-main">
-        {titleOf(s, "row", "session-title")}
-        <div className="session-sub">
-          {showProject && <>{nodePath(nodes, s.projectId) || "(Projekt gelöscht)"} · </>}
-          {statusLabel(s)} · {ago(s.lastActivity)}
+  const sessionRow = (s: SessionInfo, showProject: boolean) => {
+    const key = sessionPinKey(s, tasks);
+    const last = lastAction(tasks.find((t) => t.sessionId === s.id), s);
+    const projectPath = nodePath(nodes, s.projectId) || "(Projekt gelöscht)";
+    return (
+      <div
+        key={s.id}
+        className={
+          "session-row" +
+          (activeSession === s.id ? " active" : "") +
+          (effectiveColor(nodes, s.projectId) ? " colored" : "")
+        }
+        style={colorStyle(s.projectId)}
+        onClick={() => setActiveSession(s.id)}
+      >
+        <StatusDot s={s} />
+        <div className="session-main">
+          <div className="session-line">
+            {isPinned(key) && <PinMark />}
+            {titleOf(s, "row", "session-title")}
+          </div>
+          {/* Zeit und Status zuerst: Beim Darüberfahren liegen die Knöpfe rechts über dem Projekt */}
+          <div className="session-sub">
+            <span title={lastActionTitle(last)}>{ago(last)}</span> · {statusLabel(s)}
+            {showProject && <span title={projectPath}> · {projectPath}</span>}
+          </div>
+        </div>
+        <div className="session-actions">
+          <PinButton pinned={isPinned(key)} onToggle={() => setPinned(key, !isPinned(key))} />
+          <button
+            title="Umbenennen"
+            onClick={(e) => {
+              e.stopPropagation();
+              setRenaming(`row:${s.id}`);
+            }}
+          >
+            <Icon name="pencil" />
+          </button>
+          <button
+            title="In eigenem Fenster öffnen"
+            onClick={(e) => {
+              e.stopPropagation();
+              api.openSessionWindow(s.id, s.title);
+            }}
+          >
+            <Icon name="window" />
+          </button>
+          {s.status !== "exited" && (
+            <button
+              title="Archivieren (mit Wiedervorlage)"
+              onClick={(e) => {
+                e.stopPropagation();
+                setArchiveTarget({ session: s });
+              }}
+            >
+              <Icon name="archive" />
+            </button>
+          )}
+          <button
+            title="Beenden"
+            className="danger"
+            onClick={(e) => {
+              e.stopPropagation();
+              closeSession(s);
+            }}
+          >
+            <Icon name="x" />
+          </button>
         </div>
       </div>
-      <PinButton
-        pinned={isPinned(sessionPinKey(s, tasks))}
-        onToggle={() => setPinned(sessionPinKey(s, tasks), !isPinned(sessionPinKey(s, tasks)))}
-      />
-      <button
-        title="Umbenennen"
-        onClick={(e) => {
-          e.stopPropagation();
-          setRenaming(`row:${s.id}`);
-        }}
-      >
-        <Icon name="pencil" />
-      </button>
-      <button
-        title="In eigenem Fenster öffnen"
-        onClick={(e) => {
-          e.stopPropagation();
-          api.openSessionWindow(s.id, s.title);
-        }}
-      >
-        <Icon name="window" />
-      </button>
-      {s.status !== "exited" && (
-        <button
-          title="Archivieren (mit Wiedervorlage)"
-          onClick={(e) => {
-            e.stopPropagation();
-            setArchiveTarget({ session: s });
-          }}
-        >
-          <Icon name="archive" />
-        </button>
-      )}
-      <button
-        title="Beenden"
-        className="danger"
-        onClick={(e) => {
-          e.stopPropagation();
-          closeSession(s);
-        }}
-      >
-        <Icon name="x" />
-      </button>
-    </div>
-  );
+    );
+  };
 
   /** Zeilen einer Sitzungsliste: angeheftete oben, durch eine Linie abgegrenzt, sonst in der gegebenen Reihenfolge. */
   const sessionRows = (list: SessionInfo[], showProject: boolean) => {

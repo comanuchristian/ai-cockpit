@@ -1,6 +1,6 @@
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
-import { api, nodePath, Question, SkillInfo, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
+import { ago, api, lastAction, lastActionTitle, nodePath, Question, SkillInfo, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
 import { SessionView, useViewMode, ViewToggle } from "./SessionView";
 import { ModelModePicker, modeLabel, modelLabel } from "./StartOptions";
 import { TerminalPopup } from "./TerminalPopup";
@@ -88,15 +88,6 @@ function sessionColumn(s: SessionInfo): Column {
   if (s.status === "working" || s.status === "starting") return "working";
   if (s.status === "exited") return "done";
   return "review";
-}
-
-/** Zeit seit der letzten Aktivität, kurz („vor 5 min“). */
-function ago(sec: number): string {
-  const d = Math.max(0, Math.floor(Date.now() / 1000 - sec));
-  if (d < 60) return "gerade eben";
-  if (d < 3600) return `vor ${Math.floor(d / 60)} min`;
-  if (d < 86400) return `vor ${Math.floor(d / 3600)} h`;
-  return `vor ${Math.floor(d / 86400)} T`;
 }
 
 interface Props {
@@ -378,6 +369,13 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
       </div>
     );
 
+  /** Zeile „letzte Aktion“ auf jeder Karte (eigene Zeile, damit sie nie abgeschnitten wird) */
+  const lastActionLine = (ts: number) => (
+    <div className="kanban-card-time" title={lastActionTitle(ts)}>
+      <Icon name="clock" /> {ago(ts)}
+    </div>
+  );
+
   /** Karte einer Sitzung ohne Aufgabe: nur Anzeige des Stands, Klick öffnet sie rechts. */
   const sessionCard = (s: SessionInfo, col: Column) => {
     const pc = colorProps(s.projectId);
@@ -404,9 +402,10 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
         {projectLine(s.projectId)}
         <div className="kanban-card-meta">
           <span className="with-icon">
-            <Icon name="terminal" /> Sitzung · {statusLabel(s)} · {ago(s.lastActivity)}
+            <Icon name="terminal" /> Sitzung · {statusLabel(s)}
           </span>
         </div>
+        {lastActionLine(s.lastActivity)}
         <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
           {busy === s.id && <Spinner />}
           <PinButton pinned={isPinned(`s:${s.id}`)} onToggle={() => setPinned(`s:${s.id}`, !isPinned(`s:${s.id}`))} />
@@ -469,6 +468,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             <span title="Keine neuen Commits gegenüber dem Haupt-Repository und nichts Offenes im Worktree">keine offenen Änderungen</span>
           )}
         </div>
+        {lastActionLine(lastAction(t, s))}
         <ProcessChips
           list={t.sessionId ? procs[t.sessionId] : undefined}
           sessionId={t.sessionId ?? undefined}
@@ -602,7 +602,7 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             <span className={`dot ${looseSession.status}`} />
             <strong className="kanban-detail-title">{looseSession.title}</strong>
             <span className="muted small">
-              {statusLabel(looseSession)} · Sitzung ohne Aufgabe
+              {statusLabel(looseSession)} · <span title={lastActionTitle(looseSession.lastActivity)}>{ago(looseSession.lastActivity)}</span> · Sitzung ohne Aufgabe
               {overview && <> · {projectIcon(looseSession.projectId)} {projectName(looseSession.projectId)}</>}
             </span>
             <span style={{ flex: 1 }} />
@@ -643,6 +643,8 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
             <strong className="kanban-detail-title">{task.title}</strong>
             <span className="muted small">
               {session ? STATUS_LABEL[session.status] : task.state === "open" ? "nicht gestartet" : "Sitzung beendet"}
+              {" · "}
+              <span title={lastActionTitle(lastAction(task, session))}>{ago(lastAction(task, session))}</span>
               {task.branch && !task.merged && <> · <Icon name="branch" /> {task.branch}</>}
               {overview && <> · {projectIcon(task.projectId)} {projectName(task.projectId)}</>}
             </span>
