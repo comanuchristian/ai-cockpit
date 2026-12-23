@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { CSSProperties, useEffect, useRef, useState } from "react";
 import { ask, message } from "@tauri-apps/plugin-dialog";
 import { api, nodePath, Question, SkillInfo, SessionInfo, STATUS_LABEL, statusLabel, Task, TreeNode, WorkflowCheck } from "./api";
 import { SessionView, useViewMode, ViewToggle } from "./SessionView";
@@ -6,6 +6,7 @@ import { ModelModePicker, modeLabel, modelLabel } from "./StartOptions";
 import { TerminalPopup } from "./TerminalPopup";
 import { modKey, shortcut } from "./platform";
 import { ProjectIcon } from "./ProjectIcon";
+import { effectiveColor } from "./colors";
 import { findTicketNumber, TicketPicker, ticketDescription, ticketTitle } from "./TicketPicker";
 import { Icon } from "./Icons";
 import { ProcessBar, ProcessChips, processLabel, useSessionBrowsers, useSessionProcesses } from "./SessionProcesses";
@@ -122,6 +123,11 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
       <ProjectIcon nodes={nodes} id={id} size={14} />
     </span>
   );
+  /** Projektfarbe (eigene oder vom Ordner geerbt) dezent auf der Karte: Streifen oben + leichte Tönung (App.css). */
+  const colorProps = (projectId: string): { style?: CSSProperties; colored: string } => {
+    const hex = effectiveColor(nodes, projectId);
+    return hex ? { style: { "--project-color": hex } as CSSProperties, colored: " colored" } : { colored: "" };
+  };
   // Ausgewählt ist entweder eine Aufgabe (selected) oder eine Sitzung ohne Aufgabe (selectedSession).
   const [selected, setSelectedTask] = useState<string | null>(null);
   const [selectedSession, setSelectedSessionId] = useState<string | null>(null);
@@ -363,44 +369,50 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     );
 
   /** Karte einer Sitzung ohne Aufgabe: nur Anzeige des Stands, Klick öffnet sie rechts. */
-  const sessionCard = (s: SessionInfo, col: Column) => (
-    <div
-      key={s.id}
-      className={"kanban-card session-card" + (selectedSession === s.id ? " active" : "") + (busy === s.id ? " busy" : "")}
-      onClick={() => selectSession(s.id)}
-      title="Sitzung ohne Aufgabe (aus der Liste)"
-    >
-      <div className="kanban-card-title">
-        <span className={`dot ${s.status}`} title={STATUS_LABEL[s.status]} />
-        {s.title}
-      </div>
-      {col === "question" && s.questions?.length > 0 && <QuestionList questions={s.questions} compact />}
-      {projectLine(s.projectId)}
-      <div className="kanban-card-meta">
-        <span className="with-icon">
-          <Icon name="terminal" /> Sitzung · {statusLabel(s)} · {ago(s.lastActivity)}
-        </span>
-      </div>
-      <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
-        {busy === s.id && <Spinner />}
-        {s.status !== "exited" && (
-          <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(s.id, s.title)}>
-            <Icon name="window" />
+  const sessionCard = (s: SessionInfo, col: Column) => {
+    const pc = colorProps(s.projectId);
+    return (
+      <div
+        key={s.id}
+        className={"kanban-card session-card" + pc.colored + (selectedSession === s.id ? " active" : "") + (busy === s.id ? " busy" : "")}
+        style={pc.style}
+        onClick={() => selectSession(s.id)}
+        title="Sitzung ohne Aufgabe (aus der Liste)"
+      >
+        <div className="kanban-card-title">
+          <span className={`dot ${s.status}`} title={STATUS_LABEL[s.status]} />
+          {s.title}
+        </div>
+        {col === "question" && s.questions?.length > 0 && <QuestionList questions={s.questions} compact />}
+        {projectLine(s.projectId)}
+        <div className="kanban-card-meta">
+          <span className="with-icon">
+            <Icon name="terminal" /> Sitzung · {statusLabel(s)} · {ago(s.lastActivity)}
+          </span>
+        </div>
+        <div className="kanban-card-actions" onClick={(e) => e.stopPropagation()}>
+          {busy === s.id && <Spinner />}
+          {s.status !== "exited" && (
+            <button title="In eigenem Fenster öffnen" onClick={() => api.openSessionWindow(s.id, s.title)}>
+              <Icon name="window" />
+            </button>
+          )}
+          <button className="danger" disabled={!!busy} title={s.status === "exited" ? "Entfernen" : "Beenden"} onClick={() => endSession(s)}>
+            <Icon name="x" />
           </button>
-        )}
-        <button className="danger" disabled={!!busy} title={s.status === "exited" ? "Entfernen" : "Beenden"} onClick={() => endSession(s)}>
-          <Icon name="x" />
-        </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const card = (t: Task, col: Column) => {
     const s = sessions.find((x) => x.id === t.sessionId);
+    const pc = colorProps(t.projectId);
     return (
       <div
         key={t.id}
-        className={"kanban-card" + (selected === t.id ? " active" : "") + (busy === t.id ? " busy" : "") + (t.archived ? " archived" : "")}
+        style={pc.style}
+        className={"kanban-card" + pc.colored + (selected === t.id ? " active" : "") + (busy === t.id ? " busy" : "") + (t.archived ? " archived" : "")}
         onClick={() => setSelected(t.id)}
       >
         <div className="kanban-card-title">

@@ -32,7 +32,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
 - **Farbe:** Rechtsklick auf einen Ordner oder ein Projekt im Baum → „Farbe …“, oder „Farbe“ in der Projekt-/Ordneransicht.
   Projekte ohne eigene Farbe erben die ihres Ordners (z. B. alle Projekte von „Kunde A“ blau). Die Farbe erscheint am
   Symbol im Baum, als Streifen links an jeder Sitzung und jedem Archiveintrag (Übersicht, Ordner, Projekt) und als Punkt
-  im Kopf der geöffneten Sitzung. In der Kanban-Gesamtübersicht ist das Projektsymbol auf jeder Karte eingefärbt.
+  im Kopf der geöffneten Sitzung. Im Kanban trägt jede Karte (Aufgabe oder Sitzung) dezent die Projektfarbe: einen dünnen
+  Streifen oben und eine leichte Tönung; in der Gesamtübersicht ist zusätzlich das Projektsymbol eingefärbt.
   Das Feld ✕ entfernt die eigene Farbe.
 - **Logo:** Liegt in einem verknüpften Ordner ein Logo (z. B. `logo.svg`, `public/logo.png`, ein Favicon oder das
   App-Symbol), zeigt das Projekt es als Symbol im Baum, im Kopf der Projektansicht und auf den Kanban-Karten.
