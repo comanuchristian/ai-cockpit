@@ -810,19 +810,35 @@ fn speakable(text: &str) -> String {
 
 /// Liest Text mit einer Systemstimme vor; eine laufende Ansage wird vorher beendet.
 /// `language`: „de“, „en“ oder „auto“ (Systemstimme), wie bei der Spracheingabe.
-/// `voice`: in den Einstellungen gewählte Stimme (nur macOS); fehlt sie oder ist sie nicht installiert,
-/// wählt `pick_voice` die beste passende.
+/// `voice`: in den Einstellungen gewählte Stimme (nur macOS): „piper:<id>“ = Piper-Stimme (`piper.rs`), sonst
+/// Name einer Systemstimme. Fehlt sie oder ist sie nicht installiert, wählt `pick_voice` die beste Systemstimme.
 /// Asynchron: Beim ersten Mal fragt `mac_voice` die Stimmenliste ab (nicht auf dem Haupt-Thread).
 #[tauri::command]
-pub async fn assistant_speak(text: String, language: Option<String>, voice: Option<String>) -> Result<(), String> {
+pub async fn assistant_speak(
+    app: AppHandle,
+    text: String,
+    language: Option<String>,
+    voice: Option<String>,
+) -> Result<(), String> {
     assistant_stop_speaking();
     let text = speakable(&text);
     if text.is_empty() {
         return Ok(());
     }
-    let mut cmd = speak_command(language.as_deref().unwrap_or("de"), voice.as_deref().unwrap_or(""))?;
+    let voice = voice.unwrap_or_default();
+    let piper = voice
+        .strip_prefix(crate::piper::PREFIX)
+        .filter(|_| cfg!(target_os = "macos"))
+        .and_then(|id| crate::piper::speak_command(&app, id, &text));
+    let feed = piper.is_none(); // Systemstimme liest den Text von stdin
+    let mut cmd = match piper {
+        Some(c) => c,
+        // Piper-Stimme fehlt: automatisch die beste Systemstimme
+        None if voice.starts_with(crate::piper::PREFIX) => speak_command(language.as_deref().unwrap_or("de"), "")?,
+        None => speak_command(language.as_deref().unwrap_or("de"), &voice)?,
+    };
     let mut child = cmd
-        .stdin(Stdio::piped())
+        .stdin(if feed { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()

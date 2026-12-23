@@ -454,6 +454,19 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   `open_voice_settings` öffnet `x-apple.systempreferences:com.apple.Accessibility-Settings.extension?SpokenContent`.
   Oberfläche: `src/SpeechVoiceSettings.tsx`. Windows: PowerShell mit `System.Speech` (Stimme nach Kultur
   `de*`/`en*`, keine Auswahl), **ungetestet**.
+- **Piper-Stimmen** (`piper.rs`, nur macOS): `assistantVoice = "piper:<id>"` → `sherpa-onnx-offline-tts-play`
+  (spielt ab, während es die nächsten Sätze erzeugt; Text als Argument, führende „-“ entfernt; WAV-Kopie in
+  `$TMPDIR/ai-cockpit-vorlesen.wav`, wird jedes Mal überschrieben). Fehlt Stimme oder Programm → Systemstimme.
+  `piper_download` lädt beim ersten Mal das Programm (sherpa-onnx **1.13.8** universal2, 44 MB; aus dem Paket bleiben
+  nur `bin/sherpa-onnx-offline-tts-play` + `lib/libonnxruntime.dylib`, ~63 MB), dann die Stimme (Archiv aus den
+  sherpa-onnx-Releases `tts-models`, enthält `espeak-ng-data`); beides mit fester SHA-256 über `voice::fetch`
+  (gemeinsamer curl-Download mit der Spracheingabe, einer zur Zeit), Ereignis `piper-download`, Auspacken mit
+  `/usr/bin/tar` in einen Zwischenordner. Ablage `<App-Daten>/piper/engine-1.13.8/`, `…/piper/voices/<id>/`;
+  `piper_delete` löscht die Stimme, nach der letzten auch das Programm. Warum nicht Piper selbst: dessen Mac-Paket
+  ist defekt (Intel-Programm, fehlende Bibliotheken); sherpa-onnx ab 2.0 hat kein eingebautes espeak mehr.
+  Stimmen nur mit Lizenz CC0 (Thorsten high/medium, Ramona, Kerstin). Lizenzen: sherpa-onnx Apache-2.0, enthält
+  espeak-ng (GPL-3) – wird zur Laufzeit geladen, nicht mit der App verteilt. Echttest:
+  `PIPER_TEST=<Ordner mit engine.tar.bz2, thorsten-medium.tar.bz2> cargo test piper_echt -- --ignored`.
 - **Einstellungen** (`settings.json`): `assistantShortcut`, `assistantSpeak`, `assistantVoice`, `assistantModel`.
 
 ## Modell und Modus beim Start
