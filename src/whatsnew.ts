@@ -3,6 +3,10 @@
  * Je Version die neuen Funktionen: kurzer Text + Screenshot (neutrale Beispieldaten, keine echten Projekte/Kunden).
  * Screenshots liegen in `src/assets/whatsnew/` und werden mitgebaut. Neueste Version oben.
  */
+import assistent0113 from "./assets/whatsnew/0.1.13-assistent.png";
+import spracheingabe0113 from "./assets/whatsnew/0.1.13-spracheingabe.png";
+import skill0113 from "./assets/whatsnew/0.1.13-skill.png";
+import anheften0113 from "./assets/whatsnew/0.1.13-anheften.png";
 import skillsTippen0112 from "./assets/whatsnew/0.1.12-skills-tippen.png";
 import skillsUebersicht0112 from "./assets/whatsnew/0.1.12-skills-uebersicht.png";
 import bewegung0111 from "./assets/whatsnew/0.1.11-bewegung.png";
@@ -30,6 +34,46 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: WhatsNewRelease[] = [
+  {
+    version: "0.1.13",
+    items: [
+      {
+        title: "Mit dem Cockpit sprechen",
+        text:
+          "⌘⇧Leertaste (Windows: Strg+⇧Leertaste, in jedem Programm) oder das Mikrofon unten links öffnet den Assistenten. Frag nach dem Stand " +
+          "(„Wartet irgendwo jemand auf mich?“) – die Antwort wird vorgelesen. Er kann auch Aufgaben anlegen, Sitzungen " +
+          "starten oder Rückfragen beantworten, aber erst nach deinem „Ja“. Sätze, die nicht ihm gelten, überhört er.",
+        image: assistent0113,
+      },
+      {
+        title: "Spracheingabe",
+        text:
+          "Sprechen statt tippen: Mikrofon-Knopf im Chat (⌘⇧M, Windows: Strg+⇧M) und bei Aufgaben. Die Erkennung läuft offline auf deinem " +
+          "Rechner, das Sprachmodell wird beim ersten Mal geladen. Am Remotedesktop klappt es, wenn die Verbindung das " +
+          "Mikrofon durchreicht (Einstellungen → Spracheingabe).",
+        image: spracheingabe0113,
+      },
+      {
+        title: "Aufgabe mit einem Skill starten",
+        text:
+          "„Skill“ bei „+ Aufgabe“ wählt einen Skill des Projekts, z. B. einen festen Ablauf fürs Release. Claude ruft ihn " +
+          "als Erstes auf, Titel und Beschreibung sind sein Auftrag.",
+        image: skill0113,
+      },
+      {
+        title: "Anheften und Projektfarben",
+        text:
+          "Mit der Stecknadel bleiben wichtige Aufgaben und Sitzungen oben in ihrer Spalte und in der Liste. Die Karten " +
+          "zeigen außerdem dezent die Farbe ihres Projekts.",
+        image: anheften0113,
+      },
+    ],
+    also: [
+      "Vorlesen mit natürlicheren Offline-Stimmen (Einstellungen → Assistent → Stimme).",
+      "MCP-Server aus der .mcp.json eines Projekts laufen in Cockpit-Sitzungen ohne Rückfrage.",
+      "Die Knöpfe unten in der Seitenleiste brechen um, statt abgeschnitten zu werden.",
+    ],
+  },
   {
     version: "0.1.12",
     items: [
