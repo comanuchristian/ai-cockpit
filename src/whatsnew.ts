@@ -3,6 +3,7 @@
  * Je Version die neuen Funktionen: kurzer Text + Screenshot (neutrale Beispieldaten, keine echten Projekte/Kunden).
  * Screenshots liegen in `src/assets/whatsnew/` und werden mitgebaut. Neueste Version oben.
  */
+import suche0114 from "./assets/whatsnew/0.1.14-suche.png";
 import assistent0113 from "./assets/whatsnew/0.1.13-assistent.png";
 import spracheingabe0113 from "./assets/whatsnew/0.1.13-spracheingabe.png";
 import skill0113 from "./assets/whatsnew/0.1.13-skill.png";
@@ -34,6 +35,19 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: WhatsNewRelease[] = [
+  {
+    version: "0.1.14",
+    items: [
+      {
+        title: "Suchen in Liste und Kanban",
+        text:
+          "Das Suchfeld oben (⌘F, Windows: Strg+F) zeigt beim Tippen nur noch passende Aufgaben und Sitzungen – gesucht wird " +
+          "in Titel, Beschreibung und Projekt. In der Übersicht erscheinen passende Projekte als Knöpfe, ein Klick öffnet " +
+          "sie. Esc leert die Suche.",
+        image: suche0114,
+      },
+    ],
+  },
   {
     version: "0.1.13",
     items: [
