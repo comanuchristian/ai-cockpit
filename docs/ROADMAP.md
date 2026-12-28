@@ -581,6 +581,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    sie. Entscheidung: Kernaussage = erster Satz der Antwort, ohne eigenen Claude-Aufruf (kostet kein Kontingent).
    Geprüft: `cargo test` (Ansagetext, erster Satz), `tsc`, `vite build`. **Offen:** in der echten App anhören
    (Zeitpunkt, Länge, Häufigkeit); während des Vorlesens hört er weiter nicht auf den Namen.
+   **Erkennung genauer (28.12.):** Umrechnung mit Tiefpass, Beam Search, Projekt-/Sitzungsnamen als Vorbild, Satzende
+   erst nach 1,2 s Pause, Claude ordnet Verhörtes ähnlich klingenden Namen zu. Gemessen mit `guete_echt` (32 künstliche
+   Aufnahmen mit Hall, Rauschen, leisem Pegel): 109 → 65–71 Wortfehler von 264, Fehlauslöser unverändert (1 von 32).
+   Verglichen und verworfen: turbo q8 (kaum besser), large-v3 (61 statt 68, aber 1,3 statt 0,8 s), deutsches
+   Turbo-Modell (78). **Offen:** mit echter Stimme messen.
    **Fix Release-Build mit Metal (28.12.):** `app:build` (und damit der Update-Knopf) scheiterte beim Linken
    (`___isPlatformVersionAtLeast` fehlt); `build.rs` bindet jetzt Apples `libclang_rt.osx.a` ein. Geprüft: `app:build`
    auf Apple Silicon. **Offen:** Universal-Build (`scripts/release.sh`).
