@@ -384,8 +384,8 @@ Fortsetzen, Handy); das Chatfenster ist nur eine zweite Ansicht.
   Standard-Eingabegerät (am Remotedesktop das durchgereichte Mikrofon), Kanäle → Mono, alle Tonformate über
   `FromSample`; Puffer höchstens 5 min (`MAX_SECS`), danach endet die Aufnahme. Pegel (RMS) in einer
   `AtomicU32` für `voice_level` (Oberfläche fragt alle 120 ms).
-- **Erkennung** (`voice_stop`, im Hintergrund): linear auf 16 kHz, nur Nullen → „Mikrofon-Zugriff?“, sehr leise →
-  leerer Text. Modell laden → `full` (Greedy, ≤ 8 Threads, `suppress_nst`, bei Deutsch ein Beispielsatz als
+- **Erkennung** (`voice_stop`, im Hintergrund): mit Tiefpass auf 16 kHz (`Resampler`), nur Nullen → „Mikrofon-Zugriff?“, sehr leise →
+  leerer Text. Modell laden → `full` (Beam Search, ≤ 8 Threads, `suppress_nst`, bei Deutsch ein Beispielsatz als
   `initial_prompt` für Zeichensetzung) → Segmente mit `no_speech_probability > 0.6` und typische
   Untertitel-Halluzinationen verwerfen → Modell freigeben. Nur eine Erkennung zur Zeit (`BUSY`).
 - **Modelle** (`MODELS`): `base`, `small` (Standard), `turbo` (= large-v3-turbo q5_0) von Hugging Face
@@ -447,7 +447,7 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
 - **Freihändig (Stufe 4, `assistantWake`, Standard aus):** Das Hauptfenster ruft `assistant_wake(enabled, name,
   model, language)` beim Start (nur wenn an) und bei jeder Änderung. `voice.rs` startet zwei Threads:
   - **Zuhörer** („rufname“, eigener Mikrofon-Stream, Eingang gedeckelt auf 15 s): `Segmenter` schneidet per VAD
-    Sprachstücke aus (0,8 s Vorlauf, Ende nach 0,8 s ohne Sprache, höchstens 15 s; Zeit in Tonproben, daher mit
+    Sprachstücke aus (0,8 s Vorlauf, Ende nach 1,2 s ohne Sprache, höchstens 15 s; Zeit in Tonproben, daher mit
     Datei testbar). Pausiert, solange das Cockpit selbst aufnimmt oder vorliest. Alle 3 s prüft er das Mikrofon
     (`Mic::stale`) und öffnet es neu, wenn das Gerät weg ist, 5 s keine Daten oder 60 s nur Nullen kommen oder im
     System ein anderes Mikrofon eingestellt ist. Ohne Mikrofon versucht er es weiter.
@@ -469,6 +469,10 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   Zuhörer pausiert), `voice::shutdown` gibt das Modell beim Beenden frei. Tests: `rufname` und ignoriert
   `rufname_echt` (WAV → Segmenter → Whisper → Treffer), `warteschlange_echt`, `mikrofon_echt`.
   Scheitert das Einschalten (offline, Sprachmodell fehlt), versucht es das Hauptfenster jede Minute wieder.
+- **Güte der Erkennung** (gilt auch für die Spracheingabe): `Resampler` rechnet mit Tiefpass auf 16 kHz um (ohne
+  klappen s/sch/f und Rauschen als Störton zurück), Whisper sucht mit Beam Search (5), und das Vorbild beginnt mit
+  `assistant::vocabulary` (kurze Projekt- und Sitzungsnamen, zuletzt benutzte zuerst, ≤ 300 Zeichen, nur lokal).
+  Messen: `guete_echt` (Wortfehler und erkannter Rufname über eigene Dateien).
 - **Namenspflicht:** Ist `assistantWake` an, startet das Fenster nie von selbst eine Aufnahme (kein Nachhören, auch
   nicht nach „Soll ich …?“). `assistant_ask(called)`: gezielt angesprochen (Rufname, Kürzel, getippt) → der Prompt
   sagt Claude, dass es gemeint ist; `false` nur für Nachhören im Gesprächsmodus.

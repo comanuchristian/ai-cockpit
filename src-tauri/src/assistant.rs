@@ -238,12 +238,13 @@ pub async fn assistant_wake(
                 return Err("Das Erkennungsmodell (VAD) ließ sich nicht laden (offline?).".to_string());
             }
             let (vad, whisper) = crate::voice::listener_models(&app, model.as_deref().unwrap_or("small"))?;
-            let (a, b) = (app.clone(), app.clone());
+            let (a, b, c) = (app.clone(), app.clone(), app.clone());
             let language = language.unwrap_or_else(|| "de".into());
+            let lang = language.clone();
             let config = crate::voice::ListenerConfig {
                 vad,
                 whisper,
-                prompt: wake_prompt(&name, &language),
+                prompt: Box::new(move || format!("{} {}", vocabulary(&c), wake_prompt(&name, &lang))),
                 language,
                 paused: wake_paused,
                 on_text: Box::new(move |t, more| on_heard(&a, &t, more)),
@@ -269,6 +270,40 @@ pub async fn assistant_wake(
 fn wake_changed(app: &AppHandle) {
     crate::indicators::set_listening(app, assistant_wake_state().on);
     let _ = app.emit("assistant-wake-changed", ());
+}
+
+/// Namen, die Whisper kennen soll (Projekte und Sitzungen, zuletzt benutzte zuerst): „Webshop, Login-Fehler.“
+/// Bleibt auf dem Rechner. Leer, wenn es noch keine gibt.
+pub(crate) fn vocabulary(app: &AppHandle) -> String {
+    let state = app.state::<crate::AppState>();
+    let mut sessions = state.sessions.list();
+    sessions.sort_by_key(|s| std::cmp::Reverse(s.last_activity));
+    let nodes = state.store.lock().unwrap().nodes.clone();
+    let project = |id: &str| nodes.iter().find(|n| n.id == id).map(|n| n.name.clone()).unwrap_or_default();
+    let recent = sessions.iter().flat_map(|s| [project(&s.project_id), s.title.clone()]);
+    let rest = nodes.iter().filter(|n| n.kind == crate::store::NodeKind::Project).map(|n| n.name.clone());
+    word_list(recent.chain(rest))
+}
+
+/// Kurze Namen ohne Wiederholung; gedeckelt, weil Whisper nur etwa 220 Wortteile Vorbild behält (das Ende).
+fn word_list(names: impl Iterator<Item = String>) -> String {
+    const MAX_CHARS: usize = 300;
+    let mut out: Vec<String> = vec![];
+    let mut len = 0;
+    for name in names {
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        let known = out.iter().any(|o| name.to_lowercase().contains(&o.to_lowercase()));
+        // Lange Titel sind ganze Sätze, keine Namen; „Webshop Sitzung 1“ steckt schon in „Webshop“
+        if name.is_empty() || known || name.split(' ').count() > 3 || name.chars().count() > 40 {
+            continue;
+        }
+        len += name.chars().count() + 2;
+        if len > MAX_CHARS {
+            break;
+        }
+        out.push(name);
+    }
+    if out.is_empty() { String::new() } else { format!("{}.", out.join(", ")) }
 }
 
 /// Vorbild für die Erkennung: Ohne Zusammenhang versteht Whisper einen einzeln gerufenen Namen oft falsch.
@@ -613,7 +648,8 @@ fn build_prompt(lage: &str, history: &str, pending: Option<&str>, said: &str, ca
     format!(
         "Du bist der Sprachassistent von AI-Cockpit, einer App, die KI-Sitzungen (Claude Code) nach Projekten ordnet.\n\
          Der Nutzer hat gesprochen oder getippt; eine Spracherkennung hat Gesprochenes in Text \
-         verwandelt und kann sich verhört haben.\n\
+         verwandelt und verhört sich oft, besonders bei Namen. Klingt ein Wort ähnlich wie ein Projekt, eine Sitzung \
+         oder eine Aufgabe aus dem Lagebild, ist das gemeint; bei mehreren möglichen frag nach.\n\
          {addressed}\n\
          Deine Antwort wird vorgelesen: kurzes, natürliches gesprochenes Deutsch (oder die Sprache des Nutzers), \
          höchstens drei Sätze, kein Markdown, keine Aufzählungszeichen, keine IDs oder Dateipfade.\n\
@@ -1372,6 +1408,14 @@ mod tests {
         let five: Vec<News> = ["A", "B", "C", "D", "E"].iter().map(|t| n(t, None, "")).collect();
         assert!(announcement(&five).ends_with("„C“ in Webshop und 2 weitere."));
         assert_eq!(announcement(&[]), "");
+    }
+
+    #[test]
+    fn namen_fuer_die_erkennung() {
+        let l = |v: &[&str]| word_list(v.iter().map(|s| s.to_string()));
+        assert_eq!(l(&["Webshop", "Webshop Sitzung 1", "Login-Fehler", "webshop", ""]), "Webshop, Login-Fehler.");
+        assert_eq!(l(&["Die Suche soll auch im Archiv suchen"]), "");
+        assert!(word_list((0..500).map(|i| format!("Kunde{i:03}"))).chars().count() <= 301);
     }
 
     #[test]

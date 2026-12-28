@@ -158,6 +158,8 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Erkannt wird nur auf diesem Rechner, alles ohne Rufname wird sofort verworfen und nie an Claude geschickt. Zwischen
   Ruf und Reaktion liegen etwa 2 s (Macs mit Apple-Chip), auf Intel-Macs und Windows mehr. Ähnlich klingende Wörter („Copilot“) können
   ihn versehentlich wecken. Während er vorliest, hört er nicht auf den Namen (Esc beendet das Vorlesen).
+  Versteht er schlecht: Eingangspegel des Mikrofons in macOS prüfen (Systemeinstellungen → Ton → Eingabe, etwa 75 %).
+  Kurze Projekt- und Sitzungsnamen kennt die Erkennung und schreibt sie eher richtig.
   Voraussetzung: ein geladenes Sprachmodell der Spracheingabe. Kostet Rechenzeit, solange im Raum gesprochen wird, und
   hält das Sprachmodell bis eine Minute nach dem letzten Satz im Speicher. Einstellungen → Assistent: Kürzel an/aus,
   Vorlesen an/aus, Stimme, Gesprächsmodus an/aus, Freihändig + Rufname, Ansagen, Modell (Haiku empfohlen).

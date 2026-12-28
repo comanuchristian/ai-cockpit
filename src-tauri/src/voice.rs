@@ -345,8 +345,9 @@ pub struct ListenerConfig {
     pub vad: PathBuf,
     pub whisper: PathBuf,
     pub language: String,
-    /// Vorbild für die Erkennung (enthält den Rufname, damit Whisper ihn richtig schreibt)
-    pub prompt: String,
+    /// Vorbild für die Erkennung (enthält den Rufname und die Namen der Projekte, damit Whisper sie richtig
+    /// schreibt); je Sprachstück neu gefragt
+    pub prompt: Box<dyn Fn() -> String + Send>,
     /// Eigene Aufnahme oder Vorlesen: nichts sammeln
     pub paused: fn() -> bool,
     /// Erkannter Text eines Sprachstücks (leer: nichts verstanden); `true`: es wird gerade weitergesprochen
@@ -395,10 +396,16 @@ pub async fn voice_stop(app: AppHandle, model_id: String, language: String) -> R
         return Err("Das Sprachmodell fehlt – bitte in den Einstellungen herunterladen.".into());
     }
     let lang = clean_language(&language);
+    // Vorbild für Zeichensetzung, Fachbegriffe und Namen
+    let names = crate::assistant::vocabulary(&app);
+    let prompt = match lang {
+        "de" => format!("{names} Hallo Claude, bitte prüfe den Code, schreib einen Test und mach danach einen Commit."),
+        _ => names,
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let audio = resample(&samples, rate, 16_000);
         drop(samples);
-        imp::transcribe(&path, audio, lang, None)
+        imp::transcribe(&path, audio, lang, Some(&prompt))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -418,23 +425,81 @@ fn clean_language(l: &str) -> &'static str {
     }
 }
 
-/// Lineare Umrechnung der Abtastrate (z. B. 48 kHz → 16 kHz); für Sprache ausreichend.
+/// Umrechnung der Abtastrate (z. B. 48 kHz → 16 kHz) am Stück, siehe `Resampler`.
 fn resample(input: &[f32], from: u32, to: u32) -> Vec<f32> {
-    if from == to || input.is_empty() || from == 0 {
-        return input.to_vec();
+    let mut r = Resampler::new(from, to);
+    let mut out = r.push(input);
+    out.extend(r.finish());
+    out
+}
+
+/// Umrechnung der Abtastrate mit Tiefpass (gefenstertes Sinc). Ohne Filter klappen Töne über der halben Zielrate
+/// (s, sch, f, Rauschen) als Störgeräusch in die Sprache zurück, und Whisper versteht schlechter.
+/// Fortlaufend: Häppchen ergeben dasselbe wie der ganze Ton am Stück.
+struct Resampler {
+    /// Eingangsproben je Ausgangsprobe; 1.0 = nichts zu tun
+    step: f64,
+    /// Halbe Filterlänge in Eingangsproben
+    half: f64,
+    /// Rechte Hälfte des Filters, `KERNEL_RES` Stützstellen je Eingangsprobe
+    kernel: Vec<f32>,
+    buf: Vec<f32>,
+    /// Lage der nächsten Ausgangsprobe in `buf`
+    pos: f64,
+}
+const KERNEL_RES: f64 = 64.0;
+
+impl Resampler {
+    fn new(from: u32, to: u32) -> Self {
+        let step = if from == 0 || to == 0 { 1.0 } else { from as f64 / to as f64 };
+        let cutoff = 0.94 / step.max(1.0); // Anteil der halben Eingangsrate
+        let half = 16.0 * step.max(1.0);
+        let kernel = (0..=(half * KERNEL_RES) as usize)
+            .map(|i| {
+                let x = i as f64 / KERNEL_RES;
+                let a = std::f64::consts::PI * x * cutoff;
+                let sinc = if a == 0.0 { 1.0 } else { a.sin() / a };
+                (sinc * (0.5 + 0.5 * (std::f64::consts::PI * x / half).cos())) as f32
+            })
+            .collect();
+        Self { step, half, kernel, buf: vec![], pos: 0.0 }
     }
-    let ratio = from as f64 / to as f64;
-    let n = ((input.len() as f64) / ratio).floor() as usize;
-    (0..n)
-        .map(|i| {
-            let pos = i as f64 * ratio;
-            let j = pos as usize;
-            let frac = (pos - j as f64) as f32;
-            let a = input[j];
-            let b = *input.get(j + 1).unwrap_or(&a);
-            a + (b - a) * frac
-        })
-        .collect()
+
+    fn push(&mut self, input: &[f32]) -> Vec<f32> {
+        if self.step == 1.0 {
+            return input.to_vec();
+        }
+        self.buf.extend_from_slice(input);
+        self.run(self.buf.len() as f64 - self.half)
+    }
+
+    /// Rest ausgeben, für den keine weiteren Proben mehr kommen.
+    fn finish(&mut self) -> Vec<f32> {
+        let end = self.buf.len() as f64;
+        self.run(end)
+    }
+
+    fn run(&mut self, end: f64) -> Vec<f32> {
+        let mut out = Vec::with_capacity(((end - self.pos).max(0.0) / self.step) as usize + 1);
+        while self.pos < end {
+            let first = (self.pos - self.half).ceil().max(0.0) as usize;
+            let last = ((self.pos + self.half) as usize).min(self.buf.len() - 1);
+            let (mut sum, mut weight) = (0f32, 0f32);
+            for (i, v) in self.buf[first..=last].iter().enumerate() {
+                let d = ((first + i) as f64 - self.pos).abs();
+                let k = self.kernel.get((d * KERNEL_RES + 0.5) as usize).copied().unwrap_or(0.0);
+                sum += v * k;
+                weight += k;
+            }
+            out.push(if weight.abs() > 1e-6 { sum / weight } else { 0.0 });
+            self.pos += self.step;
+        }
+        // Verbrauchte Proben weg, damit der Puffer nicht wächst
+        let done = ((self.pos - self.half).floor().max(0.0) as usize).min(self.buf.len());
+        self.buf.drain(..done);
+        self.pos -= done as f64;
+        out
+    }
 }
 
 /// Typische Whisper-„Halluzinationen“ bei Stille oder Rauschen (Untertitel-Abspann aus den Trainingsdaten).
@@ -622,8 +687,9 @@ mod imp {
     /// Längstes Sprachstück und Vorlauf vor dem Sprachbeginn
     const SEG_MAX_S: usize = 15;
     const PREROLL_MS: usize = 800;
-    /// Sprachstück endet nach so viel Stille
-    const SEG_END_MS: u128 = 800;
+    /// Sprachstück endet nach so viel Stille (kürzer schneidet Sätze an Denkpausen ab; der Rest hätte dann keinen
+    /// Rufname und ginge verloren)
+    const SEG_END_MS: u128 = 1200;
     /// Höchstens so viele Sprachstücke warten auf die Erkennung (das älteste fällt weg)
     const MAX_QUEUE: usize = 2;
     /// So lange nach dem letzten Sprachstück bleibt das Whisper-Modell geladen
@@ -668,7 +734,7 @@ mod imp {
         let out = Mutex::new(vec![]);
         std::thread::scope(|s| {
             s.spawn(|| {
-                recognize(&q, whisper, "de", prompt, &|t, more| {
+                recognize(&q, whisper, "de", &|| prompt.to_string(), &|t, more| {
                     let mut o = out.lock().unwrap();
                     o.push((t, more));
                     if o.len() == n {
@@ -796,7 +862,7 @@ mod imp {
         q: &Queue,
         whisper: &std::path::Path,
         lang: &'static str,
-        prompt: &str,
+        prompt: &dyn Fn() -> String,
         on_text: &dyn Fn(String, bool),
     ) {
         loop {
@@ -820,7 +886,7 @@ mod imp {
                 continue;
             };
             boost(&mut piece);
-            let text = transcribe(whisper, piece, lang, Some(prompt)).unwrap_or_else(|e| {
+            let text = transcribe(whisper, piece, lang, Some(&prompt())).unwrap_or_else(|e| {
                 eprintln!("Rufname: {e}");
                 String::new()
             });
@@ -862,6 +928,7 @@ mod imp {
         let mut mic: Option<Mic> = None;
         let mut next_check = Instant::now();
         let mut seg = Segmenter::default();
+        let mut to16k = super::Resampler::new(16_000, 16_000);
         while !stop.load(Ordering::Relaxed) {
             if Instant::now() >= next_check {
                 next_check = Instant::now() + MIC_CHECK;
@@ -870,7 +937,10 @@ mod imp {
                     seg = Segmenter::default();
                     queue.talking.store(false, Ordering::Relaxed);
                     match open_mic() {
-                        Ok(m) => mic = Some(m),
+                        Ok(m) => {
+                            to16k = super::Resampler::new(m.rate, 16_000);
+                            mic = Some(m);
+                        }
                         Err(e) => report(Some(e)),
                     }
                 }
@@ -896,7 +966,7 @@ mod imp {
                 continue;
             }
             let was = seg.in_speech;
-            let piece = seg.push(&super::resample(&chunk, m.rate, 16_000), &mut ctx);
+            let piece = seg.push(&to16k.push(&chunk), &mut ctx);
             queue.talking.store(seg.in_speech, Ordering::Relaxed);
             if seg.in_speech {
                 *LAST_SPEECH.lock().unwrap() = Some(Instant::now());
@@ -1066,7 +1136,7 @@ mod imp {
         .map_err(|e| format!("Sprachmodell nicht ladbar: {e}"))
     }
 
-    /// `prompt`: Vorbild für kurze Rufname-Stücke (≤ 15 s); ohne gilt das der Spracheingabe.
+    /// `prompt`: Vorbild (Schreibweise von Namen und Fachbegriffen, Zeichensetzung).
     pub fn transcribe(
         path: &std::path::Path,
         mut audio: Vec<f32>,
@@ -1084,8 +1154,12 @@ mod imp {
                 "Kein Ton vom Mikrofon. Ist es stummgeschaltet oder (am Remotedesktop) nicht durchgereicht?".into()
             });
         }
-        let rms = (audio.iter().map(|v| v * v).sum::<f32>() / audio.len().max(1) as f32).sqrt();
-        if rms < 0.002 {
+        // Lauteste halbe Sekunde, nicht der Durchschnitt: Leise Sprache mit Pausen soll nicht als Stille gelten
+        let rms = audio
+            .chunks(8_000)
+            .map(|c| (c.iter().map(|v| v * v).sum::<f32>() / c.len() as f32).sqrt())
+            .fold(0f32, f32::max);
+        if rms < 0.0015 {
             return Ok(String::new()); // nur Stille
         }
         // Whisper braucht mindestens eine Sekunde
@@ -1094,7 +1168,7 @@ mod imp {
         }
         with_model(path, |ctx| {
             let mut state = ctx.create_state().map_err(|e| e.to_string())?;
-            let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+            let mut p = FullParams::new(SamplingStrategy::BeamSearch { beam_size: 5, patience: -1.0 });
             let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 8);
             p.set_n_threads(threads as i32);
             p.set_language(Some(lang));
@@ -1104,12 +1178,9 @@ mod imp {
             p.set_print_timestamps(false);
             p.set_no_context(true);
             p.set_suppress_nst(true);
-            if let Some(prompt) = prompt {
-                p.set_initial_prompt(&prompt.replace('\0', ""));
+            if let Some(prompt) = prompt.filter(|p| !p.trim().is_empty()) {
+                p.set_initial_prompt(&prompt.trim().replace('\0', ""));
                 // Kein verkürztes Rechenfenster (`audio_ctx`): schneller, aber Whisper wiederholt dann Sätze.
-            } else if lang == "de" {
-                // Vorbild für Zeichensetzung und Fachbegriffe
-                p.set_initial_prompt("Hallo Claude, bitte prüfe den Code, schreib einen Test und mach danach einen Commit.");
             }
             state.full(p, &audio).map_err(|e| format!("Erkennung fehlgeschlagen: {e}"))?;
             let mut out = String::new();
@@ -1200,6 +1271,78 @@ mod tests {
         let text = imp::transcribe(std::path::Path::new(&model), audio, "de", None).unwrap();
         println!("{:.1}s: {text}", t0.elapsed().as_secs_f32());
         assert!(text.to_lowercase().contains("login"), "{text}");
+    }
+
+    /// Fortlaufend = am Stück; Töne über 8 kHz verschwinden, statt als Störton zurückzuklappen.
+    #[test]
+    fn umrechnen_mit_filter() {
+        let tone = |hz: f32, n: usize| -> Vec<f32> {
+            (0..n).map(|i| (i as f32 * hz * std::f32::consts::TAU / 48_000.0).sin()).collect()
+        };
+        let rms = |x: &[f32]| (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt();
+        assert!((rms(&resample(&tone(1_000.0, 48_000), 48_000, 16_000)) - 0.707).abs() < 0.01);
+        assert!(rms(&resample(&tone(11_000.0, 48_000), 48_000, 16_000)[100..15_900]) < 0.005);
+        for rate in [48_000, 44_100, 24_000, 8_000] {
+            let x = tone(440.0, 20_000);
+            let whole = resample(&x, rate, 16_000);
+            let mut r = Resampler::new(rate, 16_000);
+            let mut parts: Vec<f32> = x.chunks(777).flat_map(|c| r.push(c)).collect();
+            assert!(r.buf.len() < 1_000);
+            parts.extend(r.finish());
+            assert_eq!(whole.len(), parts.len());
+            assert!(whole.iter().zip(&parts).all(|(a, b)| (a - b).abs() < 1e-3), "{rate}");
+        }
+        assert!(resample(&[], 48_000, 16_000).is_empty());
+    }
+
+    /// Güte messen (Wortfehler, erkannter Rufname): `X_DIR` mit 48-kHz-Dateien `e_<Zeile>_….wav`, `X_TEXTS` mit dem
+    /// Gesagten je Zeile, `X_PROMPT` = Vorbild; Modelle wie bei `rufname_echt`.
+    #[cfg(feature = "voice")]
+    #[test]
+    #[ignore]
+    fn guete_echt() {
+        let e = |k: &str| std::env::var(k).ok();
+        let mut ctx = imp::vad_context(std::path::Path::new(&e("AIC_VAD_MODEL").unwrap())).unwrap();
+        let whisper = e("AIC_WHISPER_MODEL").unwrap();
+        let prompt = e("X_PROMPT").unwrap_or_else(|| crate::assistant::wake_prompt("Cockpit", "de"));
+        let texts: Vec<String> = std::fs::read_to_string(e("X_TEXTS").unwrap()).unwrap().lines().map(String::from).collect();
+        let norm = |t: &str| -> Vec<String> { t.to_lowercase().replace('-', "").split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect() };
+        imp::keep_model();
+        let (mut err, mut all, mut secs, mut n, mut hits) = (0, 0, 0f32, 0, 0);
+        let mut files: Vec<_> = std::fs::read_dir(e("X_DIR").unwrap()).unwrap().map(|f| f.unwrap().path()).collect();
+        files.sort();
+        for f in files {
+            let name = f.file_stem().unwrap().to_string_lossy().to_string();
+            let want = norm(&texts[name.split('_').nth(1).unwrap().parse::<usize>().unwrap() - 1]);
+            let raw = read_wav(f.to_str().unwrap());
+            let (mut seg, mut got) = (imp::Segmenter::default(), String::new());
+            let mut rs = Resampler::new(48_000, 16_000);
+            for c in raw.chunks(4800) {
+                let c16: Vec<f32> = rs.push(c);
+                let Some(mut piece) = seg.push(&c16, &mut ctx) else { continue };
+                imp::boost(&mut piece);
+                let t = std::time::Instant::now();
+                got += &(imp::transcribe(std::path::Path::new(&whisper), piece, "de", Some(&prompt)).unwrap() + " ");
+                secs += t.elapsed().as_secs_f32();
+                n += 1;
+            }
+            let hit = crate::assistant::wake_match(&got, "Cockpit").is_some();
+            hits += usize::from(hit);
+            let g = norm(&got);
+            let mut prev: Vec<usize> = (0..=g.len()).collect();
+            for (i, a) in want.iter().enumerate() {
+                let mut cur = vec![i + 1];
+                for (j, b) in g.iter().enumerate() {
+                    cur.push((prev[j] + usize::from(a != b)).min(prev[j + 1] + 1).min(cur[j] + 1));
+                }
+                prev = cur;
+            }
+            err += prev[g.len()];
+            all += want.len();
+            if prev[g.len()] > 0 { println!("{name} [{}]: {got}", prev[g.len()]); }
+        }
+        println!("SUMME {err}/{all} Wortfehler, Name {hits}, {:.2} s je Stück ({n})", secs / n as f32);
+        imp::shutdown();
     }
 
     #[cfg(feature = "voice")]
