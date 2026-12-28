@@ -143,14 +143,15 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   der Frage von selbst kurz zu. Willst du etwas ändern („nein, starte sie noch nicht“), sag es einfach – dann kommt
   ein neuer Vorschlag. Ein Vorschlag gilt nur für deine nächste Antwort und höchstens drei Minuten. Ist unklar, was
   gemeint ist (welches Projekt?), fragt er nach.
-  **Gesprächsmodus** (Sprechblase oben im Fenster, Standard an): Nach jeder gesprochenen Antwort hört der Assistent
+  **Gesprächsmodus** (Sprechblase oben im Fenster, Standard an; wirkt nur, solange Freihändig aus ist): Nach jeder gesprochenen Antwort hört der Assistent
   noch etwa 7 Sekunden weiter – Nachfragen wie „und beim Verein?“ gehen ohne Kürzel. Kommt nichts, hört er still auf.
   Tippen, Musik oder Lüfter zählen nicht als Sprache (dafür lädt er einmalig ein kleines Erkennungsmodell, 0,9 MB;
   „VAD“ unten im Fenster). Sätze an andere überhört er und hört danach höchstens zweimal weiter. „Pause“, „Moment“
   oder „ich telefoniere“ schaltet sofort stumm (ohne Vorlesen), „Danke, das war's“ beendet das Gespräch; das Kürzel
   holt ihn zurück.
-  **Freihändig** (Einstellungen → Assistent, Standard aus): Der Assistent lauscht auf seinen Rufname (Standard
-  „Cockpit“, frei wählbar). „Cockpit, was ist gerade los?“ öffnet das Fenster und beantwortet die Frage, „Hey Cockpit“
+  **Freihändig** (Einstellungen → Assistent, Standard aus): Solange das Cockpit offen ist, lauscht der Assistent auf
+  seinen Rufname (Standard „Cockpit“, frei wählbar). Jeder Satz an ihn beginnt mit dem Rufname, auch Nachfragen
+  („Cockpit, und beim Verein?“) und Zusagen („Cockpit, ja“); von selbst hört er nicht weiter zu. „Cockpit, was ist gerade los?“ öffnet das Fenster und beantwortet die Frage, „Hey Cockpit“
   allein öffnet es zum Zuhören. Auch mitten im Reden: Es genügt, wenn ein Satz mit dem Rufname beginnt. Das Mikrofon
   bleibt dafür an (🎙 in der Menüleiste; fehlt es, hört er gerade nicht – der Grund steht in den Einstellungen).
   Er nimmt das im System eingestellte Mikrofon und verbindet sich nach Headset-Wechsel oder Ruhezustand selbst neu.
@@ -159,7 +160,13 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   ihn versehentlich wecken. Während er vorliest, hört er nicht auf den Namen (Esc beendet das Vorlesen).
   Voraussetzung: ein geladenes Sprachmodell der Spracheingabe. Kostet Rechenzeit, solange im Raum gesprochen wird, und
   hält das Sprachmodell bis eine Minute nach dem letzten Satz im Speicher. Einstellungen → Assistent: Kürzel an/aus,
-  Vorlesen an/aus, Stimme, Gesprächsmodus an/aus, Freihändig + Rufname, Modell (Haiku empfohlen).
+  Vorlesen an/aus, Stimme, Gesprächsmodus an/aus, Freihändig + Rufname, Ansagen, Modell (Haiku empfohlen).
+  **Ansagen** (Einstellungen → Assistent, an, wenn Freihändig an ist und du nichts anderes wählst): Das Cockpit sagt von
+  sich aus Bescheid, wenn eine Sitzung fertig ist (mit dem ersten Satz von Claudes Antwort) oder eine Rückfrage hat.
+  Es wartet, bis niemand redet (höchstens 30 s), und fasst mehrere Sitzungen zusammen. Danach geht zum Beispiel
+  „Cockpit, was genau?“. Die Sitzung, die du gerade vor dir hast, sagt es nur an, wenn Claude mindestens 30 s
+  gearbeitet hat. „Cockpit, sei still“ (oder „Pause“) stoppt die Ansagen, bis du es wieder ansprichst; das
+  Tastenkürzel unterbricht eine laufende Ansage.
   **Stimme** (macOS): „Automatisch“ nimmt die beste installierte Stimme der Sprache; „Probe hören“ spielt sie ab.
   Natürlicher klingen die kostenlosen Premium-Stimmen von Apple, z. B. „Anna (Premium)“: „Systemeinstellungen
   öffnen“ → Systemstimme → „Stimmen verwalten …“ → Deutsch aufklappen → Anna (Premium) laden (einige hundert MB).

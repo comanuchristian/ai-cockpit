@@ -12,6 +12,8 @@
 //! - Stufe 4 (freihändig, Einstellung `assistantWake`, Standard aus): Hintergrund-Zuhörer in `voice.rs`
 //!   (VAD schneidet Sprachstücke aus, Whisper offline). Beginnt ein Stück mit dem Rufname (`wake_match`), öffnet
 //!   sich das Fenster mit dem Rest als Frage; alles andere wird verworfen. 🎙 in der Menüleiste, solange er lauscht.
+//! - Ansagen (Einstellung `assistantAnnounce`): Wird eine Sitzung fertig oder hat sie eine Rückfrage, sagt das
+//!   Cockpit von sich aus Bescheid (`assistant_announce`), sobald niemand redet und nichts anderes läuft.
 //! - Vorlesen offline mit den Stimmen des Systems (macOS `say`, Windows SAPI über PowerShell).
 //!
 //! Speicher: höchstens `MAX_TURNS` Gesprächsrunden, nach `FORGET_AFTER` ohne Frage vergessen;
@@ -21,7 +23,7 @@ use serde::Serialize;
 use std::collections::VecDeque;
 use std::io::Write;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -298,6 +300,7 @@ fn on_heard(app: &AppHandle, text: &str, more: bool) {
         None if armed => text.to_string(), // gehört zum eben gerufenen Namen
         None => return,                    // nicht gemeint: verwerfen
     };
+    unmute();
     if rest.is_empty() {
         if more && !armed {
             // „Cockpit … was ist los?“ mit Pause dazwischen: Die Frage nimmt der Zuhörer schon auf
@@ -430,16 +433,19 @@ pub fn assistant_reset() {
 }
 
 /// Frage an den Assistenten: Lagebild + bisheriges Gespräch + offener Vorschlag + Gesagtes an `claude -p`.
+/// `called`: gezielt angesprochen (Rufname, Kürzel, getippt), nicht nur im Gesprächsmodus mitgehört.
 #[tauri::command]
-pub async fn assistant_ask(app: AppHandle, text: String, model: Option<String>) -> Result<Reply, String> {
+pub async fn assistant_ask(app: AppHandle, text: String, model: Option<String>, called: Option<bool>) -> Result<Reply, String> {
     let text: String = crate::remote::clean_text(text.trim()).chars().take(MAX_UTTERANCE).collect();
     if text.trim().is_empty() {
         return Err("Nichts zu fragen.".into());
     }
     let model = model.filter(|m| MODELS.contains(&m.as_str())).unwrap_or_else(|| DEFAULT_MODEL.into());
-    tauri::async_runtime::spawn_blocking(move || ask(&app, &text, &model))
-        .await
-        .map_err(|e| format!("Interner Fehler: {e}"))?
+    unmute();
+    ASKING.fetch_add(1, Ordering::Relaxed);
+    let r = tauri::async_runtime::spawn_blocking(move || ask(&app, &text, &model, called.unwrap_or(false))).await;
+    ASKING.fetch_sub(1, Ordering::Relaxed);
+    r.map_err(|e| format!("Interner Fehler: {e}"))?
 }
 
 /// Offenen Vorschlag ausführen (Knopf „Ja“ oder ein klares gesprochenes „Ja“).
@@ -499,7 +505,7 @@ fn remember(said: &str, answer: &str) {
     }
 }
 
-fn ask(app: &AppHandle, text: &str, model: &str) -> Result<Reply, String> {
+fn ask(app: &AppHandle, text: &str, model: &str, called: bool) -> Result<Reply, String> {
     let snap = crate::remote::snapshot(app);
     let lage = lagebild(&snap, now());
     let (history, pending) = {
@@ -519,7 +525,13 @@ fn ask(app: &AppHandle, text: &str, model: &str) -> Result<Reply, String> {
         let p = m.pending.as_ref().map(|p| p.actions.iter().map(|(_, d)| format!("- {d}")).collect::<Vec<_>>().join("\n"));
         (h, p)
     };
-    let prompt = build_prompt(&lage, &history, pending.as_deref(), text);
+    let announced = ANNOUNCED.lock().unwrap().as_ref().filter(|(_, t)| t.elapsed() < FORGET_AFTER).map(|(a, _)| a.clone());
+    let lage = match announced {
+        // Damit „und was genau?“ nach einer Ansage verstanden wird
+        Some(a) => format!("{lage}\nZuletzt hast du von dir aus angesagt: {a}\n"),
+        None => lage,
+    };
+    let prompt = build_prompt(&lage, &history, pending.as_deref(), text, called);
     let args: Vec<String> = ["--model", model, "--tools", "", "--no-session-persistence", "--output-format", "json"]
         .into_iter()
         .map(String::from)
@@ -580,7 +592,14 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-fn build_prompt(lage: &str, history: &str, pending: Option<&str>, said: &str) -> String {
+fn build_prompt(lage: &str, history: &str, pending: Option<&str>, said: &str, called: bool) -> String {
+    let addressed = if called {
+        "Er hat dich gezielt angesprochen (Rufname, Tastenkürzel oder getippt): Du bist gemeint. \"gemeint\": false nur, \
+         wenn der Satz ganz eindeutig an einen anderen Menschen geht."
+    } else {
+        "Im Raum kann auch Sprache an andere gerichtet sein (Telefonat, Gespräch, Selbstgespräch). Entscheide, ob du \
+         gemeint bist."
+    };
     let history = if history.is_empty() { "(noch nichts)" } else { history };
     let pending = match pending {
         Some(p) => format!(
@@ -593,10 +612,9 @@ fn build_prompt(lage: &str, history: &str, pending: Option<&str>, said: &str) ->
     };
     format!(
         "Du bist der Sprachassistent von AI-Cockpit, einer App, die KI-Sitzungen (Claude Code) nach Projekten ordnet.\n\
-         Der Nutzer hat per Tastenkürzel gesprochen oder getippt; eine Spracherkennung hat Gesprochenes in Text \
+         Der Nutzer hat gesprochen oder getippt; eine Spracherkennung hat Gesprochenes in Text \
          verwandelt und kann sich verhört haben.\n\
-         Im Raum kann auch Sprache an andere gerichtet sein (Telefonat, Gespräch, Selbstgespräch). Entscheide, ob du \
-         gemeint bist.\n\
+         {addressed}\n\
          Deine Antwort wird vorgelesen: kurzes, natürliches gesprochenes Deutsch (oder die Sprache des Nutzers), \
          höchstens drei Sätze, kein Markdown, keine Aufzählungszeichen, keine IDs oder Dateipfade.\n\
          Status: working = arbeitet, waiting = fertig (wartet auf neue Eingabe), needs_input = Rückfrage an den \
@@ -944,6 +962,201 @@ pub fn assistant_stop_speaking() {
     }
 }
 
+// ---------- Ansagen: Das Cockpit meldet sich von selbst ----------
+
+/// Sitzungen, die angesagt werden sollen (Kennung, seit wann)
+struct Announcer {
+    queue: VecDeque<(String, Instant)>,
+    /// Ansage-Thread läuft (endet, sobald nichts mehr ansteht)
+    running: bool,
+    /// „Cockpit, sei still“: keine Ansagen, bis der Nutzer es wieder anspricht
+    muted: bool,
+}
+static ANNOUNCER: Mutex<Announcer> = Mutex::new(Announcer { queue: VecDeque::new(), running: false, muted: false });
+/// Letzte Ansage, für Rückbezüge in der nächsten Frage
+static ANNOUNCED: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+/// Laufende Fragen an Claude (die Antwort soll keine Ansage abschneiden und umgekehrt)
+static ASKING: AtomicUsize = AtomicUsize::new(0);
+
+const MAX_ANNOUNCE: usize = 20;
+/// Ältere Meldungen verfallen (z. B. nach dem Ruhezustand)
+const ANNOUNCE_STALE: Duration = Duration::from_secs(10 * 60);
+/// So lange muss es still sein; redet jemand ununterbrochen, kommt die Ansage spätestens nach `ANNOUNCE_WAIT`
+const ANNOUNCE_QUIET: Duration = Duration::from_secs(3);
+const ANNOUNCE_WAIT: Duration = Duration::from_secs(30);
+const MAX_ANNOUNCE_SENTENCE: usize = 200;
+
+/// Sitzung ist fertig oder hat eine Rückfrage: ansagen, sobald es passt. Was gesagt wird, entscheidet erst der
+/// Stand in diesem Moment – hat der Nutzer schon weitergemacht, entfällt die Ansage.
+#[tauri::command]
+pub fn assistant_announce(app: AppHandle, session: String, language: Option<String>, voice: Option<String>) {
+    let mut a = ANNOUNCER.lock().unwrap();
+    if a.muted {
+        return;
+    }
+    a.queue.retain(|(id, _)| *id != session);
+    a.queue.push_back((session, Instant::now()));
+    while a.queue.len() > MAX_ANNOUNCE {
+        a.queue.pop_front();
+    }
+    if !a.running {
+        let started = std::thread::Builder::new().name("ansage".into()).spawn(move || announce_loop(app, language, voice));
+        a.running = started.is_ok();
+    }
+}
+
+/// Keine Ansagen mehr, bis der Nutzer das Cockpit wieder anspricht.
+#[tauri::command]
+pub fn assistant_mute() {
+    let mut a = ANNOUNCER.lock().unwrap();
+    a.muted = true;
+    a.queue.clear();
+}
+
+fn unmute() {
+    ANNOUNCER.lock().unwrap().muted = false;
+}
+
+fn announce_loop(app: AppHandle, language: Option<String>, voice: Option<String>) {
+    let mut since = Instant::now();
+    let mut calm = 0;
+    loop {
+        std::thread::sleep(Duration::from_millis(500));
+        let busy = crate::voice::recording() || assistant_speaking() || ASKING.load(Ordering::Relaxed) > 0;
+        let talking = crate::voice::heard_speech(ANNOUNCE_QUIET) && since.elapsed() < ANNOUNCE_WAIT;
+        calm = if busy || talking { 0 } else { calm + 1 };
+        if calm < 3 {
+            continue; // 1,5 s Ruhe, damit nach einer Antwort erst das Fenster an der Reihe ist
+        }
+        let ids: Vec<String> = {
+            let mut a = ANNOUNCER.lock().unwrap();
+            if a.queue.is_empty() {
+                a.running = false;
+                return;
+            }
+            a.queue.drain(..).filter(|(_, t)| t.elapsed() < ANNOUNCE_STALE).map(|(id, _)| id).collect()
+        };
+        let text = announcement(&news(&app, &ids));
+        if !text.is_empty() {
+            *ANNOUNCED.lock().unwrap() = Some((text.clone(), Instant::now()));
+            let _ = app.emit_to(LABEL, "assistant-announced", &text);
+            let said = tauri::async_runtime::block_on(assistant_speak(app.clone(), text, language.clone(), voice.clone()));
+            if let Err(e) = said {
+                eprintln!("Ansage: {e}");
+            }
+        }
+        since = Instant::now();
+        calm = 0;
+    }
+}
+
+/// Neuigkeit einer Sitzung für die Ansage
+struct News {
+    title: String,
+    project: String,
+    /// Rückfrage: Fragetext (leer = Erlaubnis nötig); `None` = fertig
+    question: Option<String>,
+    reply: String,
+}
+
+fn news(app: &AppHandle, ids: &[String]) -> Vec<News> {
+    use crate::sessions::Status;
+    let state = app.state::<crate::AppState>();
+    let mut out = vec![];
+    for id in ids {
+        let Some((s, claude)) = state.sessions.meta(id) else { continue };
+        let question = match s.status {
+            Status::Waiting => None,
+            Status::NeedsInput => Some(s.questions.first().map(|q| q.question.clone()).unwrap_or_default()),
+            _ => continue, // arbeitet schon wieder oder beendet
+        };
+        let project =
+            state.store.lock().unwrap().nodes.iter().find(|n| n.id == s.project_id).map(|n| n.name.clone()).unwrap_or_default();
+        let reply = claude.as_deref().and_then(crate::remote::last_reply).unwrap_or_default();
+        out.push(News { title: s.title, project, question, reply });
+    }
+    out
+}
+
+/// Text der Ansage: eine Sitzung mit Kernaussage, mehrere zusammengefasst.
+fn announcement(news: &[News]) -> String {
+    let name = |n: &News| {
+        let title = short(&n.title, 80);
+        if n.project.is_empty() || n.title.to_lowercase().contains(&n.project.to_lowercase()) {
+            format!("„{title}“")
+        } else {
+            format!("„{title}“ in {}", n.project)
+        }
+    };
+    if let [n] = news {
+        return match n.question.as_deref() {
+            None => format!("{} ist fertig. {}", name(n), first_sentence(&n.reply)).trim().to_string(),
+            Some("") => format!("{} wartet auf deine Antwort oder Erlaubnis.", name(n)),
+            Some(q) => format!("{} hat eine Rückfrage: {}", name(n), short(q, MAX_ANNOUNCE_SENTENCE)),
+        };
+    }
+    let list = |question: bool| {
+        let v: Vec<String> = news.iter().filter(|n| n.question.is_some() == question).map(name).collect();
+        // Höchstens drei beim Namen nennen
+        let more = v.len().saturating_sub(3);
+        let mut v: Vec<String> = v.into_iter().take(3).collect();
+        if more > 0 {
+            v.push(format!("{more} weitere"));
+        }
+        match v.split_last() {
+            None => String::new(),
+            Some((last, [])) => last.clone(),
+            Some((last, rest)) => format!("{} und {last}", rest.join(", ")),
+        }
+    };
+    let (done, asking) = (list(false), list(true));
+    let mut out = vec![];
+    if !done.is_empty() {
+        out.push(format!("Fertig: {done}."));
+    }
+    if !asking.is_empty() {
+        out.push(format!("Auf dich warten: {asking}."));
+    }
+    out.join(" ")
+}
+
+/// Erster ganzer Satz einer Antwort (dort steht meist das Ergebnis), ohne Überschriften, Code, Tabellen und Listen.
+fn first_sentence(reply: &str) -> String {
+    const ABBREVIATIONS: &[&str] = &["bzw", "ca", "usw", "etc", "nr", "ggf", "evtl", "inkl", "vgl", "str", "dr"];
+    if reply.starts_with('…') {
+        return String::new(); // nur das Ende bekannt: Der erste Satz darin wäre irgendeiner aus der Mitte
+    }
+    let mut code = false;
+    for line in reply.lines().map(str::trim) {
+        if line.starts_with("```") {
+            code = !code;
+            continue;
+        }
+        if code || line.starts_with(['#', '|', '-', '*', '>']) && !line.starts_with("**") || !line.contains(char::is_whitespace) {
+            continue;
+        }
+        let line = speakable(line);
+        let end = line
+            .char_indices()
+            .filter(|(_, c)| matches!(c, '.' | '!' | '?' | ':'))
+            .map(|(i, c)| i + c.len_utf8())
+            // kein Satzende: „z. B.“, „am 3. Mai“, Dateiendungen
+            .find(|&e| {
+                let word = line[..e - 1].rsplit(char::is_whitespace).next().unwrap_or("");
+                (e == line.len() || line[e..].starts_with(' ')) && word.chars().count() > 1
+                    && !word.chars().all(|c| c.is_ascii_digit())
+                    && !ABBREVIATIONS.contains(&word.to_lowercase().as_str())
+            })
+            .unwrap_or(line.len());
+        let s = line[..end].trim_end_matches(':');
+        if s.chars().count() < 12 {
+            continue; // „Erledigt.“ sagt nichts Neues
+        }
+        return short(s, MAX_ANNOUNCE_SENTENCE);
+    }
+    String::new()
+}
+
 /// Eine Stimme des Systems für die Auswahl in den Einstellungen.
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -1142,6 +1355,36 @@ mod tests {
     }
 
     #[test]
+    fn ansagen() {
+        let n = |title: &str, question: Option<&str>, reply: &str| News {
+            title: title.into(),
+            project: "Webshop".into(),
+            question: question.map(String::from),
+            reply: reply.into(),
+        };
+        let done = n("Login", None, "## Ergebnis\n\n**Der Fehler** ist in `login.ts` behoben. Tests laufen.");
+        assert_eq!(announcement(&[done]), "„Login“ in Webshop ist fertig. Der Fehler ist in login.ts behoben.");
+        assert_eq!(announcement(&[n("Webshop Sitzung 1", None, "")]), "„Webshop Sitzung 1“ ist fertig.");
+        assert_eq!(announcement(&[n("Versand", Some("Welcher Preis?"), "")]), "„Versand“ in Webshop hat eine Rückfrage: Welcher Preis?");
+        assert!(announcement(&[n("Versand", Some(""), "")]).contains("Erlaubnis"));
+        let many = [n("A", None, "x"), n("B", None, "x"), n("C", Some("?"), "")];
+        assert_eq!(announcement(&many), "Fertig: „A“ in Webshop und „B“ in Webshop. Auf dich warten: „C“ in Webshop.");
+        let five: Vec<News> = ["A", "B", "C", "D", "E"].iter().map(|t| n(t, None, "")).collect();
+        assert!(announcement(&five).ends_with("„C“ in Webshop und 2 weitere."));
+        assert_eq!(announcement(&[]), "");
+    }
+
+    #[test]
+    fn erster_satz() {
+        assert_eq!(first_sentence("Fertig.\n\nDie Suche zeigt z. B. am 3. Mai ca. alles an. Mehr."), "Die Suche zeigt z. B. am 3. Mai ca. alles an.");
+        assert_eq!(first_sentence("```\nlet a = 1;\n```\n- Punkt eins\n| a | b |\nDas ist behoben: Details"), "Das ist behoben");
+        assert_eq!(first_sentence("Ganz ohne Satzzeichen am Ende"), "Ganz ohne Satzzeichen am Ende");
+        assert_eq!(first_sentence("…abgeschnittener Anfang der Antwort. Rest\nNoch eine Zeile darunter."), "");
+        assert!(first_sentence(&"wort ".repeat(200)).chars().count() <= MAX_ANNOUNCE_SENTENCE + 1);
+        assert_eq!(first_sentence(""), "");
+    }
+
+    #[test]
     fn lagebild_knapp() {
         let l = lagebild(&beispiel(), 1000 + 300);
         // Rückfrage zuerst, mit nummerierten Möglichkeiten und IDs
@@ -1246,7 +1489,7 @@ mod tests {
         ];
         for (said, gemeint, typ) in faelle {
             let t = Instant::now();
-            let out = crate::archive::run_claude(&home, &args, &build_prompt(&lage, "", None, said), TIMEOUT).unwrap();
+            let out = crate::archive::run_claude(&home, &args, &build_prompt(&lage, "", None, said, false), TIMEOUT).unwrap();
             let r = parse_reply(&out);
             let checked: Vec<_> = r.actions.iter().map(|a| proposal_action(&snap, a)).collect();
             println!("{said} → {r:?} → {checked:?} ({:.1} s)", t.elapsed().as_secs_f32());
@@ -1256,7 +1499,7 @@ mod tests {
         }
         // Bestätigung eines offenen Vorschlags
         let pending = "- Rückfrage in „Versand“ beantworten: 9,90 €";
-        let out = crate::archive::run_claude(&home, &args, &build_prompt(&lage, "", Some(pending), "Ja, passt so."), TIMEOUT).unwrap();
+        let out = crate::archive::run_claude(&home, &args, &build_prompt(&lage, "", Some(pending), "Ja, passt so.", true), TIMEOUT).unwrap();
         let r = parse_reply(&out);
         println!("Ja, passt so. → {r:?}");
         assert!(r.confirm && r.actions.is_empty());

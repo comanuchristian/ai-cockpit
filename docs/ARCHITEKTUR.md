@@ -468,6 +468,18 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   `assistant-wake-changed`). `voice::window_closed` verwirft die Aufnahme eines geschlossenen Fensters (sonst bliebe der
   Zuhörer pausiert), `voice::shutdown` gibt das Modell beim Beenden frei. Tests: `rufname` und ignoriert
   `rufname_echt` (WAV → Segmenter → Whisper → Treffer), `warteschlange_echt`, `mikrofon_echt`.
+  Scheitert das Einschalten (offline, Sprachmodell fehlt), versucht es das Hauptfenster jede Minute wieder.
+- **Namenspflicht:** Ist `assistantWake` an, startet das Fenster nie von selbst eine Aufnahme (kein Nachhören, auch
+  nicht nach „Soll ich …?“). `assistant_ask(called)`: gezielt angesprochen (Rufname, Kürzel, getippt) → der Prompt
+  sagt Claude, dass es gemeint ist; `false` nur für Nachhören im Gesprächsmodus.
+- **Ansagen (`assistantAnnounce`, ohne eigene Wahl wie `assistantWake`):** `notify.ts` (nur Hauptfenster) meldet
+  fertige Sitzungen und Rückfragen an `assistant_announce` (sichtbare Sitzung nur nach ≥ 30 s Arbeit). Der Kern sammelt
+  sie (höchstens 20, verfallen nach 10 min); der Thread „ansage“ läuft nur, solange etwas ansteht, und wartet auf 1,5 s
+  Ruhe: keine Aufnahme, kein Vorlesen, keine laufende Frage, 3 s keine Sprache am Mikrofon (`voice::heard_speech`,
+  höchstens 30 s). Erst dann liest er den Stand (arbeitet die Sitzung wieder, entfällt sie) und baut den Text
+  (`announcement`, erster Satz der Antwort per `first_sentence`, ohne Claude-Aufruf). Ein offenes Fenster zeigt ihn
+  (Ereignis `assistant-announced`), die nächste Frage bekommt ihn mit ins Lagebild (`ANNOUNCED`). `assistant_mute`
+  (bei „Pause“/„sei still“) verwirft Ansagen, bis der Rufname oder eine Frage kommt.
 - **Vorlesen** (`assistant_speak`/`assistant_speaking`/`assistant_stop_speaking`): ein Prozess zur Zeit, Text über
   die Standardeingabe (Markdown-Zeichen entfernt, ≤ 3000 Zeichen). macOS `/usr/bin/say -v <Stimme>`, Stimme aus
   `say -v ?` passend zur Sprache der Spracheingabe (Premium/Erweitert vor „Anna“ vor der ersten), oder die in den
@@ -696,6 +708,7 @@ Handy (App/Web-App)  ─ POST /api/inbox ─▶  Relay (relay.comanu.de)  ◀─
 | `drives-changed` | Externes Laufwerk kam/ging, oder Projekte gespeichert (Ordner können extern geworden sein) |
 | `focus-session` / `show-overview` | Klick im Menüleisten-Menü |
 | `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |
+| `assistant-announced` | Ansage beginnt (Text), offenes Assistent-Fenster zeigt sie |
 | `assistant-toggle` | Kürzel gedrückt, Assistent-Fenster offen: zuhören / Aufnahme beenden / Vorlesen unterbrechen |
 | `voice-download` | Spracheingabe: Fortschritt beim Laden eines Modells (`{ model, done, total }`) |
 

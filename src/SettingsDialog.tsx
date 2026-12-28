@@ -140,10 +140,12 @@ export function SettingsDialog({
           <label className="check">
             <input
               type="checkbox"
-              checked={settings.assistantConversation}
+              checked={settings.assistantConversation && !settings.assistantWake}
+              disabled={settings.assistantWake}
               onChange={(e) => updateSettings({ assistantConversation: e.target.checked })}
             />
             Gesprächsmodus: nach jeder gesprochenen Antwort noch kurz weiter zuhören („Pause“ schaltet stumm)
+            {settings.assistantWake && " – aus, solange Freihändig an ist"}
           </label>
           <label className="check">
             <input
@@ -151,9 +153,17 @@ export function SettingsDialog({
               checked={settings.assistantWake}
               onChange={(e) => updateSettings({ assistantWake: e.target.checked })}
             />
-            Freihändig: auf den Rufname hören – Mikrofon bleibt an, erkannt wird nur auf diesem Rechner
+            Freihändig: Solange das Cockpit offen ist, auf den Rufname hören – Mikrofon bleibt an, erkannt wird nur auf diesem Rechner
           </label>
           {settings.assistantWake && <WakeSettings name={settings.assistantWakeName} />}
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={settings.assistantAnnounce}
+              onChange={(e) => updateSettings({ assistantAnnounce: e.target.checked })}
+            />
+            Ansagen: sagt laut Bescheid, wenn eine Sitzung fertig ist oder eine Rückfrage hat („sei still“ stoppt sie)
+          </label>
           <label className="check">
             Modell
             <select value={settings.assistantModel} onChange={(e) => updateSettings({ assistantModel: e.target.value })}>
@@ -277,8 +287,8 @@ function WakeSettings({ name }: { name: string }) {
         <input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
       </label>
       <p className="hint">
-        „{name}, was ist gerade los?“ öffnet den Assistenten mit der Frage. Sätze ohne den Rufnamen am Anfang werden
-        sofort verworfen. Solange er lauscht, steht 🎙 in der Menüleiste.{" "}
+        „{name}, was ist gerade los?“ öffnet den Assistenten mit der Frage. Jeder Satz an ihn beginnt mit dem Rufnamen,
+        auch Nachfragen und „{name}, ja“; alles andere wird sofort verworfen. Solange er lauscht, steht 🎙 in der Menüleiste.{" "}
         {state?.on ? <b>Lauscht gerade.</b> : state?.error ? <b>Hört gerade nicht: {state.error}</b> : "Startet …"}
       </p>
     </>

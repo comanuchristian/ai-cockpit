@@ -423,6 +423,8 @@ pub fn run() {
             assistant::assistant_wake_state,
             assistant::assistant_take_heard,
             assistant::assistant_speak,
+            assistant::assistant_announce,
+            assistant::assistant_mute,
             assistant::assistant_speaking,
             assistant::assistant_stop_speaking,
             assistant::assistant_voices,

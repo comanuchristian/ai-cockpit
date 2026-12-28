@@ -1213,7 +1213,7 @@ fn project_path(nodes: &[crate::store::Node], id: &str) -> String {
 static REPLIES: Mutex<Option<HashMap<String, (PathBuf, u64, Option<String>)>>> = Mutex::new(None);
 
 /// Letzte Textantwort von Claude aus der Verlaufsdatei (nur das Ende der Datei wird gelesen).
-fn last_reply(claude_id: &str) -> Option<String> {
+pub(crate) fn last_reply(claude_id: &str) -> Option<String> {
     let cached = REPLIES.lock().unwrap().as_ref().and_then(|m| m.get(claude_id).cloned());
     let path = match &cached {
         Some((p, _, _)) if p.is_file() => p.clone(),
