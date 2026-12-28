@@ -113,7 +113,21 @@ export default function App() {
     if (windowSessionId) return;
     if (!settings.assistantWake && !wakeTouched) return; // beim Start nichts tun, wenn aus
     wakeTouched = true;
-    api.assistantWake(settings.assistantWake, settings.assistantWakeName, voiceModel(), voiceLanguage()).catch(() => {});
+    // Klappt das Einschalten nicht (offline, Sprachmodell noch nicht geladen), jede Minute wieder versuchen
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let gone = false;
+    const start = () =>
+      api
+        .assistantWake(settings.assistantWake, settings.assistantWakeName, voiceModel(), voiceLanguage())
+        .then((r) => {
+          if (!gone && settings.assistantWake && r.error) timer = setTimeout(start, 60_000);
+        })
+        .catch(() => {});
+    start();
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
   }, [settings.assistantWake, settings.assistantWakeName]);
   // Popup „Neu in Version X“: einmalig nach einem Update, nur im Hauptfenster
   const [whatsNew, setWhatsNew] = useState<WhatsNewRelease[] | null>(null);

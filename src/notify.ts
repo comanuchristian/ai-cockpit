@@ -4,16 +4,24 @@
  * - fertig (Claude hat gearbeitet und wartet jetzt auf dich)
  *
  * Keine Mitteilung, wenn du genau diese Sitzung gerade vor dir hast.
+ *
+ * Zusätzlich sagt der Sprachassistent Bescheid (Einstellung `assistantAnnounce`, Kern: assistant.rs). Das auch bei
+ * der sichtbaren Sitzung, wenn Claude länger gearbeitet hat – dann schaut man meist nicht mehr hin.
  */
 import {
   isPermissionGranted,
   requestPermission,
   sendNotification,
 } from "@tauri-apps/plugin-notification";
-import { SessionInfo, Status } from "./api";
+import { api, SessionInfo, Status } from "./api";
 import { getSettings } from "./theme";
+import { voiceLanguage } from "./voice";
 
 const lastStatus = new Map<string, Status>();
+/** Seit wann eine Sitzung arbeitet (nur solange sie es tut) */
+const workingSince = new Map<string, number>();
+/** So lange muss Claude gearbeitet haben, damit auch die sichtbare Sitzung angesagt wird */
+const LONG_WORK_MS = 30_000;
 let allowed: boolean | null = null;
 
 async function ensurePermission(): Promise<boolean> {
@@ -39,9 +47,17 @@ export function onStatusChange(s: SessionInfo, viewing: string | null) {
   const prev = lastStatus.get(s.id);
   lastStatus.set(s.id, s.status);
   if (prev === s.status) return;
-  if (viewing === s.id && document.hasFocus()) return;
+  const worked = Date.now() - (workingSince.get(s.id) ?? Date.now());
+  if (s.status === "working") workingSince.set(s.id, Date.now());
+  else workingSince.delete(s.id);
 
   const settings = getSettings();
+  const inView = viewing === s.id && document.hasFocus();
+  const news = s.status === "needs_input" || (s.status === "waiting" && prev === "working");
+  if (news && settings.assistantAnnounce && !s.temporary && (!inView || worked >= LONG_WORK_MS))
+    api.assistantAnnounce(s.id, voiceLanguage(), settings.assistantVoice).catch(() => {});
+  if (inView) return;
+
   let title: string | null = null;
   if (s.status === "needs_input" && settings.notifyQuestion) title = `Rückfrage: ${s.title}`;
   else if (s.status === "waiting" && prev === "working" && settings.notifyDone) title = `Fertig: ${s.title}`;

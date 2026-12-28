@@ -369,6 +369,11 @@ pub fn listener_running() -> bool {
     imp::listener_running()
 }
 
+/// Hat der Zuhörer in den letzten `within` Sprache gehört (jemand redet gerade)?
+pub fn heard_speech(within: std::time::Duration) -> bool {
+    imp::heard_speech(within)
+}
+
 /// Läuft gerade eine Aufnahme (Spracheingabe/Assistent)?
 pub fn recording() -> bool {
     imp::is_recording()
@@ -607,6 +612,12 @@ mod imp {
         handle: std::thread::JoinHandle<()>,
     }
     static LISTENER: Mutex<Option<Listener>> = Mutex::new(None);
+    /// Zuletzt Sprache gehört (Ansagen warten so lange)
+    static LAST_SPEECH: Mutex<Option<Instant>> = Mutex::new(None);
+
+    pub fn heard_speech(within: Duration) -> bool {
+        LAST_SPEECH.lock().unwrap().is_some_and(|t| t.elapsed() < within)
+    }
 
     /// Längstes Sprachstück und Vorlauf vor dem Sprachbeginn
     const SEG_MAX_S: usize = 15;
@@ -887,6 +898,9 @@ mod imp {
             let was = seg.in_speech;
             let piece = seg.push(&super::resample(&chunk, m.rate, 16_000), &mut ctx);
             queue.talking.store(seg.in_speech, Ordering::Relaxed);
+            if seg.in_speech {
+                *LAST_SPEECH.lock().unwrap() = Some(Instant::now());
+            }
             if seg.in_speech && !was {
                 queue.update(|s| s.warm = true);
             }
@@ -1129,6 +1143,9 @@ mod imp {
         Err(MISSING.into())
     }
     pub fn shutdown() {}
+    pub fn heard_speech(_: std::time::Duration) -> bool {
+        false
+    }
     pub fn listener_stop() {}
     pub fn listener_running() -> bool {
         false

@@ -41,6 +41,8 @@ export interface Settings {
   assistantWake: boolean;
   /** Rufname, mit dem eine Frage beginnt („Cockpit, …“) */
   assistantWakeName: string;
+  /** Cockpit sagt von sich aus Bescheid (Sitzung fertig, Rückfrage). Ohne eigene Wahl wie `assistantWake` */
+  assistantAnnounce: boolean;
 }
 
 const CACHE_KEY = "ai-cockpit.settings";
@@ -58,6 +60,7 @@ function normalize(raw: unknown): Settings {
     assistantSpeak: r.assistantSpeak !== false,
     assistantConversation: r.assistantConversation !== false,
     assistantWake: r.assistantWake === true,
+    assistantAnnounce: typeof r.assistantAnnounce === "boolean" ? r.assistantAnnounce : r.assistantWake === true,
     assistantWakeName: typeof r.assistantWakeName === "string" && r.assistantWakeName.trim() ? r.assistantWakeName.slice(0, 30) : "Cockpit",
     assistantVoice: typeof r.assistantVoice === "string" ? r.assistantVoice.slice(0, 100) : "",
     assistantModel: ["haiku", "sonnet", "opus"].includes(r.assistantModel as string) ? (r.assistantModel as string) : "haiku",

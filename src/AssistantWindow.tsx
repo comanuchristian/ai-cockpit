@@ -9,6 +9,8 @@
  * Knopf). Ob gesprochen wird, entscheidet der VAD im Kern (Silero, `voice_speech`) – Tippen, Musik oder Lüfter
  * halten die Aufnahme nicht offen und lösen keine Anfrage aus; ohne VAD die Lautstärke. „Pause“ schaltet stumm,
  * „Danke, das war's“ beendet. Überhörtes hält das Gespräch höchstens zweimal am Laufen.
+ * Stufe 4, freihändig (`assistantWake`): Jede Anrede beginnt mit dem Rufname. Dann hört das Fenster nie von selbst
+ * weiter zu (auch nicht nach „Soll ich …?“ – „Cockpit, ja“); Gesprächsmodus wirkt nur ohne Freihändig.
  */
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
@@ -87,8 +89,15 @@ export function AssistantWindow() {
   entriesRef.current = entries;
   /** Nach dem Vorlesen einmal von selbst zuhören (Gesprächsmodus oder Antwort auf „Soll ich …?“) */
   const listenAfter = useRef(false);
-  const conversationRef = useRef(settings.assistantConversation);
-  conversationRef.current = settings.assistantConversation;
+  /** Freihändig: nur mit Rufname, nie von selbst weiter zuhören */
+  const nameOnly = settings.assistantWake;
+  const nameOnlyRef = useRef(nameOnly);
+  nameOnlyRef.current = nameOnly;
+  const conversation = settings.assistantConversation && !nameOnly;
+  const conversationRef = useRef(conversation);
+  conversationRef.current = conversation;
+  /** Die letzte Aufnahme begann von selbst: Der Satz kann auch an andere gehen */
+  const overhearing = useRef(false);
   /** Laufende Aufnahme wurde von selbst gestartet (Gesprächsmodus): endet still, wenn nichts kommt */
   const followUpRef = useRef(false);
   const [followUp, setFollowUp] = useState(false);
@@ -167,7 +176,13 @@ export function AssistantWindow() {
     // Stummschalten / Ende: sofort, ohne Claude und ohne weiter zuhören (beim Telefonieren nichts vorlesen)
     if (isPause(text)) {
       listenAfter.current = false;
-      add("cockpit", `Okay, ich höre nicht mehr zu. ${ASSISTANT_SHORTCUT} holt mich zurück.`);
+      api.assistantMute().catch(() => {});
+      add(
+        "cockpit",
+        nameOnlyRef.current
+          ? `Okay, ich bin still und sage nichts mehr an, bis du mich wieder rufst („${settingsRef.current.assistantWakeName}, …“).`
+          : `Okay, ich höre nicht mehr zu. ${ASSISTANT_SHORTCUT} holt mich zurück.`,
+      );
       return;
     }
     if (isEnd(text)) {
@@ -177,7 +192,7 @@ export function AssistantWindow() {
     thinkingRef.current = true;
     setThinking(true);
     try {
-      const r = await api.assistantAsk(text, settingsRef.current.assistantModel);
+      const r = await api.assistantAsk(text, settingsRef.current.assistantModel, !viaVoice || !overhearing.current);
       if (!r.addressed) {
         // Nicht ans Cockpit gerichtet: Satz blass als „überhört“ zeigen; ein offener Vorschlag bleibt
         setEntries((e) => e.map((x) => (x.id === youId ? { ...x, kind: "overheard" } : x)));
@@ -198,7 +213,7 @@ export function AssistantWindow() {
       }
       for (const why of r.rejected) add("error", `Nicht vorgeschlagen: ${why}`);
       // Erst die Frage („Soll ich …?“), darunter die Karte mit dem, was passieren würde
-      if (r.answer) say(r.answer, viaVoice && (conversationRef.current || !!r.proposal));
+      if (r.answer) say(r.answer, viaVoice && !nameOnlyRef.current && (conversationRef.current || !!r.proposal));
       if (r.proposal) add("proposal", "", { pid: r.proposal.id, items: r.proposal.items, state: "open" });
     } catch (e) {
       add("error", String(e));
@@ -232,7 +247,8 @@ export function AssistantWindow() {
       if (ok) (vadOnce ??= api.voiceVad().catch(() => false)).then(setVad);
       if (startListening && ok && !autoStarted) {
         autoStarted = true;
-        dRef.current.toggle();
+        // Eine laufende Ansage sonst mit aufgenommen
+        api.assistantStopSpeaking().catch(() => {}).then(() => dRef.current.toggle());
       }
       else inputRef.current?.focus();
     });
@@ -254,6 +270,7 @@ export function AssistantWindow() {
     setSpeaking(false);
     listenAfter.current = false;
     overheardStreak.current = 0;
+    overhearing.current = false;
     followUpRef.current = false;
     setFollowUp(false);
     dict.toggle();
@@ -268,6 +285,7 @@ export function AssistantWindow() {
     const dict = dRef.current;
     if (!dict.available || dict.phase !== "idle" || thinkingRef.current) return;
     followUpRef.current = true;
+    overhearing.current = true;
     setFollowUp(true);
     dict.toggle();
   };
@@ -281,6 +299,7 @@ export function AssistantWindow() {
         .assistantTakeHeard()
         .then((t) => {
           if (!t) return;
+          overhearing.current = false;
           if (thinkingRef.current) {
             waiting.current = t;
             return;
@@ -294,6 +313,19 @@ export function AssistantWindow() {
         .catch(() => {});
     take();
     const un = listen("assistant-heard", take);
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
+  // Das Cockpit meldet sich von selbst (Sitzung fertig, Rückfrage): auch hier zeigen, ■/Esc beendet die Ansage
+  useEffect(() => {
+    const un = listen<string>("assistant-announced", (e) => {
+      add("cockpit", e.payload);
+      listenAfter.current = false;
+      // Der Kern startet die Stimme erst gleich nach dem Ereignis
+      setTimeout(() => setSpeaking(true), 500);
+    });
     return () => {
       un.then((f) => f());
     };
@@ -441,7 +473,7 @@ export function AssistantWindow() {
             ? { cls: "busy", label: "Denkt nach …" }
             : speaking
               ? { cls: "speaking", label: "Spricht" }
-              : { cls: "", label: voice === false ? "Bereit (tippen)" : "Bereit" };
+              : { cls: "", label: voice === false ? "Bereit (tippen)" : nameOnly ? `Bereit – sag „${settings.assistantWakeName}, …“` : "Bereit" };
   const lvl = Math.min(1, Math.sqrt(d.level) * 4);
 
   return (
@@ -468,18 +500,20 @@ export function AssistantWindow() {
             <Icon name="stop" />
           </button>
         )}
-        <button
-          className={`icon-btn${settings.assistantConversation ? " on" : ""}`}
-          onClick={() => updateSettings({ assistantConversation: !settings.assistantConversation })}
-          aria-pressed={settings.assistantConversation}
-          title={
-            settings.assistantConversation
-              ? "Gesprächsmodus an: hört nach jeder Antwort weiter zu (Klick: aus)"
-              : "Gesprächsmodus aus: nach jeder Antwort wieder per Kürzel (Klick: an)"
-          }
-        >
-          <Icon name="chat" />
-        </button>
+        {!nameOnly && (
+          <button
+            className={`icon-btn${settings.assistantConversation ? " on" : ""}`}
+            onClick={() => updateSettings({ assistantConversation: !settings.assistantConversation })}
+            aria-pressed={settings.assistantConversation}
+            title={
+              settings.assistantConversation
+                ? "Gesprächsmodus an: hört nach jeder Antwort weiter zu (Klick: aus)"
+                : "Gesprächsmodus aus: nach jeder Antwort wieder per Kürzel (Klick: an)"
+            }
+          >
+            <Icon name="chat" />
+          </button>
+        )}
         <button className="icon-btn" onClick={reset} title="Neues Gespräch">
           <Icon name="restart" />
         </button>
@@ -495,8 +529,17 @@ export function AssistantWindow() {
             Login-Fehler gemacht?“
             <br />
             <br />
-            Im Gesprächsmodus (Sprechblase oben) hört er nach jeder Antwort noch kurz weiter – Nachfragen gehen ohne
-            Knopf. „Pause“ schaltet stumm, „Danke, das war's“ beendet.
+            {nameOnly ? (
+              <>
+                Beginne jeden Satz mit „{settings.assistantWakeName}“, auch Nachfragen und „{settings.assistantWakeName}, ja“. Alles
+                andere ignoriert er. „{settings.assistantWakeName}, sei still“ stoppt die Ansagen, bis du ihn wieder rufst.
+              </>
+            ) : (
+              <>
+                Im Gesprächsmodus (Sprechblase oben) hört er nach jeder Antwort noch kurz weiter – Nachfragen gehen ohne
+                Knopf. „Pause“ schaltet stumm, „Danke, das war's“ beendet.
+              </>
+            )}
             <br />
             <br />
             Er kann auch etwas tun: „Leg im Webshop eine Aufgabe an …“, „Nimm bei der Rückfrage die erste Möglichkeit“,
@@ -518,7 +561,7 @@ export function AssistantWindow() {
                   <button onClick={() => dismiss(e.pid!)} disabled={thinking}>
                     Nein
                   </button>
-                  <span className="muted small">oder „Ja“ sagen</span>
+                  <span className="muted small">oder „{nameOnly ? `${settings.assistantWakeName}, ja` : "Ja"}“ sagen</span>
                 </div>
               )}
               {e.state === "busy" && <span className="muted small"><span className="spinner" /> Führe aus …</span>}

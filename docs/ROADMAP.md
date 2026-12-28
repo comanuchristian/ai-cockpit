@@ -575,6 +575,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    ca. 0,6 s, auch für die Spracheingabe). **Offen:** mit echtem Mikrofon im Raum
    (Headset-Wechsel, Ruhezustand), Windows; ähnlich Klingendes („Copilot“, „Komm mit“) kann wecken;
    „Hey Cockpit“ bei starkem Rauschen wird noch verfehlt („Helikopter“); Release-Build (universal) mit Metal bauen.
+   **Immer ansprechbar, nur mit Namen, meldet sich selbst (28.12.):** Mit Freihändig beginnt jede Anrede mit dem
+   Rufname; das Nachhören ohne Namen entfällt (es schickte auch Gespräche im Raum an Claude). Ansagen: sagt laut
+   Bescheid, wenn eine Sitzung fertig ist oder eine Rückfrage hat, sobald niemand redet; „Cockpit, sei still“ stoppt
+   sie. Entscheidung: Kernaussage = erster Satz der Antwort, ohne eigenen Claude-Aufruf (kostet kein Kontingent).
+   Geprüft: `cargo test` (Ansagetext, erster Satz), `tsc`, `vite build`. **Offen:** in der echten App anhören
+   (Zeitpunkt, Länge, Häufigkeit); während des Vorlesens hört er weiter nicht auf den Namen.
    **Stimme wählbar (21.12.):** Einstellungen → Assistent → Stimme: installierte Systemstimmen (Premium/Erweitert
    zuerst), „Probe hören“, „Systemeinstellungen öffnen“ zum Laden kostenloser Premium-Stimmen (z. B. Anna (Premium)),
    Liste wird beim Zurückkehren neu gelesen. Gewählte, aber fehlende Stimme → automatisch. Geprüft: `cargo test`

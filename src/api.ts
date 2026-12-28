@@ -382,7 +382,14 @@ export const api = {
   /** Während der Aufnahme: wird gerade gesprochen? null = kein VAD (dann Lautstärke) */
   voiceSpeech: () => invoke<boolean | null>("voice_speech"),
   openAssistant: (listen?: boolean) => invoke<void>("open_assistant", { listen }),
-  assistantAsk: (text: string, model?: string) => invoke<AssistantReply>("assistant_ask", { text, model }),
+  /** called: gezielt angesprochen (Rufname, Kürzel, getippt), nicht nur im Gesprächsmodus mitgehört */
+  assistantAsk: (text: string, model?: string, called = false) =>
+    invoke<AssistantReply>("assistant_ask", { text, model, called }),
+  /** Sitzung fertig / Rückfrage: ansagen, sobald niemand redet */
+  assistantAnnounce: (session: string, language?: string, voice?: string) =>
+    invoke<void>("assistant_announce", { session, language, voice }),
+  /** Keine Ansagen, bis der Nutzer das Cockpit wieder anspricht */
+  assistantMute: () => invoke<void>("assistant_mute"),
   assistantReset: () => invoke<void>("assistant_reset"),
   assistantConfirm: (id: number) => invoke<AssistantOutcome[]>("assistant_confirm", { id }),
   assistantDismiss: () => invoke<void>("assistant_dismiss"),
