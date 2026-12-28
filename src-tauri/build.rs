@@ -20,5 +20,27 @@ fn main() {
         println!("cargo:rerun-if-changed={}", root.join(f).display());
     }
 
+    link_clang_runtime();
     tauri_build::build()
+}
+
+/// Metal in whisper.cpp prüft die macOS-Version (`@available`) und braucht dafür `__isPlatformVersionAtLeast` aus
+/// der Laufzeitbibliothek von Apples Compiler. Rust bindet sie nicht ein (`-nodefaultlibs`), der Release-Build
+/// scheitert dann beim Linken. Der Debug-Build fällt nicht auf – deshalb nach Änderungen hier `app:build` testen.
+fn link_clang_runtime() {
+    let var = |k: &str| std::env::var(k).unwrap_or_default();
+    if var("CARGO_CFG_TARGET_OS") != "macos" || var("CARGO_CFG_TARGET_ARCH") != "aarch64" || var("CARGO_FEATURE_VOICE").is_empty() {
+        return;
+    }
+    let dir = std::process::Command::new("xcrun")
+        .args(["clang", "--print-runtime-dir"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let lib = std::path::Path::new(&dir).join("libclang_rt.osx.a");
+    if lib.is_file() {
+        println!("cargo:rustc-link-arg={}", lib.display());
+    } else {
+        println!("cargo:warning=libclang_rt.osx.a nicht gefunden ({}) – das Linken mit Metal kann scheitern", lib.display());
+    }
 }

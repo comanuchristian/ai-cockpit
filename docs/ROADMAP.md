@@ -581,6 +581,9 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    sie. Entscheidung: Kernaussage = erster Satz der Antwort, ohne eigenen Claude-Aufruf (kostet kein Kontingent).
    Geprüft: `cargo test` (Ansagetext, erster Satz), `tsc`, `vite build`. **Offen:** in der echten App anhören
    (Zeitpunkt, Länge, Häufigkeit); während des Vorlesens hört er weiter nicht auf den Namen.
+   **Fix Release-Build mit Metal (28.12.):** `app:build` (und damit der Update-Knopf) scheiterte beim Linken
+   (`___isPlatformVersionAtLeast` fehlt); `build.rs` bindet jetzt Apples `libclang_rt.osx.a` ein. Geprüft: `app:build`
+   auf Apple Silicon. **Offen:** Universal-Build (`scripts/release.sh`).
    **Stimme wählbar (21.12.):** Einstellungen → Assistent → Stimme: installierte Systemstimmen (Premium/Erweitert
    zuerst), „Probe hören“, „Systemeinstellungen öffnen“ zum Laden kostenloser Premium-Stimmen (z. B. Anna (Premium)),
    Liste wird beim Zurückkehren neu gelesen. Gewählte, aber fehlende Stimme → automatisch. Geprüft: `cargo test`
