@@ -29,6 +29,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, begrenzter Verlauf, Status aus Claude-Hooks, Fortsetzen nach Neustart |
 | `src-tauri/src/voice.rs`, `src/voice.tsx`, `src/VoiceSettings.tsx` | Spracheingabe: Mikrofon (cpal), Whisper (whisper-rs), Modelle laden; Knopf/Ablauf; Einstellungen |
 | `src-tauri/src/assistant.rs`, `src/AssistantWindow.tsx` | Sprachassistent: schwebendes Fenster, globales Kürzel, Lagebild → `claude -p`, Vorlesen |
+| `src-tauri/src/assistant_settings.rs` | Einstellungen per Sprachassistent ändern (Liste, Prüfung, Eintragen) |
 | `scripts/tauri-voice.mjs` | `app:dev`/`app:build`: schaltet das Feature `voice` ein, wenn cmake vorhanden ist |
 | `src-tauri/src/archive.rs` | Archiv-Einträge, Fälligkeit, `ask_claude` (Claude im Hintergrund), Prompts |
 | `src-tauri/src/paste.rs` | Bild aus der Zwischenablage als Temp-Datei ablegen (`<temp>/ai-cockpit-bilder/`, älter als 1 Tag wird gelöscht); `TerminalView` fängt das `paste`-Ereignis vor xterm ab und fügt den Pfad ein. Außerdem Aufgabenbilder: `save_task_image` legt dauerhaft in `<Datenordner>/task-images/` ab, `task_image_data` liefert die Vorschau (nur aus diesem Ordner), `cleanup_task_images` löscht Bilder, die keine Beschreibung mehr als `[Bild: …]` enthält (aufgerufen von `tasks.rs` bei Anlegen/Ändern/Löschen) |
@@ -507,7 +508,17 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   Stimmen nur mit Lizenz CC0 (Thorsten high/medium, Ramona, Kerstin). Lizenzen: sherpa-onnx Apache-2.0, enthält
   espeak-ng (GPL-3) – wird zur Laufzeit geladen, nicht mit der App verteilt. Echttest:
   `PIPER_TEST=<Ordner mit engine.tar.bz2, thorsten-medium.tar.bz2> cargo test piper_echt -- --ignored`.
-- **Einstellungen** (`settings.json`): `assistantShortcut`, `assistantSpeak`, `assistantVoice`, `assistantModel`.
+- **Einstellungen** (`settings.json`): `assistantShortcut`, `assistantSpeak`, `assistantVoice`, `assistantModel`,
+  `assistantConversation`, `assistantWake`, `assistantWakeName`, `assistantAnnounce`.
+- **Einstellungen per Sprache** (`assistant_settings.rs`, Aktion `einstellung` mit `name`/`wert`): Die Liste `SETTINGS`
+  legt fest, was änderbar ist (Schlüssel wie in `theme.ts`, Farbschemata wie in `themes.ts`; Tests vergleichen beide –
+  neues Schema auch in `THEMES` ergänzen). `overview` gibt Claude Stand und mögliche Werte, `parse` prüft den Vorschlag.
+  Sind alle Aktionen einer Antwort harmlose Einstellungen (`immediate`), werden sie sofort ausgeführt und stehen in
+  `done` (`confirmed: false`), sonst wird alles ein Vorschlag. `Change::confirm`: Freihändig einschalten, Rufname.
+  Gespeichert wird über `update_settings` (`lib.rs`, auch für `save_settings`): ändert unter der Sperre nur die eine
+  Einstellung und meldet `settings-changed`. Nicht über `remote::perform`, das Handy kann also nichts umstellen.
+  Der alte Wert kommt ins Gedächtnis (für „mach das rückgängig“). Einstellungen im localStorage (Sprache und Modell
+  der Spracheingabe) kennt der Kern nicht, deshalb nur im Dialog.
 
 ## Modell und Modus beim Start
 

@@ -143,6 +143,13 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   der Frage von selbst kurz zu. Willst du etwas ändern („nein, starte sie noch nicht“), sag es einfach – dann kommt
   ein neuer Vorschlag. Ein Vorschlag gilt nur für deine nächste Antwort und höchstens drei Minuten. Ist unklar, was
   gemeint ist (welches Projekt?), fragt er nach.
+  **Einstellungen ändern:** „Mach das Cockpit dunkel“, „Nimm das Farbschema Nord“, „Keine Mitteilung mehr, wenn etwas
+  fertig ist“, „Lies nicht mehr vor“, „Nimm die Stimme Thorsten“, „Schalte die Ansagen ein“. Das gilt sofort, ohne
+  Rückfrage; im Fenster steht der neue und der vorherige Wert, „Mach das rückgängig“ stellt ihn zurück. Nur
+  Freihändig einschalten (Mikrofon bleibt dann an) und den Rufname ändern bestätigst du vorher mit „Ja“. „Welches
+  Farbschema ist eingestellt?“ geht auch. Per Sprache änderbar: Erscheinungsbild, Farbschema, Mitteilungen, externe
+  Laufwerke ausblenden und alles unter „Assistent“ (Stimmen nur, wenn schon geladen). Nur im Einstellungsdialog:
+  Sprachmodell und Sprache der Spracheingabe, Handy koppeln, projectfacts, Updates.
   **Gesprächsmodus** (Sprechblase oben im Fenster, Standard an; wirkt nur, solange Freihändig aus ist): Nach jeder gesprochenen Antwort hört der Assistent
   noch etwa 7 Sekunden weiter – Nachfragen wie „und beim Verein?“ gehen ohne Kürzel. Kommt nichts, hört er still auf.
   Tippen, Musik oder Lüfter zählen nicht als Sprache (dafür lädt er einmalig ein kleines Erkennungsmodell, 0,9 MB;

@@ -589,6 +589,12 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    **Fix Release-Build mit Metal (28.12.):** `app:build` (und damit der Update-Knopf) scheiterte beim Linken
    (`___isPlatformVersionAtLeast` fehlt); `build.rs` bindet jetzt Apples `libclang_rt.osx.a` ein. Geprüft: `app:build`
    auf Apple Silicon. **Offen:** Universal-Build (`scripts/release.sh`).
+   **Einstellungen per Sprache (29.12.):** Erscheinungsbild, Farbschema, Mitteilungen, externe Laufwerke und alles
+   unter „Assistent“ lassen sich auf Zuruf ändern und abfragen. Entscheidung: gilt sofort, weil harmlos und leicht
+   zurückzustellen („mach das rückgängig“); nur Freihändig einschalten und Rufname erst nach „Ja“. Geprüft:
+   `cargo test` (Werte, Eintragen, Abgleich mit `theme.ts`/`themes.ts`), Echttest gegen Claude (dunkel, Mitteilung aus,
+   Rufname, Frage nach dem Farbschema), `tsc`, `vite build`. **Offen:** in der echten App ausprobieren; Sprache und
+   Modell der Spracheingabe (liegen im localStorage) gehen nur im Dialog.
    **Stimme wählbar (21.12.):** Einstellungen → Assistent → Stimme: installierte Systemstimmen (Premium/Erweitert
    zuerst), „Probe hören“, „Systemeinstellungen öffnen“ zum Laden kostenloser Premium-Stimmen (z. B. Anna (Premium)),
    Liste wird beim Zurückkehren neu gelesen. Gewählte, aber fehlende Stimme → automatisch. Geprüft: `cargo test`

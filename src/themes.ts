@@ -3,7 +3,7 @@
  * Welche gerade gilt, entscheidet die Einstellung „Erscheinungsbild“
  * (System / Hell / Dunkel), siehe theme.ts.
  *
- * Neues Schema: Eintrag in THEMES ergänzen. Die übrigen Oberflächenfarben
+ * Neues Schema: Eintrag in THEMES ergänzen (auch in src-tauri/src/assistant_settings.rs). Die übrigen Oberflächenfarben
  * (Hover, Auswahl, Buttons …) leitet App.css per color-mix daraus ab.
  */
 
