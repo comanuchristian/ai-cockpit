@@ -591,8 +591,16 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    auf Apple Silicon. **Offen:** Universal-Build (`scripts/release.sh`).
    **Aufgaben ohne Sitzung (29.12.):** Der Assistent sieht offene, nie gestartete Aufgaben samt Beschreibung (im
    Lagebild vor den Sitzungen, eigene Obergrenzen) und kann sie nach „Ja“ löschen. Entscheidung: Gestartete Aufgaben
-   löscht er nicht, weil Sitzung, Worktree und Branch mit verschwinden würden. Geprüft: `cargo test`, `tsc`,
+   löscht er nicht, weil Sitzung, Worktree und Branch mit verschwinden würden. Gefunden beim Messen: Mit dem längeren
+   Prompt wiederholte Claude bei „Ja, passt so“ oft den Vorschlag, statt zu bestätigen (3 von 10 richtig); klarer
+   formuliert wieder 10 von 10, und eine genaue Wiederholung zählt im Kern als Zusage. Geprüft: `cargo test`, `tsc`,
    `vite build`, Echttest `assistant_echt`. **Offen:** in der echten App ausprobieren.
+   **Einstellungen per Sprache (29.12.):** Erscheinungsbild, Farbschema, Mitteilungen, externe Laufwerke und alles
+   unter „Assistent“ lassen sich auf Zuruf ändern und abfragen. Entscheidung: gilt sofort, weil harmlos und leicht
+   zurückzustellen („mach das rückgängig“); nur Freihändig einschalten und Rufname erst nach „Ja“. Geprüft:
+   `cargo test` (Werte, Eintragen, Abgleich mit `theme.ts`/`themes.ts`), Echttest gegen Claude (dunkel, Mitteilung aus,
+   Rufname, Frage nach dem Farbschema), `tsc`, `vite build`. **Offen:** in der echten App ausprobieren; Sprache und
+   Modell der Spracheingabe (liegen im localStorage) gehen nur im Dialog.
    **Stimme wählbar (21.12.):** Einstellungen → Assistent → Stimme: installierte Systemstimmen (Premium/Erweitert
    zuerst), „Probe hören“, „Systemeinstellungen öffnen“ zum Laden kostenloser Premium-Stimmen (z. B. Anna (Premium)),
    Liste wird beim Zurückkehren neu gelesen. Gewählte, aber fehlende Stimme → automatisch. Geprüft: `cargo test`

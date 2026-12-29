@@ -2,7 +2,7 @@
  * Sprachassistent, Stufen 1 bis 4: schwebendes Fenster (Kern: assistant.rs, Konzept docs/KONZEPT-SPRACHASSISTENT.md).
  * Sprechen (Spracheingabe aus voice.tsx) oder tippen → Claude beantwortet Fragen zum Stand der Projekte und
  * Sitzungen → Antwort erscheint hier und wird vorgelesen. Sätze, die nicht ans Cockpit gingen, erscheinen blass
- * als „Überhört“. Will der Nutzer etwas tun lassen, erscheint ein Vorschlag (Beschreibung vom Kern); ausgeführt
+ * als „Überhört“. Einstellungen ändert der Kern meist sofort. Will der Nutzer sonst etwas tun lassen, erscheint ein Vorschlag (Beschreibung vom Kern); ausgeführt
  * wird erst nach „Ja“ (Knopf, gesprochen oder getippt). Nach einem gesprochenen Vorschlag hört das Fenster einmal
  * von selbst zu, damit man gleich „Ja“ oder „Nein“ sagen kann.
  * Stufe 3, Gesprächsmodus: Nach jeder gesprochenen Antwort hört es noch einige Sekunden weiter (Nachfragen ohne
@@ -204,13 +204,9 @@ export function AssistantWindow() {
         return;
       }
       overheardStreak.current = 0;
-      if (r.done.length) {
-        setProposals((x) => x.state === "open", "done");
-        showOutcomes(r.done);
-      } else {
-        // Der Kern hat einen offenen Vorschlag mit dieser Äußerung verworfen oder ersetzt
-        setProposals((x) => x.state === "open", "stale");
-      }
+      // Bestätigt – oder der Kern hat einen offenen Vorschlag mit dieser Äußerung verworfen bzw. ersetzt
+      setProposals((x) => x.state === "open", r.confirmed ? "done" : "stale");
+      showOutcomes(r.done);
       for (const why of r.rejected) add("error", `Nicht vorgeschlagen: ${why}`);
       // Erst die Frage („Soll ich …?“), darunter die Karte mit dem, was passieren würde
       if (r.answer) say(r.answer, viaVoice && !nameOnlyRef.current && (conversationRef.current || !!r.proposal));
@@ -545,6 +541,9 @@ export function AssistantWindow() {
             Er kann auch etwas tun: „Leg im Webshop eine Aufgabe an …“, „Nimm bei der Rückfrage die erste Möglichkeit“,
             „Schreib der Sitzung X …“, „Archivier die Sitzung Y“, „Lösch die Aufgabe Z“
             (nur noch nicht gestartete). Vorher fragt er nach – „Ja“ führt aus.
+            <br />
+            <br />
+            Einstellungen ändert er sofort: „Mach das Cockpit dunkel“, „Nimm das Farbschema Nord“, „Lies nicht mehr vor“.
           </div>
         )}
         {entries.map((e) =>

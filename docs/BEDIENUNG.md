@@ -146,7 +146,14 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   **Aufgaben ohne Sitzung:** Der Assistent kennt auch offene Aufgaben, die noch nicht gestartet sind, samt Beschreibung:
   „Welche Aufgaben sind noch nicht gestartet?“, „Worum geht es bei der Aufgabe Z?“. Löschen kann er nur solche
   Aufgaben (endgültig, nach deinem „Ja“); schon gestartete löschst du im Kanban-Board, weil daran Sitzung und
-  Arbeitsstand hängen.
+  Arbeitsstand hängen. Vorhandene Aufgaben starten geht ebenfalls nur dort.
+  **Einstellungen ändern:** „Mach das Cockpit dunkel“, „Nimm das Farbschema Nord“, „Keine Mitteilung mehr, wenn etwas
+  fertig ist“, „Lies nicht mehr vor“, „Nimm die Stimme Thorsten“, „Schalte die Ansagen ein“. Das gilt sofort, ohne
+  Rückfrage; im Fenster steht der neue und der vorherige Wert, „Mach das rückgängig“ stellt ihn zurück. Nur
+  Freihändig einschalten (Mikrofon bleibt dann an) und den Rufname ändern bestätigst du vorher mit „Ja“. „Welches
+  Farbschema ist eingestellt?“ geht auch. Per Sprache änderbar: Erscheinungsbild, Farbschema, Mitteilungen, externe
+  Laufwerke ausblenden und alles unter „Assistent“ (Stimmen nur, wenn schon geladen). Nur im Einstellungsdialog:
+  Sprachmodell und Sprache der Spracheingabe, Handy koppeln, projectfacts, Updates.
   **Gesprächsmodus** (Sprechblase oben im Fenster, Standard an; wirkt nur, solange Freihändig aus ist): Nach jeder gesprochenen Antwort hört der Assistent
   noch etwa 7 Sekunden weiter – Nachfragen wie „und beim Verein?“ gehen ohne Kürzel. Kommt nichts, hört er still auf.
   Tippen, Musik oder Lüfter zählen nicht als Sprache (dafür lädt er einmalig ein kleines Erkennungsmodell, 0,9 MB;

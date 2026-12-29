@@ -67,7 +67,7 @@ Das sind drei verschiedene Probleme:
    Anfang nicht nötig.
 
 Fehler bleiben möglich. Deshalb: **Aktionen mit Folgen** (Aufgabe starten, in eine Sitzung schreiben, archivieren)
-bestätigt man kurz („Soll ich …?“ → „Ja“). Reine Fragen („Was läuft gerade?“) beantwortet das Cockpit sofort.
+bestätigt man kurz („Soll ich …?“ → „Ja“); harmlose Einstellungen gelten sofort. Reine Fragen („Was läuft gerade?“) beantwortet das Cockpit sofort.
 
 ## Grenzen und Kosten
 - **Speicher** (Projektgrundsatz): Whisper braucht beim Erkennen 0,3–1 GB. Dauerhaft geladen bleibt nur die kleine
