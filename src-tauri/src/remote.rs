@@ -708,6 +708,8 @@ pub(crate) enum Action {
     Archive { session_id: String },
     /// Kanban-Aufgabe als erledigt markieren
     TaskDone { task_id: String },
+    /// Noch nicht gestartete Aufgabe löschen (nur Sprachassistent, kein Handy-Auftrag)
+    TaskDelete { task_id: String },
 }
 
 /// Aktion ausführen (blockierend: nicht auf dem Haupt-Thread aufrufen). `from_phone`: Mitteilung am
@@ -766,6 +768,10 @@ pub(crate) fn perform(app: &AppHandle, action: Action, from_phone: bool) -> Resu
         Action::TaskDone { task_id } => {
             let t = crate::tasks::set_state_blocking(app, &task_id, crate::tasks::TaskState::Done)?;
             Ok(format!("Aufgabe „{}“ erledigt", short(&t.title, 60)))
+        }
+        Action::TaskDelete { task_id } => {
+            let t = crate::tasks::delete_unstarted_blocking(app, &task_id)?;
+            Ok(format!("Aufgabe „{}“ gelöscht", short(&t.title, 60)))
         }
         Action::Answer { session_id, questions, answers } => answer_question(&state.sessions, session_id, questions, answers),
         Action::Send { session_id, text } => {

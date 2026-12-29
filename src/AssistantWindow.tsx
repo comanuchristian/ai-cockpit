@@ -543,7 +543,8 @@ export function AssistantWindow() {
             <br />
             <br />
             Er kann auch etwas tun: „Leg im Webshop eine Aufgabe an …“, „Nimm bei der Rückfrage die erste Möglichkeit“,
-            „Schreib der Sitzung X …“, „Archivier die Sitzung Y“. Vorher fragt er nach – „Ja“ führt aus.
+            „Schreib der Sitzung X …“, „Archivier die Sitzung Y“, „Lösch die Aufgabe Z“
+            (nur noch nicht gestartete). Vorher fragt er nach – „Ja“ führt aus.
           </div>
         )}
         {entries.map((e) =>

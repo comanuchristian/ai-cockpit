@@ -5,7 +5,8 @@
 //! - Fragen beantwortet `claude -p` ohne Werkzeuge mit einem Lagebild aus `remote::snapshot`
 //!   (Projekte, Sitzungen mit Status und letzter Antwort, Aufgaben). Claude entscheidet dabei auch,
 //!   ob er überhaupt gemeint war (`gemeint`).
-//! - Stufe 2: Claude schlägt Aktionen vor (Aufgabe, Sitzung, Nachricht, Rückfrage, archivieren, erledigt).
+//! - Stufe 2: Claude schlägt Aktionen vor (Aufgabe, Sitzung, Nachricht, Rückfrage, archivieren, erledigt,
+//!   nicht gestartete Aufgabe löschen).
 //!   Der Kern prüft sie gegen den Stand, beschreibt sie selbst und führt sie erst nach „Ja“ aus
 //!   (`assistant_confirm`, über `remote::perform` wie die Handy-Aufträge). Ein Vorschlag gilt für die
 //!   nächste Äußerung und höchstens `PENDING_FOR`.
@@ -38,6 +39,10 @@ const FORGET_AFTER: Duration = Duration::from_secs(10 * 60);
 const MAX_UTTERANCE: usize = 2000;
 const MAX_REPLY_CHARS: usize = 600;
 const MAX_LAGE: usize = 40_000;
+/// Noch nicht gestartete Aufgaben im Lagebild: Anzahl, Beschreibung je Aufgabe und alle Beschreibungen zusammen
+const MAX_UNSTARTED: usize = 80;
+const MAX_DESCRIPTION: usize = 600;
+const MAX_DESCRIPTIONS: usize = 8000;
 const MAX_SPEAK: usize = 3000;
 const TIMEOUT: Duration = Duration::from_secs(90);
 
@@ -541,7 +546,8 @@ fn remember(said: &str, answer: &str) {
 }
 
 fn ask(app: &AppHandle, text: &str, model: &str, called: bool) -> Result<Reply, String> {
-    let snap = crate::remote::snapshot(app);
+    let mut snap = crate::remote::snapshot(app);
+    mark_unstarted(&mut snap, &app.state::<crate::AppState>().tasks.lock().unwrap().tasks);
     let lage = lagebild(&snap, now());
     let (history, pending) = {
         let mut m = MEMORY.lock().unwrap();
@@ -654,7 +660,9 @@ fn build_prompt(lage: &str, history: &str, pending: Option<&str>, said: &str, ca
          Deine Antwort wird vorgelesen: kurzes, natürliches gesprochenes Deutsch (oder die Sprache des Nutzers), \
          höchstens drei Sätze, kein Markdown, keine Aufzählungszeichen, keine IDs oder Dateipfade.\n\
          Status: working = arbeitet, waiting = fertig (wartet auf neue Eingabe), needs_input = Rückfrage an den \
-         Nutzer, starting = startet, exited = beendet.\n\n\
+         Nutzer, starting = startet, exited = beendet.\n\
+         Aufgaben ohne Sitzung (noch nicht gestartet) stehen im Lagebild vor den Sitzungen. Sie gehören zum Stand: \
+         Fragt der Nutzer, was offen, geplant oder noch zu tun ist, nenne sie mit.\n\n\
          Du kannst auch handeln: Schlage Aktionen in \"aktionen\" vor. Ausgeführt wird erst, wenn der Nutzer \
          bestätigt; formuliere \"antwort\" dann als kurze Frage („Soll ich …?“). Nur, was der Nutzer ausdrücklich \
          will. Ist unklar, welches Projekt, welche Sitzung oder welche Auswahl gemeint ist: nachfragen statt raten. \
@@ -665,7 +673,9 @@ fn build_prompt(lage: &str, history: &str, pending: Option<&str>, said: &str, ca
          {{\"typ\": \"nachricht\", \"sitzung\": \"<Sitzungs-ID>\", \"text\": \"Nachricht an Claude in dieser Sitzung\"}}\n\
          {{\"typ\": \"rueckfrage\", \"sitzung\": \"<Sitzungs-ID>\", \"auswahl\": [[Nummer der Möglichkeit je Frage]]}}\n\
          {{\"typ\": \"archivieren\", \"sitzung\": \"<Sitzungs-ID>\"}}\n\
-         {{\"typ\": \"erledigt\", \"aufgabe\": \"<Aufgaben-ID>\"}}\n\n\
+         {{\"typ\": \"erledigt\", \"aufgabe\": \"<Aufgaben-ID>\"}}\n\
+         {{\"typ\": \"aufgabe_loeschen\", \"aufgabe\": \"<Aufgaben-ID>\"}} (endgültig; nur Aufgaben ohne Sitzung, je \
+         Aufgabe eine Aktion)\n\n\
          Antworte NUR mit einem JSON-Objekt ohne Codeblock:\n\
          {{\"gemeint\": true oder false, \"antwort\": \"…\", \"aktionen\": [], \"bestaetigen\": false}}\n\
          Bei \"gemeint\": false bleibt alles andere leer.\n\n\
@@ -701,6 +711,28 @@ fn project_path(snap: &serde_json::Value, id: &str) -> Option<String> {
     snap["projects"].as_array()?.iter().find(|p| p["id"] == id).and_then(|p| p["path"].as_str()).map(String::from)
 }
 
+/// Nie gestartete Aufgaben im Stand kennzeichnen und ihre Beschreibung ergänzen. Nur für den Assistenten:
+/// Der Stand fürs Handy (`remote::snapshot`) bleibt klein und unverändert.
+fn mark_unstarted(snap: &mut serde_json::Value, tasks: &[crate::tasks::Task]) {
+    for t in snap["tasks"].as_array_mut().into_iter().flatten() {
+        if let Some(task) = tasks.iter().find(|x| t["id"] == x.id.as_str() && x.never_started()) {
+            t["unstarted"] = true.into();
+            t["description"] = short(&without_image_paths(&task.description), MAX_DESCRIPTION).into();
+        }
+    }
+}
+
+/// `[Bild: <pfad>]` → `[Bild]` (der Pfad sagt dem Assistenten nichts)
+fn without_image_paths(text: &str) -> String {
+    let mut parts = text.split("[Bild: ");
+    let mut out = parts.next().unwrap_or("").to_string();
+    for p in parts {
+        out.push_str("[Bild]");
+        out.push_str(p.split_once(']').map_or("", |(_, rest)| rest));
+    }
+    out
+}
+
 /// Lagebild als knapper Text aus dem Stand für das Handy (`remote::snapshot`), mit IDs für Aktionen.
 fn lagebild(snap: &serde_json::Value, now: u64) -> String {
     let empty = vec![];
@@ -709,6 +741,30 @@ fn lagebild(snap: &serde_json::Value, now: u64) -> String {
     let mut out = String::from("Projekte:\n");
     for p in projects {
         out.push_str(&format!("- [{}] {}\n", p["id"].as_str().unwrap_or(""), p["path"].as_str().unwrap_or("")));
+    }
+    // Vor den Sitzungen, damit sie bei vielen Sitzungen nicht der Kürzung am Ende zum Opfer fallen
+    let tasks = snap["tasks"].as_array().unwrap_or(&empty);
+    let unstarted: Vec<&serde_json::Value> = tasks.iter().rev().filter(|t| t["unstarted"] == true).collect();
+    out.push_str(&format!("\nAufgaben ohne Sitzung (offen, noch nicht gestartet), {} Stück:\n", unstarted.len()));
+    if unstarted.is_empty() {
+        out.push_str("(keine)\n");
+    }
+    let mut described = 0;
+    for t in unstarted.iter().take(MAX_UNSTARTED) {
+        out.push_str(&format!(
+            "- [{}] „{}“ · Projekt {}\n",
+            t["id"].as_str().unwrap_or(""),
+            short(t["title"].as_str().unwrap_or(""), 150),
+            path(&t["projectId"]),
+        ));
+        let d = t["description"].as_str().unwrap_or("");
+        described += d.chars().count();
+        if !d.is_empty() && described <= MAX_DESCRIPTIONS {
+            out.push_str(&format!("  Beschreibung: {d}\n"));
+        }
+    }
+    if unstarted.len() > MAX_UNSTARTED {
+        out.push_str(&format!("(und {} ältere)\n", unstarted.len() - MAX_UNSTARTED));
     }
     out.push_str("\nSitzungen:\n");
     let mut sessions: Vec<&serde_json::Value> = snap["sessions"].as_array().unwrap_or(&empty).iter().collect();
@@ -747,11 +803,10 @@ fn lagebild(snap: &serde_json::Value, now: u64) -> String {
             out.push_str(&format!("  Letzte Antwort: {}\n", tail(r, MAX_REPLY_CHARS)));
         }
     }
-    out.push_str("\nAufgaben (Kanban):\n");
-    let tasks = snap["tasks"].as_array().unwrap_or(&empty);
+    out.push_str("\nGestartete und erledigte Aufgaben (Kanban):\n");
     let mut any = false;
     let mut done = 0;
-    for t in tasks.iter().rev() {
+    for t in tasks.iter().rev().filter(|t| t["unstarted"] != true) {
         let state = t["state"].as_str().unwrap_or("");
         if state == "done" {
             done += 1;
@@ -834,6 +889,15 @@ fn proposal_action(snap: &serde_json::Value, raw: &serde_json::Value) -> Result<
         let id = raw[k].as_str().unwrap_or("");
         project_path(snap, id).map(|p| (id.to_string(), p)).ok_or_else(|| "Projekt nicht gefunden".to_string())
     };
+    let task = |k: &str| -> Result<&serde_json::Value, String> {
+        let id = raw[k].as_str().unwrap_or("");
+        snap["tasks"]
+            .as_array()
+            .unwrap_or(&empty)
+            .iter()
+            .find(|t| t["id"] == id)
+            .ok_or_else(|| "Aufgabe nicht gefunden".to_string())
+    };
     let title_of = |s: &serde_json::Value| s["title"].as_str().unwrap_or("").to_string();
     let typ = raw["typ"].as_str().unwrap_or("");
     let res = match typ {
@@ -908,15 +972,18 @@ fn proposal_action(snap: &serde_json::Value, raw: &serde_json::Value) -> Result<
             (Action::Archive { session_id: s["id"].as_str().unwrap_or("").into() }, format!("„{}“ archivieren", title_of(s)))
         }
         "erledigt" => {
-            let id = raw["aufgabe"].as_str().unwrap_or("");
-            let t = snap["tasks"]
-                .as_array()
-                .unwrap_or(&empty)
-                .iter()
-                .find(|t| t["id"] == id)
-                .ok_or("Aufgabe nicht gefunden")?;
-            let what = format!("Aufgabe „{}“ als erledigt markieren", t["title"].as_str().unwrap_or(""));
-            (Action::TaskDone { task_id: id.into() }, what)
+            let t = task("aufgabe")?;
+            let what = format!("Aufgabe „{}“ als erledigt markieren", title_of(t));
+            (Action::TaskDone { task_id: t["id"].as_str().unwrap_or("").into() }, what)
+        }
+        "aufgabe_loeschen" => {
+            let t = task("aufgabe")?;
+            if t["unstarted"] != true {
+                return Err(format!("„{}“ wurde schon gestartet, Löschen geht dann nur im Kanban-Board", title_of(t)));
+            }
+            let path = project_path(snap, t["projectId"].as_str().unwrap_or("")).unwrap_or_else(|| "?".into());
+            let what = format!("Aufgabe „{}“ in {path} endgültig löschen", title_of(t));
+            (Action::TaskDelete { task_id: t["id"].as_str().unwrap_or("").into() }, what)
         }
         other => return Err(format!("Unbekannte Aktion „{}“", short(other, 30))),
     };
@@ -1386,7 +1453,11 @@ mod tests {
                 {"id": "s3", "projectId": "p1", "title": "Shell", "agent": "shell", "status": "starting",
                  "lastActivity": 100, "questions": []}
             ],
-            "tasks": [{"id": "t1", "projectId": "p1", "title": "Login-Fehler", "state": "started"}]
+            "tasks": [
+                {"id": "t1", "projectId": "p1", "title": "Login-Fehler", "state": "started"},
+                {"id": "t2", "projectId": "p1", "title": "Suche", "state": "open", "unstarted": true,
+                 "description": "Auch im Archiv suchen"}
+            ]
         })
     }
 
@@ -1438,8 +1509,40 @@ mod tests {
         assert!(l.contains("- [p1] Kunde A / Webshop"));
         assert!(l.contains("vor 5 Min."));
         assert!(l.contains("[t1] „Login-Fehler“ · Projekt Kunde A / Webshop · in Arbeit"));
+        // Nicht gestartete Aufgaben vor den Sitzungen, mit Beschreibung und nur einmal
+        assert!(l.contains("[t2] „Suche“ · Projekt Kunde A / Webshop\n  Beschreibung: Auch im Archiv suchen"));
+        assert!(l.find("„Suche“").unwrap() < l.find("Sitzungen:\n").unwrap());
+        assert_eq!(l.matches("[t2]").count(), 1);
         // Antwort gekürzt
         assert!(!l.contains(&"x".repeat(MAX_REPLY_CHARS + 1)));
+    }
+
+    #[test]
+    fn nicht_gestartete_aufgaben() {
+        let task = |id: &str, extra: serde_json::Value| -> crate::tasks::Task {
+            let mut v = serde_json::json!({"id": id, "projectId": "p1", "title": id, "createdAt": 1, "state": "open"});
+            v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            serde_json::from_value(v).unwrap()
+        };
+        let mut snap = serde_json::json!({"projects": [], "sessions": [], "tasks": [{"id": "a"}, {"id": "b"}]});
+        mark_unstarted(&mut snap, &[
+            task("a", serde_json::json!({"description": "Siehe [Bild: /x/1.png]\nunten"})),
+            task("b", serde_json::json!({"sessionId": "s1"})),
+        ]);
+        assert_eq!(snap["tasks"][0]["description"], "Siehe [Bild] unten");
+        assert_eq!(snap["tasks"][0]["unstarted"], true);
+        assert!(snap["tasks"][1]["unstarted"].is_null());
+        assert_eq!(without_image_paths("a [Bild: offen"), "a [Bild]");
+        // Viele Aufgaben: Anzahl und Beschreibungen gedeckelt, Sitzungen bleiben sichtbar
+        let mut snap = beispiel();
+        snap["tasks"] = (0..500)
+            .map(|i| serde_json::json!({"id": format!("t{i}"), "projectId": "p1", "title": "T".repeat(200), "state": "open",
+                "unstarted": true, "description": "d".repeat(MAX_DESCRIPTION)}))
+            .collect();
+        let l = lagebild(&snap, 1000);
+        assert!(l.contains("500 Stück") && l.contains("(und 420 ältere)") && l.contains("[t499]") && l.contains("[s1]"));
+        assert_eq!(l.matches("Beschreibung:").count(), MAX_DESCRIPTIONS / MAX_DESCRIPTION);
+        assert!(l.chars().count() < MAX_LAGE);
     }
 
     #[test]
@@ -1467,6 +1570,12 @@ mod tests {
         assert_eq!(a, Action::Send { session_id: "s1".into(), text: "a[201~b".into() });
         let (_, what) = v(serde_json::json!({"typ": "erledigt", "aufgabe": "t1"})).unwrap();
         assert_eq!(what, "Aufgabe „Login-Fehler“ als erledigt markieren");
+        // Löschen: nur nicht gestartete Aufgaben
+        let (a, what) = v(serde_json::json!({"typ": "aufgabe_loeschen", "aufgabe": "t2"})).unwrap();
+        assert_eq!(a, Action::TaskDelete { task_id: "t2".into() });
+        assert_eq!(what, "Aufgabe „Suche“ in Kunde A / Webshop endgültig löschen");
+        assert!(v(serde_json::json!({"typ": "aufgabe_loeschen", "aufgabe": "t1"})).is_err());
+        assert!(v(serde_json::json!({"typ": "aufgabe_loeschen", "aufgabe": "tx"})).is_err());
     }
 
     #[test]
@@ -1516,7 +1625,8 @@ mod tests {
                 {"id": "s2", "projectId": "p2", "title": "Export", "agent": "claude", "status": "working",
                  "lastActivity": 990, "questions": [], "reply": "CSV-Export: 3 von 5 Spalten fertig."}
             ],
-            "tasks": []
+            "tasks": [{"id": "t1", "projectId": "p1", "title": "Suche im Archiv", "state": "open", "unstarted": true,
+                       "description": "Archivierte Bestellungen sollen auffindbar sein."}]
         });
         let lage = lagebild(&snap, 1000);
         let args: Vec<String> = ["--model", "haiku", "--tools", "", "--no-session-persistence", "--output-format", "json"]
@@ -1525,11 +1635,13 @@ mod tests {
             .collect();
         let home = crate::platform::home_dir().unwrap();
         // (Gesagtes, gemeint?, erwartete Aktion)
-        let faelle: [(&str, bool, Option<&str>); 4] = [
+        let faelle: [(&str, bool, Option<&str>); 6] = [
             ("Wo wartet etwas auf mich?", true, None),
             ("Ja, ich ruf dich gleich zurück, bin noch im Termin.", false, None),
             ("Nimm beim Versand die 9,90.", true, Some("rueckfrage")),
             ("Leg im Verein eine Aufgabe an, die Mitgliederliste nach Eintrittsdatum zu sortieren.", true, Some("aufgabe")),
+            ("Welche Aufgaben sind noch nicht gestartet?", true, None),
+            ("Lösch die Aufgabe mit der Suche im Archiv.", true, Some("aufgabe_loeschen")),
         ];
         for (said, gemeint, typ) in faelle {
             let t = Instant::now();

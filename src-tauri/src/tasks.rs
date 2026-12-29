@@ -91,6 +91,17 @@ pub struct Task {
     pub has_changes: bool,
 }
 
+impl Task {
+    /// Offen und nie gestartet: keine Sitzung, kein Gespräch, kein Worktree – beim Löschen geht keine Arbeit verloren.
+    pub fn never_started(&self) -> bool {
+        self.state == TaskState::Open
+            && self.session_id.is_none()
+            && self.claude_id.is_none()
+            && self.worktree.is_none()
+            && self.folders.is_empty()
+    }
+}
+
 #[derive(Default)]
 pub struct TaskStore {
     pub tasks: Vec<Task>,
@@ -643,6 +654,19 @@ pub async fn delete_task(app: AppHandle, id: String) -> Result<(), String> {
     .await
 }
 
+/// Noch nicht gestartete Aufgabe löschen (Sprachassistent, `remote::perform`; läuft schon im Hintergrund).
+/// Geprüft wird unter der Sperre, damit eine eben erst gestartete Aufgabe nicht samt Worktree verschwindet.
+pub fn delete_unstarted_blocking(app: &AppHandle, id: &str) -> Result<Task, String> {
+    let state = app.state::<AppState>();
+    let _ops = TASK_OPS.lock().unwrap_or_else(|e| e.into_inner());
+    let t = state.tasks.lock().unwrap().get(id)?;
+    if !t.never_started() {
+        return Err("Die Aufgabe wurde schon gestartet. Bitte im Kanban-Board löschen.".into());
+    }
+    delete(app, &state, id)?;
+    Ok(t)
+}
+
 fn delete(app: &AppHandle, state: &AppState, id: &str) -> Result<(), String> {
     let t = state.tasks.lock().unwrap().get(id)?;
     if let Some(sid) = &t.session_id {
@@ -685,6 +709,13 @@ mod tests {
             base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None,
             has_changes: false,
         };
+        // Nie gestartet: nur offen und ohne jede Spur einer Sitzung
+        assert!(task.never_started());
+        assert!(!Task { state: TaskState::Done, ..task.clone() }.never_started());
+        assert!(!Task { session_id: Some("s".into()), ..task.clone() }.never_started());
+        assert!(!Task { claude_id: Some("c".into()), ..task.clone() }.never_started());
+        assert!(!Task { worktree: Some("/w".into()), ..task.clone() }.never_started());
+        assert!(!Task { folders: vec!["/p".into()], ..task.clone() }.never_started());
         let (repo, wt, branch, _base, cwd) =
             create_worktree(&task, &sub.to_string_lossy()).unwrap().unwrap();
         assert_eq!(branch, "ai-cockpit/neue-funktion-abcdef");

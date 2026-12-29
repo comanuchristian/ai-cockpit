@@ -589,6 +589,10 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    **Fix Release-Build mit Metal (28.12.):** `app:build` (und damit der Update-Knopf) scheiterte beim Linken
    (`___isPlatformVersionAtLeast` fehlt); `build.rs` bindet jetzt Apples `libclang_rt.osx.a` ein. Geprüft: `app:build`
    auf Apple Silicon. **Offen:** Universal-Build (`scripts/release.sh`).
+   **Aufgaben ohne Sitzung (29.12.):** Der Assistent sieht offene, nie gestartete Aufgaben samt Beschreibung (im
+   Lagebild vor den Sitzungen, eigene Obergrenzen) und kann sie nach „Ja“ löschen. Entscheidung: Gestartete Aufgaben
+   löscht er nicht, weil Sitzung, Worktree und Branch mit verschwinden würden. Geprüft: `cargo test`, `tsc`,
+   `vite build`, Echttest `assistant_echt`. **Offen:** in der echten App ausprobieren.
    **Stimme wählbar (21.12.):** Einstellungen → Assistent → Stimme: installierte Systemstimmen (Premium/Erweitert
    zuerst), „Probe hören“, „Systemeinstellungen öffnen“ zum Laden kostenloser Premium-Stimmen (z. B. Anna (Premium)),
    Liste wird beim Zurückkehren neu gelesen. Gewählte, aber fehlende Stimme → automatisch. Geprüft: `cargo test`
