@@ -416,19 +416,26 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   Schwellen sind Startwerte und müssen mit echten Mikrofonen nachjustiert werden. Ohne Feature `voice`: nur Tippen.
   Höchstens 40 Einträge im Fenster.
 - **Fragen** (`assistant_ask`, im Hintergrund): Lagebild aus `remote::snapshot` (Projekte als Pfad, Sitzungen mit
-  Status, Rückfragen, letzter Antwort gekürzt auf 600 Zeichen, Rückfragen zuerst; offene/laufende Aufgaben und die
-  letzten 10 erledigten; gesamt ≤ 40.000 Zeichen) + bis zu 6 letzte Runden (nach 10 min vergessen, `assistant_reset`)
+  Status, Rückfragen, letzter Antwort gekürzt auf 600 Zeichen, Rückfragen zuerst; laufende Aufgaben und die
+  letzten 10 erledigten; davor die nie gestarteten Aufgaben, siehe unten; gesamt ≤ 40.000 Zeichen) + bis zu 6 letzte Runden (nach 10 min vergessen, `assistant_reset`)
   → `archive::run_claude` mit `claude -p --model <haiku|sonnet|opus> --tools "" --no-session-persistence
   --output-format json` im Benutzerordner, Standardeingabe leer, 90 s Grenze. Antwort-JSON
   `{gemeint, antwort}`; ohne JSON gilt der Text als Antwort. Nur angesprochene Runden kommen ins Gedächtnis.
+- **Aufgaben ohne Sitzung:** `mark_unstarted` kennzeichnet nie gestartete Aufgaben (`Task::never_started`: offen, ohne
+  Sitzung, Gespräch, Worktree, Ordner) und ergänzt ihre Beschreibung – nur für den Assistenten, der Stand fürs Handy
+  bleibt gleich. Im Lagebild stehen sie vor den Sitzungen, damit die Kürzung sie nicht trifft: höchstens 80,
+  Beschreibung je ≤ 600, zusammen ≤ 8.000 Zeichen. Löschen (`aufgabe_loeschen` → `Action::TaskDelete`) geht nur für
+  sie; `tasks::delete_unstarted_blocking` prüft das unter `TASK_OPS` noch einmal (inzwischen gestartet → Fehler).
+  Kein Handy-Auftrag (`Order`).
 - **Aktionen (Stufe 2):** Das Lagebild enthält IDs (`[p…]`, `[s…]`, `[t…]`) und nummerierte Möglichkeiten der
   Rückfragen. Claude antwortet zusätzlich mit `aktionen` (`aufgabe`, `sitzung`, `nachricht`, `rueckfrage`,
-  `archivieren`, `erledigt`) und `bestaetigen`. `proposal_action` prüft jede gegen denselben Stand (IDs vorhanden,
+  `archivieren`, `erledigt`, `aufgabe_loeschen`) und `bestaetigen`. `proposal_action` prüft jede gegen denselben Stand (IDs vorhanden,
   Rückfrage offen, Auswahl passt zu Anzahl/Möglichkeiten/Einfachauswahl, keine Nachricht an Terminals, Steuerzeichen
   raus via `remote::clean_text`) und schreibt die Beschreibung selbst – Ungültiges landet in `rejected`. Gültige
   Aktionen werden ein `Pending` (eine ID, gilt für die nächste angesprochene Äußerung und höchstens 3 min). Ausführen:
   `assistant_confirm(id)` (Knopf oder klares „Ja“, im Fenster per Muster erkannt) oder `bestaetigen: true` von Claude
-  – nur ohne neue `aktionen` (Claude setzt es sonst auch zu neuen Vorschlägen). `assistant_dismiss` verwirft.
+  – nur ohne neue `aktionen` (Claude setzt es sonst auch zu neuen Vorschlägen), außer sie
+  wiederholen genau den offenen Vorschlag (`same_steps`). `assistant_dismiss` verwirft.
   Ausgeführt wird über `remote::perform(app, Action, from_phone=false)`, dieselbe Funktion wie für die Handy-Aufträge
   (`Order` → `Action`), also mit denselben Prüfungen (Länge, Status der Sitzung, Senden erst wenn Claude wartet,
   Rückfrage-Tasten mit Abgleich der Fragetexte). Ergebnisse (`Outcome`) und Bestätigungen kommen ins Gedächtnis.

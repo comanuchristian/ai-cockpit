@@ -138,11 +138,15 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Stand deiner Sitzungen an Claude (dein Abo, Antwort nach etwa 5–8 s).
   **Etwas tun lassen:** „Leg im Webshop eine Aufgabe an, … und starte sie“, „Nimm bei der Rückfrage im Versand die
   9,90“, „Schreib der Sitzung Login: …“, „Starte im Verein eine Sitzung: …“, „Archivier die Sitzung X“, „Die Aufgabe Y
-  ist erledigt“. Der Assistent fragt „Soll ich …?“ und zeigt darunter eine Karte, was genau passieren würde. Erst
+  ist erledigt“, „Lösch die Aufgabe Z“. Der Assistent fragt „Soll ich …?“ und zeigt darunter eine Karte, was genau passieren würde. Erst
   „Ja, ausführen“ – oder gesprochen/getippt „Ja“ – führt es aus; „Nein“ verwirft. Hast du gesprochen, hört er nach
   der Frage von selbst kurz zu. Willst du etwas ändern („nein, starte sie noch nicht“), sag es einfach – dann kommt
   ein neuer Vorschlag. Ein Vorschlag gilt nur für deine nächste Antwort und höchstens drei Minuten. Ist unklar, was
   gemeint ist (welches Projekt?), fragt er nach.
+  **Aufgaben ohne Sitzung:** Der Assistent kennt auch offene Aufgaben, die noch nicht gestartet sind, samt Beschreibung:
+  „Welche Aufgaben sind noch nicht gestartet?“, „Worum geht es bei der Aufgabe Z?“. Löschen kann er nur solche
+  Aufgaben (endgültig, nach deinem „Ja“); schon gestartete löschst du im Kanban-Board, weil daran Sitzung und
+  Arbeitsstand hängen. Vorhandene Aufgaben starten geht ebenfalls nur dort.
   **Einstellungen ändern:** „Mach das Cockpit dunkel“, „Nimm das Farbschema Nord“, „Keine Mitteilung mehr, wenn etwas
   fertig ist“, „Lies nicht mehr vor“, „Nimm die Stimme Thorsten“, „Schalte die Ansagen ein“. Das gilt sofort, ohne
   Rückfrage; im Fenster steht der neue und der vorherige Wert, „Mach das rückgängig“ stellt ihn zurück. Nur
