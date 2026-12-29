@@ -1,5 +1,6 @@
 mod archive;
 mod assistant;
+mod assistant_settings;
 mod chat;
 mod editor;
 mod skills;
@@ -57,17 +58,29 @@ fn get_settings(state: State<AppState>) -> serde_json::Value {
     state.settings.lock().unwrap().clone()
 }
 
-/// Speichert die Einstellungen atomar und meldet sie allen Fenstern.
 #[tauri::command]
-fn save_settings(app: AppHandle, state: State<AppState>, settings: serde_json::Value) -> Result<(), String> {
-    let path = state.settings_path();
-    std::fs::create_dir_all(&state.data_dir).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
-    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
-    *state.settings.lock().unwrap() = settings.clone();
-    assistant::apply_settings(&app, &settings);
+fn save_settings(app: AppHandle, settings: serde_json::Value) -> Result<(), String> {
+    update_settings(&app, |s| *s = settings)
+}
+
+/// Ändert die Einstellungen, speichert sie atomar und meldet sie allen Fenstern.
+pub(crate) fn update_settings(app: &AppHandle, change: impl FnOnce(&mut serde_json::Value)) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let settings = {
+        // Bis zum Ende gesperrt, damit sich Oberfläche und Sprachassistent nicht gegenseitig überschreiben
+        let mut current = state.settings.lock().unwrap();
+        let mut next = current.clone();
+        change(&mut next);
+        let path = state.settings_path();
+        std::fs::create_dir_all(&state.data_dir).map_err(|e| e.to_string())?;
+        let tmp = path.with_extension("json.tmp");
+        let json = serde_json::to_string_pretty(&next).map_err(|e| e.to_string())?;
+        std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+        std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+        *current = next.clone();
+        next
+    };
+    assistant::apply_settings(app, &settings);
     app.emit("settings-changed", settings).map_err(|e| e.to_string())
 }
 

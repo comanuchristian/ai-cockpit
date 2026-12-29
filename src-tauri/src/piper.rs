@@ -143,6 +143,15 @@ pub fn piper_state(app: AppHandle) -> PiperState {
     }
 }
 
+/// Spielbereite Stimmen (Kennung, Name) für den Sprachassistenten
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn installed(app: &AppHandle) -> Vec<(&'static str, &'static str)> {
+    if !engine_installed(app) {
+        return vec![];
+    }
+    VOICES.iter().filter(|v| voice_installed(app, v)).map(|v| (v.id, v.label)).collect()
+}
+
 /// Lädt die Stimme (und beim ersten Mal das Programm) herunter und packt sie aus.
 #[tauri::command]
 pub async fn piper_download(app: AppHandle, voice_id: String) -> Result<(), String> {

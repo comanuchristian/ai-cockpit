@@ -340,8 +340,10 @@ export interface AssistantReply {
   answer: string;
   /** Neuer Vorschlag, der auf „Ja“ wartet (Beschreibungen vom Kern) */
   proposal: { id: number; items: string[] } | null;
-  /** Ergebnisse, wenn mit dieser Äußerung ein Vorschlag bestätigt wurde */
+  /** Ergebnisse, wenn mit dieser Äußerung etwas ausgeführt wurde (Vorschlag bestätigt, Einstellung geändert) */
   done: AssistantOutcome[];
+  /** `done` stammt aus dem bestätigten offenen Vorschlag */
+  confirmed: boolean;
   /** Vorschläge von Claude, die der Kern verworfen hat (Grund) */
   rejected: string[];
 }

@@ -118,7 +118,8 @@ export function SettingsDialog({
             Frag das Cockpit nach dem Stand, gesprochen oder getippt: „Was ist gerade los?“, „Was hat die Aufgabe X
             gemacht?“. Es öffnet sich ein kleines Fenster über allen Programmen (Knopf mit dem Mikrofon unten links).
             Sätze, die nicht ans Cockpit gehen, überhört es. Die Frage geht mit dem Stand deiner Sitzungen an Claude
-            (dein Abo); Ton verlässt den Rechner nicht.
+            (dein Abo); Ton verlässt den Rechner nicht. Auch die meisten Einstellungen hier ändert er auf Zuruf: „Mach das
+            Cockpit dunkel“.
           </p>
           <label className="check">
             <input
