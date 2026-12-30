@@ -38,7 +38,8 @@ import { voiceLanguage, voiceModel } from "./voice";
 import { WhatsNewDialog } from "./WhatsNewDialog";
 import { RELEASES, releasesBetween, WhatsNewRelease } from "./whatsnew";
 
-type ViewMode = "list" | "kanban";
+/** „office“ (Büro) gibt es nur in der Gesamtübersicht */
+type ViewMode = "list" | "kanban" | "office";
 const VIEW_KEY = "ai-cockpit.views";
 /** Schlüssel der Gesamtübersicht in `views` (statt einer Projekt-ID). */
 const OVERVIEW = "__overview__";
@@ -49,6 +50,15 @@ function loadViews(): Record<string, ViewMode> {
     return JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}");
   } catch {
     return {};
+  }
+}
+/** Büro-Ansicht: auch Projekte ohne Sitzung zeigen? Bequemlichkeit, daher localStorage (Standard: an). */
+const EMPTY_ROOMS_KEY = "ai-cockpit.officeEmptyRooms";
+function loadEmptyRooms(): boolean {
+  try {
+    return localStorage.getItem(EMPTY_ROOMS_KEY) !== "0";
+  } catch {
+    return true;
   }
 }
 /** Zuletzt gewählte Sitzung je Projekt, damit ein Klick aufs Projekt sie gleich wieder zeigt. */
@@ -67,6 +77,7 @@ import { PinButton, PinDivider, PinMark, sessionPinKey, splitPinned, usePins } f
 import { matchesTerms, ProjectHits, projectHits, SearchBox, searchTerms } from "./search";
 import { ProjectIcon, refreshProjectLogos } from "./ProjectIcon";
 import { effectiveColor } from "./colors";
+import { OfficeView } from "./OfficeView";
 import { ColorSwatches } from "./ColorPicker";
 
 const params = new URLSearchParams(window.location.search);
@@ -161,6 +172,15 @@ export default function App() {
       saveShowArchived(!v);
       return !v;
     });
+  const [emptyRooms, setEmptyRooms] = useState(loadEmptyRooms);
+  const toggleEmptyRooms = () => {
+    setEmptyRooms(!emptyRooms);
+    try {
+      localStorage.setItem(EMPTY_ROOMS_KEY, emptyRooms ? "0" : "1");
+    } catch {
+      /* egal */
+    }
+  };
   const setKanbanLayout = (l: KanbanLayout) => {
     setKanbanLayoutState(l);
     saveKanbanLayout(l);
@@ -345,6 +365,8 @@ export default function App() {
   const selectNode = (id: string | null, showSession = true) => {
     setSelectedId(id);
     if (!showSession) return;
+    // Büro: Klick auf „Übersicht“ zeigt wieder das ganze Büro ohne geöffnete Sitzung
+    if (!id && views[OVERVIEW] === "office") setActiveSession(null);
     const node = nodes.find((n) => n.id === id);
     if (node?.kind !== "project") return;
     const own = sessions.filter((s) => s.projectId === node.id);
@@ -625,6 +647,7 @@ export default function App() {
   // Kanban je Projekt oder in der Gesamtübersicht (alle Aufgaben mit Projektzuordnung)
   const overviewKanban = !selected && nodes.length > 0 && views[OVERVIEW] === "kanban";
   const kanban = (selected?.kind === "project" && views[selected.id] === "kanban") || overviewKanban;
+  const office = !selected && nodes.length > 0 && views[OVERVIEW] === "office";
 
   // ---------- Temporäres Terminal ----------
   // Öffnet sich im Ordner der angezeigten Sitzung (bei Aufgaben deren Worktree),
@@ -709,6 +732,19 @@ export default function App() {
           <Icon name="kanban" />
           {open ? ` ${open}` : ""}
         </button>
+        {!project && (
+          <button
+            className={v === "office" ? "on" : ""}
+            title="Büro (Ordner als Trakte, Projekte als Büros, Sitzungen als Personen)"
+            aria-label="Büro"
+            onClick={() => {
+              if (v !== "office") setActiveSession(null); // erst der ganze Überblick, eine Sitzung öffnet der Klick
+              setView(key, "office");
+            }}
+          >
+            <Icon name="office" />
+          </button>
+        )}
       </div>
     );
   };
@@ -901,7 +937,7 @@ export default function App() {
   );
 
   return (
-    <div className={"app" + (kanban ? " kanban-mode" : "")}>
+    <div className={"app" + (kanban ? " kanban-mode" : "") + (office ? " office-mode" + (active ? " with-session" : "") : "")}>
       {wizardParent !== undefined && (
         <ProjectWizard
           nodes={nodes}
@@ -1017,7 +1053,35 @@ export default function App() {
           />
         </section>
       )}
-      <section className="panel" style={kanban ? { display: "none" } : undefined}>
+      {office && (
+        <section className="kanban-area">
+          <div className="kanban-top">
+            <h2>Büro</h2>
+            {viewToggle(null)}
+            {searchBox(true, "Projekte, Sitzungen suchen …")}
+            <button
+              className={"small-toggle" + (emptyRooms ? " on" : "")}
+              aria-pressed={emptyRooms}
+              title={emptyRooms ? "Projekte ohne Sitzung ausblenden" : "Projekte ohne Sitzung anzeigen"}
+              onClick={toggleEmptyRooms}
+            >
+              Leere Büros
+            </button>
+          </div>
+          <OfficeView
+            nodes={nodes}
+            sessions={sessions}
+            tasks={tasks}
+            drives={drives}
+            query={search}
+            showEmpty={emptyRooms}
+            activeSession={activeSession}
+            onOpenNode={selectNode}
+            onOpenSession={setActiveSession}
+          />
+        </section>
+      )}
+      <section className="panel" style={kanban || office ? { display: "none" } : undefined}>
         {nodes.length === 0 && (
           <div className="empty">
             <h2>Willkommen im AI-Cockpit</h2>
@@ -1035,7 +1099,7 @@ export default function App() {
             <div className="kanban-top">
               <h2>Alle Sitzungen</h2>
               {viewToggle(null)}
-              {searchBox(!kanban, "Projekte, Sitzungen suchen …")}
+              {searchBox(!kanban && !office, "Projekte, Sitzungen suchen …")}
             </div>
             {projectHitRow}
             {archivePanel(archiveHit, true, "due")}
@@ -1174,7 +1238,7 @@ export default function App() {
         )}
       </section>
 
-      <main className="workspace" style={kanban ? { display: "none" } : undefined}>
+      <main className="workspace" style={kanban || (office && !active) ? { display: "none" } : undefined}>
         {active ? (
           <div className="workspace-header">
             <StatusDot s={active} />
@@ -1191,6 +1255,11 @@ export default function App() {
             <span className="spacer" />
             {active.agent === "claude" && <ViewToggle mode={viewMode} setMode={setViewMode} />}
             {tempButton}
+            {office && (
+              <button title="Schließen (Sitzung läuft weiter)" aria-label="Schließen" onClick={() => setActiveSession(null)}>
+                <Icon name="x" />
+              </button>
+            )}
           </div>
         ) : nodes.length === 0 ? (
           <div className="workspace-start">

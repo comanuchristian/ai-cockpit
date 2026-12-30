@@ -172,6 +172,12 @@ const PATHS = {
       <path d="M7 8h7M7 12h4M7 16h9" />
     </>
   ),
+  office: (
+    <>
+      <path d="M12 3 21 8v8l-9 5-9-5V8Z" />
+      <path d="m3 8 9 5 9-5M12 13v8" />
+    </>
+  ),
   moon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />,
   sun: (
     <>

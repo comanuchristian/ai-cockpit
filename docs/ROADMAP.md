@@ -667,6 +667,11 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
       Darüberfahren rechts über der Infozeile. Entscheidung: `lastActivity` an der Aufgabe speichern, damit die Zeit
       das Schließen der Sitzung übersteht; Neustart der App und bloßes Anklicken/Scrollen zählen nicht als Aktion.
       Geprüft: Typprüfung, Build, `cargo test`, Ansicht im Browser mit nachgebildetem Kern; in der echten App offen.
+- [x] **Büro-Ansicht** (30.12.): dritte Ansicht der Gesamtübersicht neben Liste und Kanban. Ordner = Trakt mit Flur,
+      Projekt = Büro, Sitzung = Person am Schreibtisch (Hand oben = Rückfrage, Haken = fertig), Papierstapel = offene
+      Aufgaben. Entscheidung: ruhige Schrägansicht als SVG statt echter 3D-Engine (keine Abhängigkeit, wenig Speicher,
+      Beschriftung bleibt lesbar), keine Deko und kein Herumlaufen. Geprüft: Typprüfung, Build, Ansicht hell/dunkel in
+      Chrome mit nachgebildetem Kern; in der echten App (WebKit) noch nicht angesehen.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
 - [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
       Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.
