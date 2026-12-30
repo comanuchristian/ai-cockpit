@@ -718,3 +718,66 @@ button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px -8px var(--accent);
 .assistant-outcome { display: flex; align-items: baseline; gap: 6px; font-size: 12px; color: var(--green); }
 .assistant-outcome.failed { color: var(--red); }
 .assistant-head .icon-btn.on { background: var(--select); color: var(--text); }
+
+/* Büro-Ansicht (OfficeView.tsx): Ordner = Trakt, Projekt = Büro, Sitzung = Person */
+.app.office-mode { grid-template-columns: 240px 1fr; }
+.app.office-mode.with-session { grid-template-columns: 240px minmax(0, 1fr) minmax(420px, 1fr); }
+.office { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.office-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; margin-bottom: 8px; }
+.office-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.office-key { width: 15px; height: 15px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font: 700 10px/1 sans-serif; color: #fff; background: var(--accent); }
+.office-key.needs_input { background: var(--orange); }
+.office-key.waiting { background: var(--green); }
+.office-floor { flex: 1; min-height: 0; overflow: auto; padding-bottom: 20px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 14px 24px; }
+.office-wing { min-width: 0; }
+.office-wing-name { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; border: none; background: none; font-size: 13px; font-weight: 600; color: var(--text); }
+.office-parts { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.office-part { position: relative; }
+.office-part svg { display: block; }
+.office-part button { position: absolute; margin: 0; padding: 0; border: none; background: none; transform: none !important; }
+.office-part .office-room:hover { background: var(--hover); }
+.office-part .office-sign { position: absolute; display: flex; align-items: center; justify-content: flex-start; gap: 5px; font-size: 11px; font-weight: 600; min-width: 0; color: var(--text); }
+.office-sign .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.office-part button.office-sign:hover { text-decoration: underline; }
+.office-more { flex: none; font-weight: 400; }
+.unlit .office-sign { color: var(--muted); font-weight: 400; }
+.unlit .office-sign .project-logo, .unlit .office-sign .project-monogram { opacity: .55; }
+.office-part .office-person { border-radius: 8px; }
+.office-part .office-person:hover, .office-part .office-person.active { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 0 0 1px var(--accent); }
+.office-card { position: fixed; z-index: 50; transform: translate(-50%, -100%); max-width: 290px; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); box-shadow: 0 8px 24px rgba(0, 0, 0, .2); font-size: 12px; pointer-events: none; overflow-wrap: anywhere; }
+.office-card.below { transform: translate(-50%, 0); }
+.office-card > strong, .office-card > span:last-child:not(.with-icon) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.o-ground { fill: var(--side); }
+.o-hall { fill: color-mix(in srgb, var(--text) 9%, var(--panel)); }
+.o-runner { fill: color-mix(in srgb, var(--text) 5%, var(--panel)); }
+.o-floor { fill: color-mix(in srgb, var(--text) 13%, var(--panel)); }
+.o-wall { fill: color-mix(in srgb, var(--text) 18%, var(--panel)); }
+.o-front { fill: color-mix(in srgb, var(--text) 8%, var(--panel)); stroke: var(--line); }
+.o-glass { fill: color-mix(in srgb, var(--text) 14%, transparent); stroke: color-mix(in srgb, var(--text) 16%, transparent); stroke-width: .7; }
+.o-room.lit .o-floor { fill: color-mix(in srgb, var(--pc) 13%, var(--bg)); }
+.o-room.lit .o-wall { fill: color-mix(in srgb, var(--pc) 26%, var(--bg)); }
+.o-room.lit .o-front { fill: color-mix(in srgb, var(--pc) 20%, var(--panel)); }
+.o-room.offline { opacity: .5; }
+.o-chair { fill: color-mix(in srgb, var(--text) 32%, var(--panel)); }
+.o-head { fill: color-mix(in srgb, #d9a679 70%, #fff); }
+.o-body { fill: var(--accent); }
+.o-arm { stroke: var(--orange); stroke-width: 4.5; stroke-linecap: round; }
+.o-person.needs_input .o-body { fill: var(--orange); }
+.o-person.waiting .o-body { fill: var(--green); }
+.o-person.starting .o-body { fill: var(--muted); }
+.o-person.exited, .o-person.dim { opacity: .4; }
+.o-desk-top { fill: color-mix(in srgb, #b98a5a 55%, var(--bg)); }
+.o-desk-front { fill: color-mix(in srgb, #b98a5a 75%, var(--panel)); }
+.o-desk-side { fill: color-mix(in srgb, #7d5a38 75%, var(--panel)); }
+.o-screen { fill: color-mix(in srgb, var(--text) 70%, var(--panel)); }
+.o-person.working .o-screen { fill: var(--accent); animation: pulse 2.4s infinite; }
+.o-person.shell .o-screen { stroke: var(--green); stroke-width: 1.2; }
+.o-bubble circle { fill: var(--green); }
+.o-person.needs_input .o-bubble circle { fill: var(--orange); }
+.o-bubble text { fill: #fff; font: 700 11px sans-serif; text-anchor: middle; }
+.o-bubble path { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.o-paper-top { fill: color-mix(in srgb, #fff 80%, var(--panel)); }
+.o-paper-front { fill: color-mix(in srgb, #fff 55%, var(--muted)); }
+.o-paper-side { fill: color-mix(in srgb, #fff 35%, var(--muted)); }
+.o-count { fill: var(--text); font-size: 11px; font-weight: 600; text-anchor: middle; }
+@media (prefers-reduced-motion: reduce) { .o-person.working .o-screen { animation: none; } }

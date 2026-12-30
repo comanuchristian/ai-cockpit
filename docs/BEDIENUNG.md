@@ -292,6 +292,18 @@ darauf öffnet das Projekt. Wer hier „+ Aufgabe“ wählt, sucht zuerst das Pr
 gewählte). Aufgaben eines gelöschten Projekts erscheinen hier als „(Projekt gelöscht)“ und lassen sich löschen.
 Alles andere – Starten, Rückfragen, Erledigt – funktioniert wie im Projekt-Board.
 
+**Büro-Ansicht:** Die Übersicht hat neben Liste und Kanban eine dritte Ansicht (Würfel-Symbol). Sie zeigt alles auf
+einen Blick von schräg oben: Jeder **Ordner** ist ein Trakt mit Flur (Unterordner sind eigene Trakte), jedes **Projekt**
+ein Büro, jede **Sitzung** eine Person am Schreibtisch.
+- Hand oben und „?“ = Rückfrage, Haken = fertig und wartet auf dich, gelb = arbeitet, leerer Stuhl = beendet;
+  ein Bildschirm ohne Person ist ein Terminal.
+- Büros in Farbe: Dort läuft etwas. Graue Büros haben keine laufende Sitzung; „Leere Büros“ oben rechts blendet Büros
+  ganz ohne Sitzung aus.
+- Papierstapel mit Zahl: Aufgaben, die noch nicht gestartet sind.
+- Darüberfahren zeigt Titel, Status, letzte Aktion und die offene Frage. Klick auf eine Person öffnet ihre Sitzung
+  rechts (✕ schließt nur die Anzeige), Klick auf Büro oder Türschild öffnet das Projekt, auf den Traktnamen den Ordner.
+- Jede Person behält ihren Platz. Mehr als sechs Sitzungen: Das Türschild zeigt „+2 weitere“, Dringendes bleibt sichtbar.
+
 **Sitzungen ohne Aufgabe im Board:** Auch die Sitzungen aus der Liste, die zu keiner Aufgabe gehören, stehen im Board
 – im Projekt die des Projekts, in der Gesamtübersicht alle. So sieht man auf einen Blick, wo jede Sitzung steht:
 *In Arbeit* (arbeitet/startet), *Rückfrage* (mit den Fragen auf der Karte), *Prüfen* (fertig, wartet auf dich),

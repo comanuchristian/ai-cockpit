@@ -76,6 +76,7 @@ Technik und Weg zu den Screenshots: `docs/ROADMAP.md` (Popup „Neu in Version X
 | `src/notify.ts` | Mac-Mitteilungen bei Rückfrage / fertig |
 | `src/ArchiveDialog.tsx`, `src/ArchivePanel.tsx` | Archivieren mit Wiedervorlage/Prüfauftrag/Vorschlag; Anzeige „Meldet sich“ und Archiv |
 | `src/KanbanBoard.tsx` | Kanban-Ansicht pro Projekt und in der Gesamtübersicht (Umschalter Liste/Kanban) |
+| `src/OfficeView.tsx` | Büro-Ansicht der Gesamtübersicht (Ordner = Trakt mit Flur, Projekt = Büro, Sitzung = Person), SVG ohne 3D-Bibliothek |
 | `src/TaskImages.tsx` | Screenshots in Aufgaben: ⌘V ins Detailfeld, `[Bild: …]`-Markierung, Vorschau |
 | `src/pins.tsx` | Anheften: angeheftete Aufgaben/Sitzungen oben in Kanban-Spalte und Liste (Kern: `pinned` in tasks/sessions) |
 | `src/search.tsx` | Suche in Liste und Kanban (Projekte, Aufgaben, Sitzungen; ⌘F), Zustand in `App.tsx` |
