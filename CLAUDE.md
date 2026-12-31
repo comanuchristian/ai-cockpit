@@ -86,6 +86,7 @@ Technik und Weg zu den Screenshots: `docs/ROADMAP.md` (Popup „Neu in Version X
 | `src-tauri/src/skills.rs`, `src/SkillsDialog.tsx` | Skills im Chat: „/“-Vorschläge und Übersicht (Projekt, persönlich, Plugins) |
 | `src-tauri/src/voice.rs`, `src/voice.tsx`, `src/VoiceSettings.tsx` | Spracheingabe (Mikrofon + Whisper offline, Feature `voice`, braucht cmake; `scripts/tauri-voice.mjs`) |
 | `src-tauri/src/assistant.rs`, `src/AssistantWindow.tsx` | Sprachassistent (Stufen 1–4): schwebendes Fenster, globales Kürzel ⌘⇧Leertaste, Fragen zum Stand an `claude -p`, Vorlesen, Aktionen nach „Ja“ über `remote::perform`, Gesprächsmodus mit VAD (`voice_speech`), freihändig mit Rufname (`assistant_wake`, Thread in `voice.rs`); Konzept `docs/KONZEPT-SPRACHASSISTENT.md` |
+| `src-tauri/src/assistant_claude.rs` | Claude-Aufruf des Sprachassistenten: vorgewärmter Prozess, ohne Hooks/MCP/CLAUDE.md (Tempo) |
 | `src-tauri/src/assistant_settings.rs` | Einstellungen per Sprachassistent ändern: Liste der änderbaren Einstellungen, Prüfung (neue Einstellung/neues Farbschema dort ergänzen) |
 | `src-tauri/src/piper.rs`, `src/SpeechVoiceSettings.tsx` | Stimme fürs Vorlesen: Systemstimmen (macOS `say`) oder Piper-Stimmen (offline, sherpa-onnx 1.13.8 + Stimme werden bei Bedarf geladen, feste Prüfsumme) |
 | `src/TerminalPopup.tsx` | Temporäres Terminal als Popup (Button „Terminal“ im Kanban), Schließen beendet die Shell |

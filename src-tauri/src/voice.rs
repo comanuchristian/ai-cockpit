@@ -2,8 +2,9 @@
 //!
 //! - Aufnahme (`cpal`) in einem eigenen Thread vom Standard-Eingabegerät. Am Remotedesktop ist das das
 //!   durchgereichte Mikrofon des eigenen Rechners. Mono, höchstens `MAX_SECS` Sekunden.
-//! - Erkennung erst nach dem Stopp: Modell laden, erkennen, Modell wieder freigeben – der Speicher
-//!   (je nach Modell 0,3–1 GB) ist nur während der Erkennung belegt.
+//! - Erkennung erst nach dem Stopp. Das Modell lädt schon während der Aufnahme (`preload`), damit danach keine
+//!   Wartezeit entsteht, und wird gleich nach der Erkennung bzw. beim Verwerfen freigegeben – der Speicher
+//!   (je nach Modell 0,3–1 GB) ist nur währenddessen belegt.
 //! - Modelle lädt die App bei Bedarf von Hugging Face (`ggerganov/whisper.cpp`) nach
 //!   `<App-Daten>/whisper/`, geprüft per SHA-256.
 //!
@@ -274,11 +275,15 @@ fn sha256_file(p: &std::path::Path) -> Result<String, String> {
 /// Fenster, das die laufende Aufnahme gestartet hat
 static OWNER: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
-/// Aufnahme starten (Standard-Mikrofon).
+/// Aufnahme starten (Standard-Mikrofon). `model_id`: Modell, mit dem danach erkannt wird – lädt schon jetzt.
 #[tauri::command]
-pub fn voice_start(window: tauri::Window) -> Result<(), String> {
+pub fn voice_start(window: tauri::Window, model_id: Option<String>) -> Result<(), String> {
     imp::start()?;
     *OWNER.lock().unwrap() = window.label().to_string();
+    let path = model_id.and_then(|id| model_path(window.app_handle(), model(&id).ok()?).ok());
+    if let Some(path) = path.filter(|p| p.is_file()) {
+        std::thread::spawn(move || imp::preload(&path));
+    }
     Ok(())
 }
 
@@ -286,7 +291,7 @@ pub fn voice_start(window: tauri::Window) -> Result<(), String> {
 /// seine Aufnahme verwerfen. Sonst bliebe das Mikrofon an und der Rufname-Zuhörer dauerhaft pausiert.
 pub fn window_closed(label: &str) {
     if *OWNER.lock().unwrap() == label && imp::is_recording() {
-        std::thread::spawn(|| imp::stop().map(|_| ()));
+        std::thread::spawn(discard);
     }
 }
 
@@ -387,6 +392,12 @@ pub fn recording() -> bool {
 #[tauri::command]
 pub fn voice_cancel() {
     let _ = imp::stop();
+    std::thread::spawn(imp::release); // wartet ggf., bis das Modell fertig geladen ist
+}
+
+fn discard() {
+    let _ = imp::stop();
+    imp::release();
 }
 
 /// Aufnahme beenden und erkennen. `language`: „de“, „en“ … oder „auto“.
@@ -394,7 +405,11 @@ pub fn voice_cancel() {
 pub async fn voice_stop(app: AppHandle, model_id: String, language: String) -> Result<String, String> {
     let m = model(&model_id)?;
     let path = model_path(&app, m)?;
-    let (samples, rate) = imp::stop()?;
+    let stopped = imp::stop();
+    if stopped.is_err() || !path.is_file() {
+        std::thread::spawn(imp::release);
+    }
+    let (samples, rate) = stopped?;
     if !path.is_file() {
         return Err("Das Sprachmodell fehlt – bitte in den Einstellungen herunterladen.".into());
     }
@@ -408,7 +423,9 @@ pub async fn voice_stop(app: AppHandle, model_id: String, language: String) -> R
     tauri::async_runtime::spawn_blocking(move || {
         let audio = resample(&samples, rate, 16_000);
         drop(samples);
-        imp::transcribe(&path, audio, lang, Some(&prompt))
+        let text = imp::transcribe(&path, audio, lang, Some(&prompt));
+        imp::release(); // auch wenn nichts zu erkennen war
+        text
     })
     .await
     .map_err(|e| e.to_string())?
@@ -519,7 +536,7 @@ mod imp {
     use super::MAX_SECS;
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{FromSample, Sample, SampleFormat, SizedSample};
-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
     use std::collections::VecDeque;
     use std::sync::{mpsc, Arc, Condvar, Mutex};
     use std::time::{Duration, Instant};
@@ -632,6 +649,13 @@ mod imp {
             std::thread::sleep(Duration::from_millis(40));
         }
         drop(stream);
+        if !stop.load(Ordering::Relaxed) {
+            // Von selbst zu Ende (`MAX_SECS`), vielleicht ist niemand mehr da: vorab geladenes Modell nicht behalten
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_secs(5));
+                release();
+            });
+        }
         *LIVE.lock().unwrap() = None;
         LEVEL.store(0, Ordering::Relaxed);
         let samples = std::mem::take(&mut *buf.lock().unwrap());
@@ -691,8 +715,13 @@ mod imp {
     const SEG_MAX_S: usize = 15;
     const PREROLL_MS: usize = 800;
     /// Sprachstück endet nach so viel Stille (kürzer schneidet Sätze an Denkpausen ab; der Rest hätte dann keinen
-    /// Rufname und ginge verloren)
-    const SEG_END_MS: u128 = 1200;
+    /// Rufname und ginge verloren). Gezählt ab dem Nachlauf des VAD (~0,4 s), wirklich still ist es also ~1,3 s.
+    const SEG_END_MS: usize = 900;
+    /// Nach so viel Stille den Satz schon einmal erkennen, während noch gewartet wird, ob er weitergeht. Meist geht er
+    /// nicht weiter, dann ist der Text am Ende des Stücks schon da.
+    const EARLY_MS: usize = 200;
+    /// Höchstens so oft je Stück (Rechenlast bei vielen Pausen)
+    const EARLY_MAX: usize = 4;
     /// Zwischenproben so lange nach Sprachbeginn: Fällt der Rufname, sieht man das schon beim Sprechen. Nur drei je
     /// Stück, weil jede so viel rechnet wie eine ganze Erkennung.
     const PEEK_MS: [usize; 3] = [900, 1800, 3000];
@@ -751,11 +780,33 @@ mod imp {
                 })
             });
             for p in pieces {
-                q.update(|s| s.pieces.push_back(p));
+                q.update(|s| s.pieces.push_back((p, None)));
                 std::thread::sleep(Duration::from_millis(200));
             }
         });
         out.into_inner().unwrap()
+    }
+
+    /// Test ohne Mikrofon: erst Vorab-Erkennung, dann das fertige Stück; liefert den Text und die Wartezeit ab dem
+    /// fertigen Stück. `same`: danach kam nur Stille (Vorab-Text gilt).
+    #[cfg(test)]
+    pub fn recognize_early(whisper: &std::path::Path, piece: Vec<f32>, same: bool) -> (String, Duration) {
+        let q = Queue::default();
+        let (tx, rx) = mpsc::channel();
+        let tx = Mutex::new(tx);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let done = |t, _| tx.lock().unwrap().send(t).unwrap();
+                recognize(&q, whisper, "de", &String::new, &|_| false, &done)
+            });
+            q.update(|s| s.early = Some((piece.clone(), 7)));
+            std::thread::sleep(Duration::from_secs(5));
+            let begin = Instant::now();
+            q.update(|s| s.pieces.push_back((piece, same.then_some(7))));
+            let text = rx.recv_timeout(Duration::from_secs(20));
+            q.update(|s| s.stop = true);
+            (text.unwrap(), begin.elapsed())
+        })
     }
 
     /// Ohne `join`: Der Zuhörer meldet seinen Zustand an die Menüleiste und braucht dafür den Haupt-Thread, der
@@ -855,7 +906,10 @@ mod imp {
     }
     #[derive(Default)]
     struct QueueState {
-        pieces: VecDeque<Vec<f32>>,
+        /// Fertige Stücke, mit der Kennung ihrer Vorab-Erkennung (falls danach nichts mehr gesagt wurde)
+        pieces: VecDeque<(Vec<f32>, Option<u64>)>,
+        /// Vorab-Erkennung in der Sprechpause (nur die neueste)
+        early: Option<(Vec<f32>, u64)>,
         /// Zwischenprobe des offenen Stücks (nur die neueste); ganze Stücke gehen vor
         peek: Option<Vec<f32>>,
         /// Sprache hat begonnen: Modell schon laden, während noch gesprochen wird
@@ -880,9 +934,13 @@ mod imp {
     ) {
         // Bis zur ersten Messung: Nur Apple Silicon (GPU) gilt als schnell genug für Zwischenproben
         let mut fast = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+        // Letzte Vorab-Erkennung: Kennung und Text
+        let mut known: Option<(u64, String)> = None;
         loop {
-            let (stop, piece, peek) = {
-                let idle = |s: &mut QueueState| !s.stop && !s.warm && s.pieces.is_empty() && s.peek.is_none();
+            let (stop, piece, early, peek) = {
+                let idle = |s: &mut QueueState| {
+                    !s.stop && !s.warm && s.pieces.is_empty() && s.early.is_none() && s.peek.is_none()
+                };
                 let (mut s, timeout) =
                     q.ready.wait_timeout_while(q.state.lock().unwrap(), Duration::from_secs(KEEP_MODEL_S), idle).unwrap();
                 if timeout.timed_out() {
@@ -892,29 +950,40 @@ mod imp {
                 }
                 s.warm = false;
                 let piece = s.pieces.pop_front();
-                let peek = if piece.is_none() { s.peek.take() } else { None };
-                (s.stop, piece, peek)
+                let early = if piece.is_none() { s.early.take() } else { None };
+                let peek = if piece.is_none() && early.is_none() { s.peek.take() } else { None };
+                (s.stop, piece, early, peek)
             };
             if stop {
                 return;
             }
             let is_peek = piece.is_none();
-            let Some(mut piece) = piece.or(peek) else {
+            let early_id = early.as_ref().map(|(_, id)| *id);
+            let piece_id = piece.as_ref().and_then(|(_, id)| *id);
+            let Some(mut audio) = piece.or(early.map(|(a, _)| (a, None))).map(|(a, _)| a).or(peek) else {
                 let _ = with_model(whisper, |_| Ok(()));
                 continue;
             };
-            if is_peek && (!fast || q.called.load(Ordering::Relaxed)) {
+            let called = q.called.load(Ordering::Relaxed);
+            if is_peek && (!fast || (called && early_id.is_none())) {
                 continue;
             }
-            boost(&mut piece);
-            let begin = Instant::now();
-            let text = transcribe(whisper, piece, lang, Some(&prompt())).unwrap_or_else(|e| {
-                eprintln!("Rufname: {e}");
-                String::new()
-            });
-            fast = begin.elapsed() < PEEK_MAX_COST;
+            let text = match known.take().filter(|(id, _)| piece_id == Some(*id)) {
+                Some((_, text)) => text, // in der Sprechpause schon erkannt, danach kam nur Stille
+                None => {
+                    boost(&mut audio);
+                    let begin = Instant::now();
+                    let text = transcribe(whisper, audio, lang, Some(&prompt())).unwrap_or_else(|e| {
+                        eprintln!("Rufname: {e}");
+                        String::new()
+                    });
+                    fast = begin.elapsed() < PEEK_MAX_COST;
+                    text
+                }
+            };
             if is_peek {
-                if !q.state.lock().unwrap().stop && on_peek(text.trim().to_string()) {
+                known = early_id.map(|id| (id, text.clone()));
+                if !called && !q.state.lock().unwrap().stop && on_peek(text.trim().to_string()) {
                     q.called.store(true, Ordering::Relaxed);
                 }
                 continue;
@@ -992,7 +1061,8 @@ mod imp {
                 // Eigene Aufnahme oder Vorlesen: nichts sammeln (sonst hört er sich selbst)
                 seg = Segmenter::default();
                 queue.talking.store(false, Ordering::Relaxed);
-                queue.state.lock().unwrap().peek = None;
+                let mut s = queue.state.lock().unwrap();
+                (s.peek, s.early) = (None, None);
                 continue;
             }
             let was = seg.in_speech;
@@ -1008,13 +1078,20 @@ mod imp {
             if let Some(peek) = seg.peek() {
                 queue.update(|s| s.peek = Some(peek));
             }
+            if let Some(early) = seg.early() {
+                queue.update(|s| {
+                    s.early = Some(early);
+                    s.peek = None; // die Vorab-Erkennung enthält mehr
+                });
+            }
             if let Some(piece) = piece {
+                let id = seg.early_id;
                 queue.update(|s| {
                     if s.pieces.len() >= MAX_QUEUE {
                         s.pieces.pop_front();
                     }
-                    s.pieces.push_back(piece);
-                    s.peek = None; // das ganze Stück ist da
+                    s.pieces.push_back((piece, id));
+                    (s.peek, s.early) = (None, None); // das ganze Stück ist da
                 });
             }
         }
@@ -1037,6 +1114,10 @@ mod imp {
         /// Länge von `audio` bei Sprachbeginn und Zahl der Zwischenproben seitdem
         start: usize,
         peeks: usize,
+        /// Vorab-Erkennung der laufenden Sprechpause; `None`, sobald weitergesprochen wird. Gilt nach dem Ende des
+        /// Stücks noch für dieses.
+        early_id: Option<u64>,
+        earlies: usize,
     }
 
     impl Segmenter {
@@ -1048,15 +1129,15 @@ mod imp {
             }
             if speech_in(ctx, window).unwrap_or(false) {
                 if !self.in_speech {
-                    (self.start, self.peeks) = (self.audio.len(), 0);
+                    (self.start, self.peeks, self.earlies) = (self.audio.len(), 0, 0);
                 }
                 self.in_speech = true;
-                self.quiet = 0;
+                self.resume();
             } else {
                 self.quiet += chunk16k.len();
             }
             let full = self.audio.len() >= 16_000 * SEG_MAX_S;
-            if self.in_speech && (full || self.quiet as u128 * 1000 / 16_000 > SEG_END_MS) {
+            if self.in_speech && (full || self.quiet > 16 * SEG_END_MS) {
                 self.in_speech = false;
                 self.quiet = 0;
                 return Some(std::mem::take(&mut self.audio));
@@ -1074,11 +1155,41 @@ mod imp {
         /// Ist eine Zwischenprobe fällig (`PEEK_MS` nach Sprachbeginn)? Dann das bisher Gesprochene.
         pub fn peek(&mut self) -> Option<Vec<f32>> {
             let due = *PEEK_MS.get(self.peeks)?;
-            if !self.in_speech || self.audio.len() < self.start + 16 * due {
+            // In der Sprechpause läuft schon die Vorab-Erkennung; eine Probe danach entwertete deren Text
+            if !self.in_speech || self.early_id.is_some() || self.audio.len() < self.start + 16 * due {
                 return None;
             }
             self.peeks += 1;
             Some(self.audio.clone())
+        }
+
+        /// Beginnt gerade eine Sprechpause (`EARLY_MS`)? Dann das bisher Gesprochene mit einer Kennung, einmal je Pause.
+        pub fn early(&mut self) -> Option<(Vec<f32>, u64)> {
+            static NEXT: AtomicU64 = AtomicU64::new(1);
+            if !self.in_speech || self.quiet < 16 * EARLY_MS || self.early_id.is_some() || self.earlies >= EARLY_MAX {
+                return None;
+            }
+            self.earlies += 1;
+            let id = NEXT.fetch_add(1, Ordering::Relaxed);
+            self.early_id = Some(id);
+            Some((self.audio.clone(), id))
+        }
+
+        /// Es wird (wieder) gesprochen
+        pub fn resume(&mut self) {
+            self.early_id = None;
+            self.quiet = 0;
+        }
+
+        #[cfg(test)]
+        pub fn pause(&mut self, samples: usize) {
+            self.quiet = samples;
+        }
+
+        /// Kennung der Vorab-Erkennung, die für das eben beendete Stück gilt
+        #[cfg(test)]
+        pub fn early_id(&self) -> Option<u64> {
+            self.early_id
         }
 
         /// Test: offenes Sprachstück mit so vielen Tonproben seit Sprachbeginn
@@ -1178,6 +1289,27 @@ mod imp {
         out
     }
 
+    /// Modell schon während der Aufnahme laden. Endete sie inzwischen, gleich wieder freigeben.
+    pub fn preload(path: &std::path::Path) {
+        let mut slot = MODEL.lock().unwrap();
+        if !is_recording() || EXITING.load(Ordering::Relaxed) || slot.as_ref().is_some_and(|(p, _)| p == path) {
+            return;
+        }
+        *slot = None; // nie zwei Modelle im Speicher
+        match load_model(path) {
+            Ok(ctx) => *slot = Some((path.to_path_buf(), ctx)),
+            Err(e) => eprintln!("Spracheingabe: {e}"), // meldet die Erkennung danach selbst
+        }
+    }
+
+    /// Modell freigeben, außer der Zuhörer hält es oder eine neue Aufnahme braucht es gleich.
+    pub fn release() {
+        let mut slot = MODEL.lock().unwrap();
+        if !KEEP_MODEL.load(Ordering::Relaxed) && !is_recording() {
+            *slot = None;
+        }
+    }
+
     fn load_model(path: &std::path::Path) -> Result<whisper_rs::WhisperContext, String> {
         use whisper_rs::{WhisperContext, WhisperContextParameters};
         whisper_rs::install_logging_hooks();
@@ -1271,6 +1403,8 @@ mod imp {
         Err(MISSING.into())
     }
     pub fn shutdown() {}
+    pub fn preload(_: &std::path::Path) {}
+    pub fn release() {}
     pub fn heard_speech(_: std::time::Duration) -> bool {
         false
     }
@@ -1434,8 +1568,14 @@ mod tests {
                     let hit = crate::assistant::is_call(&text, "Cockpit", "de");
                     println!("PROBE bei {:.1} s ({:.1} s): {text} → {hit}", i as f32 / 10.0, t.elapsed().as_secs_f32());
                 }
+                if let Some((mut early, id)) = seg.early() {
+                    imp::boost(&mut early);
+                    let t = std::time::Instant::now();
+                    let text = imp::transcribe(std::path::Path::new(&whisper), early, "de", Some(&prompt)).unwrap();
+                    println!("VORAB {id} bei {:.1} s ({:.1} s): {text}", i as f32 / 10.0, t.elapsed().as_secs_f32());
+                }
                 let Some(mut piece) = piece else { continue };
-                print!("bei {:.1} s: ", i as f32 / 10.0);
+                print!("bei {:.1} s (gilt Vorab {:?}): ", i as f32 / 10.0, seg.early_id());
                 let secs = piece.len() as f32 / 16_000.0;
                 imp::boost(&mut piece);
                 let t = std::time::Instant::now();
@@ -1458,6 +1598,31 @@ mod tests {
         assert!(seg.peek().is_none(), "die zweite ist noch nicht fällig");
         let mut long = imp::Segmenter::speaking(16 * 14_000);
         assert_eq!(std::iter::from_fn(|| long.peek()).count(), 3);
+    }
+
+    /// Vorab-Erkennung: einmal je Sprechpause, ungültig, sobald weitergesprochen wird, und nicht endlos oft.
+    #[cfg(feature = "voice")]
+    #[test]
+    fn vorab_in_der_sprechpause() {
+        assert!(imp::Segmenter::default().early().is_none());
+        let mut seg = imp::Segmenter::speaking(16_000);
+        assert!(seg.early().is_none(), "es wird noch gesprochen");
+        let mut ids = vec![];
+        for _ in 0..10 {
+            seg.pause(16 * 250);
+            if let Some((audio, id)) = seg.early() {
+                assert_eq!(audio.len(), 16_000);
+                assert_eq!(seg.early_id(), Some(id));
+                ids.push(id);
+            }
+            assert!(seg.early().is_none(), "nur einmal je Pause");
+            assert!(seg.early_id().is_none() || seg.peek().is_none(), "keine Probe nach der Vorab-Erkennung");
+            seg.resume();
+            assert!(seg.early_id().is_none(), "es ging weiter: Vorab-Text gilt nicht mehr");
+        }
+        assert_eq!(ids.len(), 4);
+        ids.dedup();
+        assert_eq!(ids.len(), 4);
     }
 
     /// Echtes Mikrofon des Zuhörers: liefert Daten und gilt nicht als veraltet (nichts wird erkannt oder gespeichert).
@@ -1483,6 +1648,23 @@ mod tests {
         assert_eq!(out.len(), n);
         assert!(out[0].1, "„es geht weiter“ fehlt");
         assert!(!out[n - 1].1);
+        imp::shutdown();
+    }
+
+    /// Vorab-Text wird übernommen statt neu gerechnet, aber nur, wenn danach nichts mehr gesagt wurde (nur Mac mit
+    /// Apple-Chip). `AIC_WHISPER_MODEL`, `AIC_WAV=<eine Datei>`.
+    #[cfg(feature = "voice")]
+    #[test]
+    #[ignore]
+    fn vorab_echt() {
+        let whisper = std::env::var("AIC_WHISPER_MODEL").unwrap();
+        let audio = read_wav(std::env::var("AIC_WAV").unwrap().split(',').next().unwrap());
+        imp::keep_model();
+        let run = |same| imp::recognize_early(std::path::Path::new(&whisper), audio.clone(), same);
+        let ((early, t1), (full, t2)) = (run(true), run(false));
+        println!("übernommen: {early} ({t1:?}) · neu: {full} ({t2:?})");
+        assert_eq!(early, full);
+        assert!(t1.as_millis() < 50 && t2 > t1);
         imp::shutdown();
     }
 

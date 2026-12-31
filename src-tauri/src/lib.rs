@@ -1,5 +1,6 @@
 mod archive;
 mod assistant;
+mod assistant_claude;
 mod assistant_settings;
 mod chat;
 mod editor;
@@ -375,6 +376,7 @@ pub fn run() {
             }
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 voice::window_closed(window.label());
+                assistant::window_closed(window.label());
             }
         })
         .setup(|app| {
@@ -429,6 +431,7 @@ pub fn run() {
             voice::voice_speech,
             assistant::open_assistant,
             assistant::assistant_ask,
+            assistant::assistant_warm,
             assistant::assistant_reset,
             assistant::assistant_confirm,
             assistant::assistant_dismiss,

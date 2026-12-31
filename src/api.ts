@@ -368,7 +368,8 @@ export const api = {
   voiceDownload: (modelId: string) => invoke<void>("voice_download", { modelId }),
   voiceCancelDownload: () => invoke<void>("voice_cancel_download"),
   voiceDelete: (modelId: string) => invoke<void>("voice_delete", { modelId }),
-  voiceStart: () => invoke<void>("voice_start"),
+  /** modelId: dieses Modell lädt schon während der Aufnahme */
+  voiceStart: (modelId?: string) => invoke<void>("voice_start", { modelId }),
   voiceLevel: () => invoke<number>("voice_level"),
   /** Aufnahme beenden und erkennen (language: „de“, „en“ … oder „auto“) */
   voiceStop: (modelId: string, language: string) => invoke<string>("voice_stop", { modelId, language }),
@@ -393,6 +394,8 @@ export const api = {
   assistantAnnounce: (session: string, language?: string, voice?: string) =>
     invoke<void>("assistant_announce", { session, language, voice }),
   /** Keine Ansagen, bis der Nutzer das Cockpit wieder anspricht */
+  /** Gleich kommt eine Frage: Claude schon starten, damit die Antwort schneller da ist */
+  assistantWarm: () => invoke<void>("assistant_warm"),
   assistantMute: () => invoke<void>("assistant_mute"),
   assistantReset: () => invoke<void>("assistant_reset"),
   assistantConfirm: (id: number) => invoke<AssistantOutcome[]>("assistant_confirm", { id }),

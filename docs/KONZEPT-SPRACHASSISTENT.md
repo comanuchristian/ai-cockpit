@@ -73,7 +73,7 @@ bestätigt man kurz („Soll ich …?“ → „Ja“); harmlose Einstellungen g
 - **Speicher** (Projektgrundsatz): Whisper braucht beim Erkennen 0,3–1 GB. Dauerhaft geladen bleibt nur die kleine
   VAD; Whisper wird erst bei Sprache geladen und nach einer Pause von etwa einer Minute wieder freigegeben.
   Tonpuffer höchstens 30 s als Ringpuffer.
-- **Wartezeit:** Erkennung ~0,5–2 s plus Claude-Antwort ~3–8 s. Für ein Gespräch spürbar, aber brauchbar. Ein kleines,
+- **Wartezeit** (Stand 31.12.: Claude ~1–2 s, siehe ARCHITEKTUR.md „Tempo“; ursprüngliche Schätzung:) Erkennung ~0,5–2 s plus Claude-Antwort ~3–8 s. Für ein Gespräch spürbar, aber brauchbar. Ein kleines,
   schnelles Modell für den Assistenten (z. B. Haiku) verkürzt das.
 - **Kosten:** Jeder Satz an den Assistenten ist ein Claude-Aufruf über das Abo des Nutzers. Ignorierte Sätze nach der
   VAD kosten nichts. Beim Gesprächsmodus kostet aber jeder Satz eine Einschätzung.

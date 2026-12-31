@@ -419,9 +419,17 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
 - **Fragen** (`assistant_ask`, im Hintergrund): Lagebild aus `remote::snapshot` (Projekte als Pfad, Sitzungen mit
   Status, Rückfragen, letzter Antwort gekürzt auf 600 Zeichen, Rückfragen zuerst; laufende Aufgaben und die
   letzten 10 erledigten; davor die nie gestarteten Aufgaben, siehe unten; gesamt ≤ 40.000 Zeichen) + bis zu 6 letzte Runden (nach 10 min vergessen, `assistant_reset`)
-  → `archive::run_claude` mit `claude -p --model <haiku|sonnet|opus> --tools "" --no-session-persistence
-  --output-format json` im Benutzerordner, Standardeingabe leer, 90 s Grenze. Antwort-JSON
+  → `assistant_claude::ask` (`claude -p --model <haiku|sonnet|opus> --tools ""`, siehe „Tempo“), 90 s Grenze. Antwort-JSON
   `{gemeint, antwort}`; ohne JSON gilt der Text als Antwort. Nur angesprochene Runden kommen ins Gedächtnis.
+- **Tempo** (`assistant_claude.rs`, gemessen 31.12. am M1 Max): Früher lud `claude` je Frage auch CLAUDE.md, Hooks,
+  Plugins, Skills und MCP-Server und dachte nach: 6–10 s. Jetzt `CLAUDE_CODE_SAFE_MODE=1` (als Variable, ältere
+  Versionen ignorieren sie; die Anmeldung bleibt, anders als bei `--setting-sources ""`), `--strict-mcp-config` und
+  eigener kurzer `--system-prompt`: ~1,8 s. Zusätzlich **vorgewärmt**: Der Prozess startet mit `--input-format
+  stream-json`, sobald der Rufname fällt (`on_peek`), im Fenster gesprochen oder getippt wird (`assistant_warm`), und
+  bekommt die Frage später: ~1,1 s. Höchstens ein wartender Prozess (~150 MB), einer je Frage, nach 2 min oder beim
+  Schließen des Fensters beendet. Fällt er aus, folgt ein frischer Versuch. Vorlesen beginnt nach ~0,6 s
+  (Piper „medium“; „high“ ~1,2 s). Ausprobiert und verworfen: Whisper mit Flash Attention (0,2 s schneller, überhörte
+  aber im Test den Rufname).
 - **Aufgaben ohne Sitzung:** `mark_unstarted` kennzeichnet nie gestartete Aufgaben (`Task::never_started`: offen, ohne
   Sitzung, Gespräch, Worktree, Ordner) und ergänzt ihre Beschreibung – nur für den Assistenten, der Stand fürs Handy
   bleibt gleich. Im Lagebild stehen sie vor den Sitzungen, damit die Kürzung sie nicht trifft: höchstens 80,
@@ -451,23 +459,27 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   `LIVE` Puffer und Abtastrate; `voice_speech` nimmt die letzte Sekunde, rechnet auf 16 kHz um und lässt den VAD
   laufen (Kontext nur während der Aufnahme geladen, mit `stop` frei): Sprache, wenn eine der letzten 12
   Wahrscheinlichkeiten (je 32 ms ≈ 0,4 s) über 0,5 liegt. Das Fenster fragt alle 150 ms (nie zwei Anfragen
-  gleichzeitig); Ende nach 1,2 s ohne Sprache. `None` (kein Modell, Fehler, Windows-Pfad mit Umlauten) → Lautstärke.
+  gleichzeitig); Ende nach 0,9 s ohne Sprache (plus ~0,4 s Nachlauf des VAD). `None` (kein Modell, Fehler, Windows-Pfad mit Umlauten) → Lautstärke.
   Geprüft: `cargo test --features voice vad_echt -- --ignored` (Satz von `say` ja; Stille, Rauschen, Klicken nein).
 - **Freihändig (Stufe 4, `assistantWake`, Standard aus):** Das Hauptfenster ruft `assistant_wake(enabled, name,
   model, language)` beim Start (nur wenn an) und bei jeder Änderung. `voice.rs` startet zwei Threads:
   - **Zuhörer** („rufname“, eigener Mikrofon-Stream, Eingang gedeckelt auf 15 s): `Segmenter` schneidet per VAD
-    Sprachstücke aus (0,8 s Vorlauf, Ende nach 1,2 s ohne Sprache, höchstens 15 s; Zeit in Tonproben, daher mit
+    Sprachstücke aus (0,8 s Vorlauf, Ende nach 0,9 s ohne Sprache plus ~0,4 s Nachlauf des VAD, höchstens 15 s; Zeit in Tonproben, daher mit
     Datei testbar). Pausiert, solange das Cockpit selbst aufnimmt oder vorliest. Alle 3 s prüft er das Mikrofon
     (`Mic::stale`) und öffnet es neu, wenn das Gerät weg ist, 5 s keine Daten oder 60 s nur Nullen kommen oder im
     System ein anderes Mikrofon eingestellt ist. Ohne Mikrofon versucht er es weiter.
   - **Erkennung** (`recognize`): Warteschlange mit höchstens 2 Stücken, damit während der Erkennung weiter zugehört
     wird. Leise Stücke hebt `boost` an. Das Whisper-Modell (`MODEL`, nie zwei gleichzeitig) lädt schon bei
-    Sprachbeginn und wird 60 s nach dem letzten Stück freigegeben (`KEEP_MODEL_S`); ohne Zuhörer wie bisher sofort
-    nach jeder Erkennung. Vorbild ist `wake_prompt` (nennt den Namen; ohne versteht Whisper einzelne Rufe oft
+    Sprachbeginn und wird 60 s nach dem letzten Stück freigegeben (`KEEP_MODEL_S`); ohne Zuhörer lädt es
+    beim Start einer Aufnahme (`preload`) und ist nach Erkennung oder Verwerfen sofort wieder frei (`release`). Vorbild ist `wake_prompt` (nennt den Namen; ohne versteht Whisper einzelne Rufe oft
     falsch). Bei undeutlichen Lauten plappert Whisper das Vorbild nach; `is_prompt_echo` verwirft das, bevor es als
     Frage gilt. Auf Apple Silicon rechnet Whisper auf der GPU (Feature `metal`, nur für dieses Ziel in `Cargo.toml`):
     etwa 0,6 s je Stück statt 3–20 s auf einer ausgelasteten CPU; gilt auch für die Spracheingabe. Intel-Macs und
     Windows rechnen auf der CPU. Metal verlangt, dass das Modell vor dem Prozessende frei ist (`voice::shutdown`).
+  - **Vorab-Erkennung in der Sprechpause:** 0,2 s nach Beginn einer Pause geht das bisher Gesprochene schon an die
+    Erkennung (`Segmenter::early`, höchstens 4× je Stück, nur bei schneller Erkennung). Endet das Stück ohne
+    weitere Sprache, übernimmt `recognize` diesen Text (Kennung `early_id`) statt neu zu rechnen: spart ~0,7 s.
+    Geht der Satz weiter, verfällt er. Tests: `vorab_in_der_sprechpause`, ignoriert `vorab_echt`.
   - **Früh anzeigen, dass er gehört hat:** 0,9 / 1,8 / 3,0 s nach Sprachbeginn (`PEEK_MS`) geht eine Kopie des offenen
     Stücks als Zwischenprobe an die Erkennung (nur die neueste, ganze Stücke gehen vor; keine mehr, sobald der Name
     fiel oder wenn die letzte Erkennung länger als 1,5 s dauerte). Steht der Rufname drin (`on_peek`), setzt der Kern

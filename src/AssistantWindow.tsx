@@ -58,8 +58,8 @@ const SILENCE_MS = 1500;
 const NOTHING_MS = 8000;
 /** Gesprächsmodus: so lange hört es nach einer Antwort weiter, bevor es still aufhört */
 const FOLLOW_MS = 7000;
-/** Mit VAD reicht eine kürzere Pause, weil Geräusche nicht als Sprache zählen */
-const SILENCE_VAD_MS = 1200;
+/** Mit VAD reicht eine kürzere Pause, weil Geräusche nicht als Sprache zählen (dazu kommen ~0,4 s Nachlauf des VAD) */
+const SILENCE_VAD_MS = 900;
 /** Gesprächsmodus: höchstens so oft hintereinander nach Überhörtem weiter zuhören */
 const MAX_OVERHEARD = 2;
 
@@ -392,7 +392,10 @@ export function AssistantWindow() {
       const isSpeech = speech ?? dict.level >= SPEECH_LEVEL;
       const isQuiet = speech === null ? dict.level <= SILENCE_LEVEL : !speech;
       if (isSpeech) {
-        if (!heard) setHeardSpeech(true);
+        if (!heard) {
+          setHeardSpeech(true);
+          api.assistantWarm().catch(() => {});
+        }
         heard = true;
         quietSince = null;
       } else if (isQuiet) {
@@ -441,7 +444,7 @@ export function AssistantWindow() {
           }
         })
         .catch(() => setSpeaking(false));
-    }, 300);
+    }, 150);
     return () => clearInterval(t);
   }, [speaking]);
 
@@ -638,7 +641,10 @@ export function AssistantWindow() {
         <input
           ref={inputRef}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            if (!input && e.target.value) api.assistantWarm().catch(() => {});
+            setInput(e.target.value);
+          }}
           placeholder={voice ? "Oder tippen …" : "Frage tippen …"}
           disabled={thinking}
         />
