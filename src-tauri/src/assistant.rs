@@ -2,7 +2,7 @@
 //!
 //! - Schwebendes Fenster `assistant` (immer im Vordergrund), geöffnet per Knopf oder globalem
 //!   Tastenkürzel ⌘⇧Leertaste (Windows: Strg+⇧+Leertaste), das auch in anderen Programmen wirkt.
-//! - Fragen beantwortet `claude -p` ohne Werkzeuge mit einem Lagebild aus `remote::snapshot`
+//! - Fragen beantwortet `claude -p` ohne Werkzeuge (`assistant_claude.rs`) mit einem Lagebild aus `remote::snapshot`
 //!   (Projekte, Sitzungen mit Status und letzter Antwort, Aufgaben). Claude entscheidet dabei auch,
 //!   ob er überhaupt gemeint war (`gemeint`).
 //! - Stufe 2: Claude schlägt Aktionen vor (Aufgabe, Sitzung, Nachricht, Rückfrage, archivieren, erledigt,
@@ -420,6 +420,7 @@ fn on_peek(app: &AppHandle, text: &str, language: &str) -> bool {
     if called {
         HEARD.lock().unwrap().call = Some((Call::Called, Instant::now()));
         show_window(app, Open::Called);
+        warm_up(app); // die Frage folgt gleich
     }
     called
 }
@@ -593,6 +594,24 @@ pub async fn assistant_ask(app: AppHandle, text: String, model: Option<String>, 
     r.map_err(|e| format!("Interner Fehler: {e}"))?
 }
 
+/// Es kommt gleich eine Frage (Aufnahme oder Tippen beginnt): `claude` schon starten (`assistant_claude.rs`).
+#[tauri::command]
+pub async fn assistant_warm(app: AppHandle) {
+    warm_up(&app);
+}
+
+fn warm_up(app: &AppHandle) {
+    let settings = app.state::<crate::AppState>().settings.lock().unwrap().clone();
+    let model = settings["assistantModel"].as_str().filter(|m| MODELS.contains(m)).unwrap_or(DEFAULT_MODEL);
+    crate::assistant_claude::warm_up(model);
+}
+
+pub fn window_closed(label: &str) {
+    if label == LABEL {
+        crate::assistant_claude::cool_down();
+    }
+}
+
 /// Offenen Vorschlag ausführen (Knopf „Ja“ oder ein klares gesprochenes „Ja“).
 #[tauri::command]
 pub async fn assistant_confirm(app: AppHandle, id: u64) -> Result<Vec<Outcome>, String> {
@@ -687,12 +706,7 @@ fn ask(app: &AppHandle, text: &str, model: &str, called: bool) -> Result<Reply, 
     let settings = app.state::<crate::AppState>().settings.lock().unwrap().clone();
     let settings = assistant_settings::overview(&settings, &voices);
     let prompt = build_prompt(&lage, &settings, &history, pending.as_deref(), text, called);
-    let args: Vec<String> = ["--model", model, "--tools", "", "--no-session-persistence", "--output-format", "json"]
-        .into_iter()
-        .map(String::from)
-        .collect();
-    let cwd = crate::platform::home_dir().unwrap_or_else(|| "/".into());
-    let out = crate::archive::run_claude(&cwd, &args, &prompt, TIMEOUT)?;
+    let out = crate::assistant_claude::ask(model, &prompt, TIMEOUT)?;
     let parsed = parse_reply(&out);
     let mut reply = Reply {
         addressed: parsed.addressed,
@@ -1826,11 +1840,6 @@ mod tests {
                        "description": "Archivierte Bestellungen sollen auffindbar sein."}]
         });
         let lage = lagebild(&snap, 1000);
-        let args: Vec<String> = ["--model", "haiku", "--tools", "", "--no-session-persistence", "--output-format", "json"]
-            .into_iter()
-            .map(String::from)
-            .collect();
-        let home = crate::platform::home_dir().unwrap();
         // (Gesagtes, gemeint?, erwartete Aktion)
         let faelle: [(&str, bool, Option<&str>); 10] = [
             ("Wo wartet etwas auf mich?", true, None),
@@ -1847,7 +1856,7 @@ mod tests {
         let settings = assistant_settings::overview(&serde_json::Value::Null, &[]);
         let pruefen = |(said, gemeint, typ): (&str, bool, Option<&str>)| {
             let t = Instant::now();
-            let out = crate::archive::run_claude(&home, &args, &build_prompt(&lage, &settings, "", None, said, false), TIMEOUT).unwrap();
+            let out = crate::assistant_claude::ask("haiku", &build_prompt(&lage, &settings, "", None, said, false), TIMEOUT).unwrap();
             let r = parse_reply(&out);
             let checked: Vec<_> = r.actions.iter().map(|a| proposal_step(&snap, &[], a)).collect();
             println!("{said} → {r:?} → {checked:?} ({:.1} s)", t.elapsed().as_secs_f32());
@@ -1861,7 +1870,7 @@ mod tests {
         }
         // Bestätigung eines offenen Vorschlags
         let pending = "- Rückfrage in „Versand“ beantworten: 9,90 €";
-        let out = crate::archive::run_claude(&home, &args, &build_prompt(&lage, &settings, "", Some(pending), "Ja, passt so.", true), TIMEOUT).unwrap();
+        let out = crate::assistant_claude::ask("haiku", &build_prompt(&lage, &settings, "", Some(pending), "Ja, passt so.", true), TIMEOUT).unwrap();
         let r = parse_reply(&out);
         println!("Ja, passt so. → {r:?}");
         assert!(r.confirm && r.actions.is_empty());

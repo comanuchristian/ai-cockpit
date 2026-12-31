@@ -159,30 +159,13 @@ pub fn ask_claude(folders: &[String], claude_id: &str, prompt: &str, timeout: Du
 }
 
 /// Startet `claude -p <args> -- <prompt>` im Ordner `cwd` und gibt den Antworttext zurück
-/// (`args` muss `--output-format json` enthalten). Auch vom Sprachassistenten genutzt (`assistant.rs`).
-pub fn run_claude(cwd: &str, args: &[String], prompt: &str, timeout: Duration) -> Result<String, String> {
-    #[cfg(not(windows))]
-    let mut cmd = {
-        let mut c = Command::new(crate::platform::login_shell());
-        c.args(["-l", "-c", r#"exec claude "$@""#, "claude"]);
-        c
-    };
-    #[cfg(windows)]
-    let mut cmd = {
-        let (program, pre) = crate::platform::claude_launch();
-        let mut c = Command::new(program);
-        c.args(pre);
-        c
-    };
-    crate::platform::no_console_window(&mut cmd);
+/// (`args` muss `--output-format json` enthalten).
+fn run_claude(cwd: &str, args: &[String], prompt: &str, timeout: Duration) -> Result<String, String> {
+    let mut cmd = claude_command();
     cmd.arg("-p").args(args);
     // Ende der Optionen, danach kommt nur noch die Frage
     cmd.arg("--").arg(prompt);
-    for k in crate::sessions::inherited_claude_vars() {
-        cmd.env_remove(k);
-    }
     cmd.current_dir(cwd)
-        .env_remove("AI_COCKPIT_EVENTS")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -228,6 +211,29 @@ pub fn run_claude(cwd: &str, args: &[String], prompt: &str, timeout: Duration) -
         return Err(if text.is_empty() { "Fehler bei claude".into() } else { text });
     }
     Ok(text)
+}
+
+/// `claude` ohne Argumente, bereinigte Umgebung (auch für den Sprachassistenten, `assistant_claude.rs`).
+pub fn claude_command() -> Command {
+    #[cfg(not(windows))]
+    let mut cmd = {
+        let mut c = Command::new(crate::platform::login_shell());
+        c.args(["-l", "-c", r#"exec claude "$@""#, "claude"]);
+        c
+    };
+    #[cfg(windows)]
+    let mut cmd = {
+        let (program, pre) = crate::platform::claude_launch();
+        let mut c = Command::new(program);
+        c.args(pre);
+        c
+    };
+    crate::platform::no_console_window(&mut cmd);
+    for k in crate::sessions::inherited_claude_vars() {
+        cmd.env_remove(k);
+    }
+    cmd.env_remove("AI_COCKPIT_EVENTS");
+    cmd
 }
 
 /// Holt das letzte {...}-Objekt aus einem Antworttext.

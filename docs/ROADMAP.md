@@ -242,6 +242,13 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       beginnt mit `/<skill>`. Geprüft: `cargo test` (Namensprüfung), WebKit-Test mit Beispieldaten (Auswahl,
       Anzeige auf der Karte), echter Claude-Start mit `/context` als Startnachricht führt den Befehl aus.
       Offen: Handy-Aufträge (`remote.rs`) haben noch keinen Skill.
+- [x] **Sprachassistent schneller** (31.12.): Hauptursache war der Claude-Aufruf (6–10 s, lud Hooks, MCP-Server und
+      CLAUDE.md mit). Jetzt ohne Ballast und vorgewärmt (~1,1 s), Satz wird schon in der Sprechpause erkannt, kürzere
+      Endpause (~1,3 statt ~1,6 s). Vom Satzende bis zur Stimme rechnerisch ~3 statt ~9–13 s. Geprüft: `cargo test`,
+      echte Aufrufe (`assistant_echt`, `warm_echt`, `vorab_echt`, `rufname_echt`). **Offen:** in der App mit echtem
+      Mikrofon; Windows; ob die kürzere Endpause Sätze mit Denkpausen abschneidet (dann `SEG_END_MS` erhöhen).
+      Beobachtet, schon vorher so: Folgt die Frage ohne Pause auf „Cockpit“, lässt Whisper den Namen bei künstlicher
+      Stimme (`say`) manchmal weg, dann gilt der Satz als nicht gemeint.
 - [x] Release **0.1.15** (31.12.): „Gehört“ schon beim Sprechen, Büro-Ansicht, Einstellungen per Sprache, Ansagen,
       Korrektur „Andere reden nur“. Popup mit drei Screenshots (Chrome headless, nachgebildeter Kern, Beispieldaten).
 - [x] Release **0.1.14** (23.12.): Suche in Liste und Kanban. Popup mit einem Screenshot (Chrome headless,

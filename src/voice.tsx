@@ -154,7 +154,7 @@ export function useDictation(onText: (text: string) => void): Dictation {
       if (phaseRef.current !== "download") return; // abgebrochen
     }
     try {
-      await api.voiceStart();
+      await api.voiceStart(voiceModel());
       set("recording");
     } catch (e) {
       setError(String(e));
