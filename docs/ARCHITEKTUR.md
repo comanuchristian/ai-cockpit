@@ -464,14 +464,22 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
     wird. Leise Stücke hebt `boost` an. Das Whisper-Modell (`MODEL`, nie zwei gleichzeitig) lädt schon bei
     Sprachbeginn und wird 60 s nach dem letzten Stück freigegeben (`KEEP_MODEL_S`); ohne Zuhörer wie bisher sofort
     nach jeder Erkennung. Vorbild ist `wake_prompt` (nennt den Namen; ohne versteht Whisper einzelne Rufe oft
-    falsch). Auf Apple Silicon rechnet Whisper auf der GPU (Feature `metal`, nur für dieses Ziel in `Cargo.toml`):
+    falsch). Bei undeutlichen Lauten plappert Whisper das Vorbild nach; `is_prompt_echo` verwirft das, bevor es als
+    Frage gilt. Auf Apple Silicon rechnet Whisper auf der GPU (Feature `metal`, nur für dieses Ziel in `Cargo.toml`):
     etwa 0,6 s je Stück statt 3–20 s auf einer ausgelasteten CPU; gilt auch für die Spracheingabe. Intel-Macs und
     Windows rechnen auf der CPU. Metal verlangt, dass das Modell vor dem Prozessende frei ist (`voice::shutdown`).
+  - **Früh anzeigen, dass er gehört hat:** 0,9 / 1,8 / 3,0 s nach Sprachbeginn (`PEEK_MS`) geht eine Kopie des offenen
+    Stücks als Zwischenprobe an die Erkennung (nur die neueste, ganze Stücke gehen vor; keine mehr, sobald der Name
+    fiel oder wenn die letzte Erkennung länger als 1,5 s dauerte). Steht der Rufname drin (`on_peek`), setzt der Kern
+    `Call::Called` in `HEARD` und öffnet das Fenster ohne Fokus (`called=1`) bzw. sendet `assistant-heard`; das Fenster
+    zeigt „gehört“. Beantwortet wird nur das ganze Stück (`on_heard`). Gilt es doch nicht dem Assistenten, nimmt
+    `not_called` die Anzeige zurück, und ein nur dafür geöffnetes, unbenutztes Fenster schließt sich. Ohne
+    Folgestück verfällt der Ruf nach 20 s (`CALL_FOR`).
   `wake_match` prüft, ob ein Satz des Stücks mit dem Rufname beginnt (bis zu zwei Füllwörter wie „Hey“ davor, grobe
   Lautschrift ck/c→k, ph→f, doppelte Buchstaben; ab 6 Buchstaben ein Fehler erlaubt; Name aus bis zu 3 Wörtern
   zusammengesetzt, „Cock-Pit“). Treffer: Rest in `HEARD`, Fenster öffnen bzw. `assistant-heard` senden; das Fenster
   holt die Frage mit `assistant_take_heard` ab (denkt es gerade nach, kommt sie danach dran). Nur Rufname → Fenster
-  hört zu (`assistant-listen`); wird schon weitergesprochen, gilt stattdessen das nächste Stück als Frage (`ARMED`).
+  hört zu (`Call::Listen`, ebenfalls über `assistant_take_heard`); wird schon weitergesprochen, gilt stattdessen das nächste Stück als Frage (`ARMED`).
   Sonst wird der Text verworfen. Menüleiste: 🎙 über `indicators::set_listening`, nur solange das Mikrofon Ton
   liefert; der Grund für eine Störung steht über `assistant_wake_state` in den Einstellungen (Ereignis
   `assistant-wake-changed`). `voice::window_closed` verwirft die Aufnahme eines geschlossenen Fensters (sonst bliebe der

@@ -377,8 +377,10 @@ export const api = {
   assistantWake: (enabled: boolean, name: string, model: string, language: string) =>
     invoke<WakeState>("assistant_wake", { enabled, name, model, language }),
   assistantWakeState: () => invoke<WakeState>("assistant_wake_state"),
-  /** Frage nach dem Rufname abholen (einmal) */
-  assistantTakeHeard: () => invoke<string | null>("assistant_take_heard"),
+  /** Frage nach dem Rufname abholen (einmal). call: „called“ = Rufname gehört, es wird noch gesprochen oder erkannt;
+   *  „listen“ = es kam nur der Rufname, jetzt zuhören */
+  assistantTakeHeard: () =>
+    invoke<{ text: string | null; call: "called" | "listen" | null }>("assistant_take_heard"),
   /** VAD-Modell bereitstellen (lädt beim ersten Mal 0,9 MB); false = nicht verfügbar */
   voiceVad: () => invoke<boolean>("voice_vad"),
   /** Während der Aufnahme: wird gerade gesprochen? null = kein VAD (dann Lautstärke) */

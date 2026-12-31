@@ -169,6 +169,10 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   Erkannt wird nur auf diesem Rechner, alles ohne Rufname wird sofort verworfen und nie an Claude geschickt. Zwischen
   Ruf und Reaktion liegen etwa 2 s (Macs mit Apple-Chip), auf Intel-Macs und Windows mehr. Ähnlich klingende Wörter („Copilot“) können
   ihn versehentlich wecken. Während er vorliest, hört er nicht auf den Namen (Esc beendet das Vorlesen).
+  **Gehört?** Schon während du sprichst, erscheint das Fenster mit grünem Haken und „‚Cockpit‘ gehört“, meist etwa
+  1–2 s nach dem Rufname. Sprich einfach weiter. War es ein Fehlalarm, verschwindet die Anzeige wieder (ein nur dafür geöffnetes Fenster schließt
+  sich). Auf Intel-Macs und Windows gibt es sie nur, wenn der Rechner schnell genug erkennt; sonst wie bisher erst
+  nach dem Satz.
   Versteht er schlecht: Eingangspegel des Mikrofons in macOS prüfen (Systemeinstellungen → Ton → Eingabe, etwa 75 %).
   Kurze Projekt- und Sitzungsnamen kennt die Erkennung und schreibt sie eher richtig.
   Voraussetzung: ein geladenes Sprachmodell der Spracheingabe. Kostet Rechenzeit, solange im Raum gesprochen wird, und

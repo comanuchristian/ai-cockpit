@@ -575,6 +575,15 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    ca. 0,6 s, auch für die Spracheingabe). **Offen:** mit echtem Mikrofon im Raum
    (Headset-Wechsel, Ruhezustand), Windows; ähnlich Klingendes („Copilot“, „Komm mit“) kann wecken;
    „Hey Cockpit“ bei starkem Rauschen wird noch verfehlt („Helikopter“); Release-Build (universal) mit Metal bauen.
+   **„Andere reden nur“ behoben (30.12.):** Diese Frage kam scheinbar von selbst beim Assistenten an. Whisper plapperte
+   bei undeutlichen Lauten sein Vorbild (`wake_prompt`) nach. Halbsatz entfernt (Rufname im Vergleich mit
+   `guete_echt` gleich gut erkannt), Nachgeplappertes verwirft jetzt `is_prompt_echo`. Test: `vorbild_nachgeplappert`.
+   **Offen:** mit echtem Mikrofon ausprobieren.
+   **Früher sehen, ob er gehört hat (31.12.):** Zwischenproben während des Sprechens; das Fenster zeigt „gehört“, bevor
+   der Satz zu Ende ist. Gemessen mit `rufname_echt` (Apple Silicon, Dateien): „Cockpit, welche Sitzungen warten auf
+   mich?“ nach 2,1 s statt 5,1 s, nur „Cockpit“ nach 2,1–2,7 s statt 3,3 s. Tests: `zwischenproben`, `frueh_gehoert`; Fenster
+   im Browser mit nachgebildetem Kern (Frage, nur Rufname, Fehlalarm). **Offen:** mit echtem Mikrofon ausprobieren
+   (Fehlalarme durch ähnliche Wörter, Rechenlast bei viel Gespräch im Raum).
    **Immer ansprechbar, nur mit Namen, meldet sich selbst (28.12.):** Mit Freihändig beginnt jede Anrede mit dem
    Rufname; das Nachhören ohne Namen entfällt (es schickte auch Gespräche im Raum an Claude). Ansagen: sagt laut
    Bescheid, wenn eine Sitzung fertig ist oder eine Rückfrage hat, sobald niemand redet; „Cockpit, sei still“ stoppt

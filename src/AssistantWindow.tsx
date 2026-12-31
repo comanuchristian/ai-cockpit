@@ -66,6 +66,10 @@ const MAX_OVERHEARD = 2;
 export const ASSISTANT_SHORTCUT = shortcut("⇧Leertaste");
 
 const startListening = new URLSearchParams(window.location.search).get("listen") === "1";
+/** Vom Rufname geöffnet, bevor der ganze Satz erkannt war: schließt sich wieder, wenn es ein Fehlalarm war */
+const openedByCall = new URLSearchParams(window.location.search).get("called") === "1";
+/** So lange höchstens „gehört“ anzeigen, falls der Satz dazu nie ankommt (wie `CALL_FOR` im Kern) */
+const CALLED_MS = 20_000;
 /** Nur einmal je Fenster automatisch zuhören (React ruft Effekte im Entwicklungsmodus doppelt auf) */
 let autoStarted = false;
 /** VAD nur einmal anfordern: ein zweiter gleichzeitiger Download würde als „nicht verfügbar“ enden */
@@ -78,6 +82,12 @@ export function AssistantWindow() {
   const [speaking, setSpeaking] = useState(false);
   const [input, setInput] = useState("");
   const [voice, setVoice] = useState<boolean | null>(null);
+  /** Rufname gehört, der Satz läuft noch oder wird gerade erkannt */
+  const [called, setCalled] = useState(false);
+  /** Das Fenster wurde schon gebraucht (Frage, Zuhören): nicht mehr von selbst schließen */
+  const used = useRef(!openedByCall);
+  const inputTextRef = useRef(input);
+  inputTextRef.current = input;
   const nextId = useRef(1);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -261,7 +271,13 @@ export function AssistantWindow() {
       dict.toggle();
       return;
     }
+    startDictation();
+  };
+  /** Aufnahme auf Wunsch des Nutzers beginnen (Knopf, Kürzel oder Rufname) */
+  const startDictation = () => {
+    const dict = dRef.current;
     if (dict.phase !== "idle" || thinkingRef.current) return;
+    used.current = true;
     api.assistantStopSpeaking().catch(() => {});
     setSpeaking(false);
     listenAfter.current = false;
@@ -275,6 +291,8 @@ export function AssistantWindow() {
   askRef.current = askCockpit;
   const toggleRef = useRef(toggle);
   toggleRef.current = toggle;
+  const startRef = useRef(startDictation);
+  startRef.current = startDictation;
 
   /** Von selbst weiter zuhören (Gesprächsmodus / Antwort auf eine Rückfrage) */
   const listenAgain = () => {
@@ -288,13 +306,25 @@ export function AssistantWindow() {
   const listenAgainRef = useRef(listenAgain);
   listenAgainRef.current = listenAgain;
 
-  // Freihändig (Stufe 4): Frage nach dem Rufname übernehmen – beim Öffnen und solange das Fenster offen ist
+  // Freihändig (Stufe 4): Rufname gehört (Anzeige), Frage danach übernehmen oder – kam nur der Rufname – zuhören;
+  // beim Öffnen und solange das Fenster offen ist
   useEffect(() => {
     const take = () =>
       api
         .assistantTakeHeard()
-        .then((t) => {
-          if (!t) return;
+        .then(({ text: t, call }) => {
+          setCalled(call === "called");
+          if (call === "listen") {
+            used.current = true;
+            voiceAvailable().then((ok) => ok && startRef.current());
+          }
+          if (!t) {
+            // Fehlalarm: ein nur dafür geöffnetes, unbenutztes Fenster wieder schließen
+            const untouched = !used.current && !entriesRef.current.length && !inputTextRef.current;
+            if (!call && untouched) getCurrentWindow().close();
+            return;
+          }
+          used.current = true;
           overhearing.current = false;
           if (thinkingRef.current) {
             waiting.current = t;
@@ -327,15 +357,11 @@ export function AssistantWindow() {
     };
   }, []);
 
-  // Nur der Rufname: zuhören – anders als das Kürzel beendet er eine laufende Aufnahme nicht
   useEffect(() => {
-    const un = listen("assistant-listen", () => {
-      if (dRef.current.phase === "idle") toggleRef.current();
-    });
-    return () => {
-      un.then((f) => f());
-    };
-  }, []);
+    if (!called) return;
+    const t = setTimeout(() => setCalled(false), CALLED_MS);
+    return () => clearTimeout(t);
+  }, [called]);
 
   useEffect(() => {
     const un = listen("assistant-toggle", () => toggleRef.current());
@@ -465,6 +491,8 @@ export function AssistantWindow() {
         ? { cls: "busy", label: "Erkenne Sprache …" }
         : d.phase === "download"
           ? { cls: "busy", label: `Lade Sprachmodell … ${Math.round(d.progress * 100)} %` }
+          : called
+            ? { cls: "called", label: "Gehört – ich höre dir zu …" }
           : thinking
             ? { cls: "busy", label: "Denkt nach …" }
             : speaking
@@ -483,7 +511,7 @@ export function AssistantWindow() {
           title={d.phase === "recording" ? "Fertig gesprochen" : `Sprechen (${ASSISTANT_SHORTCUT})`}
           style={d.phase === "recording" ? { boxShadow: `0 0 0 ${3 + lvl * 9}px color-mix(in srgb, var(--accent) 35%, transparent)` } : undefined}
         >
-          {phase.cls === "busy" ? <span className="spinner" /> : <Icon name="mic" size={18} />}
+          {phase.cls === "busy" ? <span className="spinner" /> : <Icon name={phase.cls === "called" ? "check" : "mic"} size={18} />}
         </button>
         <div className="assistant-title">
           <b>Assistent</b>
@@ -517,6 +545,12 @@ export function AssistantWindow() {
           <Icon name="x" />
         </button>
       </header>
+
+      {phase.cls === "called" && (
+        <div className="assistant-called">
+          <Icon name="check" size={14} /> „{settings.assistantWakeName}“ gehört – sprich ruhig weiter
+        </div>
+      )}
 
       <div className="assistant-list" ref={listRef}>
         {entries.length === 0 && (

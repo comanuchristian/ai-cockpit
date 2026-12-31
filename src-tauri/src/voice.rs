@@ -352,6 +352,9 @@ pub struct ListenerConfig {
     pub paused: fn() -> bool,
     /// Erkannter Text eines Sprachstücks (leer: nichts verstanden); `true`: es wird gerade weitergesprochen
     pub on_text: Box<dyn Fn(String, bool) + Send>,
+    /// Zwischenprobe: Text des Satzanfangs, während noch gesprochen wird. `true` = Rufname gehört, keine weitere
+    /// Probe in diesem Stück. Danach folgt immer `on_text` mit dem ganzen Stück (außer es wird pausiert).
+    pub on_peek: Box<dyn Fn(String) -> bool + Send>,
     /// Zustand des Mikrofons geändert: `None` = hört, sonst der Grund, warum nicht
     pub on_state: Box<dyn Fn(Option<String>) + Send>,
 }
@@ -690,6 +693,11 @@ mod imp {
     /// Sprachstück endet nach so viel Stille (kürzer schneidet Sätze an Denkpausen ab; der Rest hätte dann keinen
     /// Rufname und ginge verloren)
     const SEG_END_MS: u128 = 1200;
+    /// Zwischenproben so lange nach Sprachbeginn: Fällt der Rufname, sieht man das schon beim Sprechen. Nur drei je
+    /// Stück, weil jede so viel rechnet wie eine ganze Erkennung.
+    const PEEK_MS: [usize; 3] = [900, 1800, 3000];
+    /// Dauerte die letzte Erkennung länger (Intel-Mac, Windows), gibt es keine Proben: Sie hielten die Antwort auf.
+    const PEEK_MAX_COST: Duration = Duration::from_millis(1500);
     /// Höchstens so viele Sprachstücke warten auf die Erkennung (das älteste fällt weg)
     const MAX_QUEUE: usize = 2;
     /// So lange nach dem letzten Sprachstück bleibt das Whisper-Modell geladen
@@ -734,7 +742,7 @@ mod imp {
         let out = Mutex::new(vec![]);
         std::thread::scope(|s| {
             s.spawn(|| {
-                recognize(&q, whisper, "de", &|| prompt.to_string(), &|t, more| {
+                recognize(&q, whisper, "de", &|| prompt.to_string(), &|_| false, &|t, more| {
                     let mut o = out.lock().unwrap();
                     o.push((t, more));
                     if o.len() == n {
@@ -842,10 +850,14 @@ mod imp {
         ready: Condvar,
         /// Es wird gerade gesprochen (Sprachstück noch offen)
         talking: AtomicBool,
+        /// Im offenen Sprachstück fiel der Rufname schon: keine weiteren Zwischenproben
+        called: AtomicBool,
     }
     #[derive(Default)]
     struct QueueState {
         pieces: VecDeque<Vec<f32>>,
+        /// Zwischenprobe des offenen Stücks (nur die neueste); ganze Stücke gehen vor
+        peek: Option<Vec<f32>>,
         /// Sprache hat begonnen: Modell schon laden, während noch gesprochen wird
         warm: bool,
         stop: bool,
@@ -863,11 +875,14 @@ mod imp {
         whisper: &std::path::Path,
         lang: &'static str,
         prompt: &dyn Fn() -> String,
+        on_peek: &dyn Fn(String) -> bool,
         on_text: &dyn Fn(String, bool),
     ) {
+        // Bis zur ersten Messung: Nur Apple Silicon (GPU) gilt als schnell genug für Zwischenproben
+        let mut fast = cfg!(all(target_os = "macos", target_arch = "aarch64"));
         loop {
-            let (stop, piece) = {
-                let idle = |s: &mut QueueState| !s.stop && !s.warm && s.pieces.is_empty();
+            let (stop, piece, peek) = {
+                let idle = |s: &mut QueueState| !s.stop && !s.warm && s.pieces.is_empty() && s.peek.is_none();
                 let (mut s, timeout) =
                     q.ready.wait_timeout_while(q.state.lock().unwrap(), Duration::from_secs(KEEP_MODEL_S), idle).unwrap();
                 if timeout.timed_out() {
@@ -876,20 +891,34 @@ mod imp {
                     continue;
                 }
                 s.warm = false;
-                (s.stop, s.pieces.pop_front())
+                let piece = s.pieces.pop_front();
+                let peek = if piece.is_none() { s.peek.take() } else { None };
+                (s.stop, piece, peek)
             };
             if stop {
                 return;
             }
-            let Some(mut piece) = piece else {
+            let is_peek = piece.is_none();
+            let Some(mut piece) = piece.or(peek) else {
                 let _ = with_model(whisper, |_| Ok(()));
                 continue;
             };
+            if is_peek && (!fast || q.called.load(Ordering::Relaxed)) {
+                continue;
+            }
             boost(&mut piece);
+            let begin = Instant::now();
             let text = transcribe(whisper, piece, lang, Some(&prompt())).unwrap_or_else(|e| {
                 eprintln!("Rufname: {e}");
                 String::new()
             });
+            fast = begin.elapsed() < PEEK_MAX_COST;
+            if is_peek {
+                if !q.state.lock().unwrap().stop && on_peek(text.trim().to_string()) {
+                    q.called.store(true, Ordering::Relaxed);
+                }
+                continue;
+            }
             let s = q.state.lock().unwrap();
             let (stop, more) = (s.stop, !s.pieces.is_empty() || q.talking.load(Ordering::Relaxed));
             drop(s);
@@ -910,12 +939,12 @@ mod imp {
     }
 
     fn listen(stop: Arc<AtomicBool>, mut ctx: whisper_rs::WhisperVadContext, config: super::ListenerConfig) {
-        let super::ListenerConfig { whisper, language, prompt, paused, on_text, on_state, .. } = config;
+        let super::ListenerConfig { whisper, language, prompt, paused, on_text, on_peek, on_state, .. } = config;
         let lang = super::clean_language(&language);
         KEEP_MODEL.store(true, Ordering::Relaxed);
         let queue = Arc::new(Queue::default());
         let q = queue.clone();
-        let worker = std::thread::spawn(move || recognize(&q, &whisper, lang, &prompt, &on_text));
+        let worker = std::thread::spawn(move || recognize(&q, &whisper, lang, &prompt, &on_peek, &on_text));
 
         // Zustand nur bei Änderung melden
         let mut reported: Option<Option<String>> = None;
@@ -963,6 +992,7 @@ mod imp {
                 // Eigene Aufnahme oder Vorlesen: nichts sammeln (sonst hört er sich selbst)
                 seg = Segmenter::default();
                 queue.talking.store(false, Ordering::Relaxed);
+                queue.state.lock().unwrap().peek = None;
                 continue;
             }
             let was = seg.in_speech;
@@ -972,7 +1002,11 @@ mod imp {
                 *LAST_SPEECH.lock().unwrap() = Some(Instant::now());
             }
             if seg.in_speech && !was {
+                queue.called.store(false, Ordering::Relaxed);
                 queue.update(|s| s.warm = true);
+            }
+            if let Some(peek) = seg.peek() {
+                queue.update(|s| s.peek = Some(peek));
             }
             if let Some(piece) = piece {
                 queue.update(|s| {
@@ -980,6 +1014,7 @@ mod imp {
                         s.pieces.pop_front();
                     }
                     s.pieces.push_back(piece);
+                    s.peek = None; // das ganze Stück ist da
                 });
             }
         }
@@ -999,6 +1034,9 @@ mod imp {
         in_speech: bool,
         /// Tonproben seit der letzten Sprache
         quiet: usize,
+        /// Länge von `audio` bei Sprachbeginn und Zahl der Zwischenproben seitdem
+        start: usize,
+        peeks: usize,
     }
 
     impl Segmenter {
@@ -1009,6 +1047,9 @@ mod imp {
                 return None;
             }
             if speech_in(ctx, window).unwrap_or(false) {
+                if !self.in_speech {
+                    (self.start, self.peeks) = (self.audio.len(), 0);
+                }
                 self.in_speech = true;
                 self.quiet = 0;
             } else {
@@ -1028,6 +1069,22 @@ mod imp {
                 }
             }
             None
+        }
+
+        /// Ist eine Zwischenprobe fällig (`PEEK_MS` nach Sprachbeginn)? Dann das bisher Gesprochene.
+        pub fn peek(&mut self) -> Option<Vec<f32>> {
+            let due = *PEEK_MS.get(self.peeks)?;
+            if !self.in_speech || self.audio.len() < self.start + 16 * due {
+                return None;
+            }
+            self.peeks += 1;
+            Some(self.audio.clone())
+        }
+
+        /// Test: offenes Sprachstück mit so vielen Tonproben seit Sprachbeginn
+        #[cfg(test)]
+        pub fn speaking(samples: usize) -> Self {
+            Segmenter { audio: vec![0.0; samples], in_speech: true, ..Default::default() }
         }
     }
 
@@ -1368,8 +1425,17 @@ mod tests {
         for file in std::env::var("AIC_WAV").unwrap().split(',') {
             println!("{file}");
             let mut seg = imp::Segmenter::default();
-            for chunk in read_wav(file).chunks(1600) {
-                let Some(mut piece) = seg.push(chunk, &mut ctx) else { continue };
+            for (i, chunk) in read_wav(file).chunks(1600).enumerate() {
+                let piece = seg.push(chunk, &mut ctx);
+                if let Some(mut peek) = seg.peek() {
+                    imp::boost(&mut peek);
+                    let t = std::time::Instant::now();
+                    let text = imp::transcribe(std::path::Path::new(&whisper), peek, "de", Some(&prompt)).unwrap();
+                    let hit = crate::assistant::is_call(&text, "Cockpit", "de");
+                    println!("PROBE bei {:.1} s ({:.1} s): {text} → {hit}", i as f32 / 10.0, t.elapsed().as_secs_f32());
+                }
+                let Some(mut piece) = piece else { continue };
+                print!("bei {:.1} s: ", i as f32 / 10.0);
                 let secs = piece.len() as f32 / 16_000.0;
                 imp::boost(&mut piece);
                 let t = std::time::Instant::now();
@@ -1379,6 +1445,19 @@ mod tests {
             }
         }
         imp::shutdown();
+    }
+
+    /// Höchstens drei Zwischenproben je Sprachstück (Rechenlast), keine ohne Sprache.
+    #[cfg(feature = "voice")]
+    #[test]
+    fn zwischenproben() {
+        assert!(imp::Segmenter::default().peek().is_none());
+        assert!(imp::Segmenter::speaking(16 * 800).peek().is_none());
+        let mut seg = imp::Segmenter::speaking(16 * 1000);
+        assert_eq!(seg.peek().unwrap().len(), 16 * 1000);
+        assert!(seg.peek().is_none(), "die zweite ist noch nicht fällig");
+        let mut long = imp::Segmenter::speaking(16 * 14_000);
+        assert_eq!(std::iter::from_fn(|| long.peek()).count(), 3);
     }
 
     /// Echtes Mikrofon des Zuhörers: liefert Daten und gilt nicht als veraltet (nichts wird erkannt oder gespeichert).

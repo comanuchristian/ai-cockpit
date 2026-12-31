@@ -161,7 +161,7 @@ fn shortcut_pressed(app: &AppHandle) -> Result<(), String> {
             // Fenster nicht im Ereignis-Handler des Haupt-Threads bauen (unter Windows droht ein Hänger)
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(e) = open_window(&app, true) {
+                if let Err(e) = open_window(&app, Open::Listen) {
                     eprintln!("Assistent: {e}");
                 }
             });
@@ -170,13 +170,28 @@ fn shortcut_pressed(app: &AppHandle) -> Result<(), String> {
     }
 }
 
-fn open_window(app: &AppHandle, listen: bool) -> Result<(), String> {
+/// Wie ein neues Fenster beginnt
+#[derive(Clone, Copy, PartialEq)]
+enum Open {
+    Idle,
+    /// hört gleich zu
+    Listen,
+    /// Rufname gehört, aber noch nicht bestätigt: nimmt den Fokus nicht weg und schließt sich bei einem Fehlalarm
+    Called,
+}
+
+fn open_window(app: &AppHandle, open: Open) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.unminimize();
         let _ = w.show();
         return w.set_focus().map_err(|e| e.to_string());
     }
-    let url = format!("index.html?assistant=1{}", if listen { "&listen=1" } else { "" });
+    let start = match open {
+        Open::Idle => "",
+        Open::Listen => "&listen=1",
+        Open::Called => "&called=1",
+    };
+    let url = format!("index.html?assistant=1{start}");
     let (w, h) = (380.0, 480.0);
     let mut b = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App(url.into()))
         .title("AI-Cockpit Assistent")
@@ -184,6 +199,7 @@ fn open_window(app: &AppHandle, listen: bool) -> Result<(), String> {
         .min_inner_size(320.0, 300.0)
         .always_on_top(true)
         .visible_on_all_workspaces(true)
+        .focused(open != Open::Called)
         .skip_taskbar(true);
     // Rechts oben auf dem Hauptbildschirm, wie im Entwurf
     if let Ok(Some(m)) = app.primary_monitor() {
@@ -198,15 +214,49 @@ fn open_window(app: &AppHandle, listen: bool) -> Result<(), String> {
 /// Asynchron, damit das Fenster nicht auf dem Haupt-Thread gebaut wird (Windows).
 #[tauri::command]
 pub async fn open_assistant(app: AppHandle, listen: Option<bool>) -> Result<(), String> {
-    open_window(&app, listen.unwrap_or(false))
+    open_window(&app, if listen.unwrap_or(false) { Open::Listen } else { Open::Idle })
 }
 
 // ---------- Freihändig: Rufname (Stufe 4) ----------
 
 /// Aktueller Rufname (der Zuhörer liest ihn bei jedem Sprachstück)
 static WAKE_NAME: Mutex<String> = Mutex::new(String::new());
-/// Gehörte Frage nach dem Rufname, die das Fenster abholt (`assistant_take_heard`)
-static HEARD: Mutex<Option<String>> = Mutex::new(None);
+/// Was der Zuhörer dem Fenster zu sagen hat (holt es mit `assistant_take_heard` ab)
+static HEARD: Mutex<Heard> = Mutex::new(Heard { text: None, call: None });
+/// Ältere Rufe gelten nicht mehr (das zugehörige Sprachstück kam nie, z. B. weil eine Ansage begann)
+const CALL_FOR: Duration = Duration::from_secs(20);
+
+struct Heard {
+    /// Frage nach dem Rufname
+    text: Option<String>,
+    call: Option<(Call, Instant)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Call {
+    /// Rufname gehört, es wird noch gesprochen oder erkannt
+    Called,
+    /// Es kam nur der Rufname: jetzt zuhören
+    Listen,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+pub struct HeardNow {
+    text: Option<String>,
+    call: Option<Call>,
+}
+
+impl Heard {
+    /// Abholen: Frage und „zuhören“ nur einmal; „gerufen“ bleibt, bis das ganze Sprachstück erkannt ist.
+    fn take(&mut self) -> HeardNow {
+        let call = self.call.filter(|(_, t)| t.elapsed() < CALL_FOR).map(|(c, _)| c);
+        if call != Some(Call::Called) {
+            self.call = None;
+        }
+        HeardNow { text: self.text.take(), call }
+    }
+}
 /// Letzter Fehler beim Einschalten (für die Einstellungen)
 static WAKE_ERROR: Mutex<Option<String>> = Mutex::new(None);
 /// Das Mikrofon des Zuhörers liefert Ton
@@ -256,14 +306,16 @@ pub async fn assistant_wake(
             let (vad, whisper) = crate::voice::listener_models(&app, model.as_deref().unwrap_or("small"))?;
             let (a, b, c) = (app.clone(), app.clone(), app.clone());
             let language = language.unwrap_or_else(|| "de".into());
-            let lang = language.clone();
+            let (lang, heard_lang, peek_lang) = (language.clone(), language.clone(), language.clone());
+            let d = app.clone();
             let config = crate::voice::ListenerConfig {
                 vad,
                 whisper,
                 prompt: Box::new(move || format!("{} {}", vocabulary(&c), wake_prompt(&name, &lang))),
                 language,
                 paused: wake_paused,
-                on_text: Box::new(move |t, more| on_heard(&a, &t, more)),
+                on_text: Box::new(move |t, more| on_heard(&a, &t, more, &heard_lang)),
+                on_peek: Box::new(move |t| on_peek(&d, &t, &peek_lang)),
                 on_state: Box::new(move |error| {
                     WAKE_HEARS.store(error.is_none(), Ordering::Relaxed);
                     *WAKE_ERROR.lock().unwrap() = error;
@@ -324,12 +376,24 @@ fn word_list(names: impl Iterator<Item = String>) -> String {
 
 /// Vorbild für die Erkennung: Ohne Zusammenhang versteht Whisper einen einzeln gerufenen Namen oft falsch.
 /// Der Wortlaut ist ausprobiert (`rufname_echt`): Fragen oder Ausrufe mit dem Namen plappert Whisper bei
-/// ähnlichen Lauten nach, und steht der Name ganz am Ende, lässt es ihn am Anfang des Gehörten weg.
+/// ähnlichen Lauten nach, und nur mit dem ersten Satz überhört es den Namen öfter. Nachgeplappertes verwirft
+/// `is_prompt_echo`; deshalb hier nichts anhängen, was jemand wirklich fragen könnte.
 pub(crate) fn wake_prompt(name: &str, language: &str) -> String {
     match language {
-        "de" => format!("Der Assistent heißt {name}. Manche rufen {name}, andere reden nur."),
-        _ => format!("The assistant is called {name}. Some people call {name}, others just talk."),
+        "de" => format!("Der Assistent heißt {name}. Manche rufen {name}."),
+        _ => format!("The assistant is called {name}. Some people call {name}."),
     }
+}
+
+/// Hat Whisper bei undeutlichen Lauten nur sein Vorbild (`wake_prompt`) nachgeplappert, statt etwas zu hören?
+/// Ja, wenn jedes Paar benachbarter Wörter (ab zwei Wörtern) so im Vorbild steht; je Wort ein Fehler erlaubt („Manche rufe“).
+fn is_prompt_echo(text: &str, name: &str, language: &str) -> bool {
+    let list = |t: &str| words(t).into_iter().map(|(w, _)| phonetic(&w)).collect::<Vec<_>>();
+    let heard = list(text);
+    // Doppelt, weil Whisper seine Sätze auch mehrmals hintereinander schreibt
+    let prompt = list(&wake_prompt(name, language).repeat(2));
+    let same = |a: &str, b: &str| a == b || (b.chars().count() >= 4 && distance(a, b) <= 1);
+    heard.len() >= 2 && heard.windows(2).all(|h| prompt.windows(2).any(|p| same(&h[0], &p[0]) && same(&h[1], &p[1])))
 }
 
 #[tauri::command]
@@ -337,52 +401,82 @@ pub fn assistant_wake_state() -> WakeState {
     WakeState { on: crate::voice::listener_running() && WAKE_HEARS.load(Ordering::Relaxed), error: WAKE_ERROR.lock().unwrap().clone() }
 }
 
-/// Vom Fenster abgeholt: Frage, die nach dem Rufname kam.
+/// Vom Fenster abgeholt: Frage, die nach dem Rufname kam, und ob gerade gerufen wird.
 #[tauri::command]
-pub fn assistant_take_heard() -> Option<String> {
+pub fn assistant_take_heard() -> HeardNow {
     HEARD.lock().unwrap().take()
 }
 
-fn on_heard(app: &AppHandle, text: &str, more: bool) {
+/// Beginnt ein Satz mit dem Rufname (und ist es kein nachgeplappertes Vorbild)?
+pub(crate) fn is_call(text: &str, name: &str, language: &str) -> bool {
+    wake_match(text, name).is_some_and(|rest| !is_prompt_echo(&rest, name, language))
+}
+
+/// Zwischenprobe, während noch gesprochen wird: Rufname dabei? Dann das Fenster gleich „gehört“ zeigen lassen.
+/// Beantwortet wird erst das ganze Sprachstück (`on_heard`).
+fn on_peek(app: &AppHandle, text: &str, language: &str) -> bool {
+    let name = WAKE_NAME.lock().unwrap().clone();
+    let called = is_call(text, &name, language);
+    if called {
+        HEARD.lock().unwrap().call = Some((Call::Called, Instant::now()));
+        show_window(app, Open::Called);
+    }
+    called
+}
+
+/// Das ganze Sprachstück galt doch nicht dem Assistenten: „gehört“ wieder wegnehmen.
+fn not_called(app: &AppHandle) {
+    let was = HEARD.lock().unwrap().call.take_if(|(c, _)| *c == Call::Called).is_some();
+    if was {
+        let _ = app.emit_to(LABEL, "assistant-heard", ());
+    }
+}
+
+fn on_heard(app: &AppHandle, text: &str, more: bool, language: &str) {
     let name = WAKE_NAME.lock().unwrap().clone();
     let armed = ARMED.lock().unwrap().take().is_some_and(|t| t.elapsed() < ARMED_FOR);
     let rest = match wake_match(text, &name) {
         Some(rest) => rest,
         None if armed => text.to_string(), // gehört zum eben gerufenen Namen
-        None => return,                    // nicht gemeint: verwerfen
+        None => return not_called(app),    // nicht gemeint: verwerfen
     };
+    if is_prompt_echo(&rest, &name, language) {
+        return not_called(app); // niemand hat das gesagt
+    }
     unmute();
     if rest.is_empty() {
-        if more && !armed {
+        let call = if more && !armed {
             // „Cockpit … was ist los?“ mit Pause dazwischen: Die Frage nimmt der Zuhörer schon auf
             *ARMED.lock().unwrap() = Some(Instant::now());
-            show_window(app, false, None);
+            Call::Called
         } else {
-            // Nur der Rufname: Fenster öffnen und zuhören
-            show_window(app, true, Some("assistant-listen"));
-        }
+            Call::Listen // nur der Rufname: Fenster öffnen und zuhören
+        };
+        HEARD.lock().unwrap().call = Some((call, Instant::now()));
+        show_window(app, Open::Idle);
         return;
     }
     let mut c = rest.chars();
     let rest: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
-    *HEARD.lock().unwrap() = Some(rest);
-    show_window(app, false, Some("assistant-heard"));
+    *HEARD.lock().unwrap() = Heard { text: Some(rest), call: None };
+    show_window(app, Open::Idle);
 }
 
-/// Fenster zeigen: ein offenes bekommt `event`, ein neues beginnt mit `listen` gleich zuzuhören.
-fn show_window(app: &AppHandle, listen: bool, event: Option<&str>) {
+/// Fenster zeigen und `HEARD` abholen lassen (ein neues tut das von selbst).
+fn show_window(app: &AppHandle, open: Open) {
     match app.get_webview_window(LABEL) {
         Some(w) => {
-            let _ = w.unminimize();
-            let _ = w.show();
-            if let Some(event) = event {
-                let _ = app.emit_to(LABEL, event, ());
+            // Beim bloßen Ruf den Fokus nicht aus einem anderen Programm holen
+            if open != Open::Called || w.is_minimized().unwrap_or(false) {
+                let _ = w.unminimize();
+                let _ = w.show();
             }
+            let _ = app.emit_to(LABEL, "assistant-heard", ());
         }
         None => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(e) = open_window(&app, listen) {
+                if let Err(e) = open_window(&app, open) {
                     eprintln!("Assistent: {e}");
                 }
             });
@@ -1800,6 +1894,46 @@ mod tests {
         assert_eq!(wake_match("Hugo, Status?", "Hugo").as_deref(), Some("Status?"));
         assert_eq!(wake_match("Hugi, Status?", "Hugo"), None); // kurze Namen: genau
         assert_eq!(wake_match("Cockpit", ""), None);
+    }
+
+    /// „Gehört“ schon beim Sprechen: Satzanfang mit Rufname ja, anderes und Nachgeplappertes nein.
+    #[test]
+    fn frueh_gehoert() {
+        for (t, want) in [("Cockpit, was", true), ("Hey Cockpit", true), ("Komm mit", false), ("", false),
+            ("Cockpit. Manche rufe.", false)] {
+            assert_eq!(is_call(t, "Cockpit", "de"), want, "{t}");
+        }
+        let now = Instant::now();
+        let mut h = Heard { text: None, call: Some((Call::Called, now)) };
+        // „gerufen“ bleibt stehen, bis das ganze Stück erkannt ist
+        assert_eq!(h.take().call, Some(Call::Called));
+        assert_eq!(h.take().call, Some(Call::Called));
+        // Frage und „zuhören“ gibt es genau einmal
+        h = Heard { text: Some("Status?".into()), call: None };
+        assert_eq!(h.take(), HeardNow { text: Some("Status?".into()), call: None });
+        h.call = Some((Call::Listen, now));
+        assert_eq!(h.take(), HeardNow { text: None, call: Some(Call::Listen) });
+        assert_eq!(h.take(), HeardNow { text: None, call: None });
+        if let Some(old) = now.checked_sub(CALL_FOR) {
+            h.call = Some((Call::Called, old));
+            assert_eq!(h.take().call, None);
+        }
+    }
+
+    /// Whisper plappert sein Vorbild nach: Das darf nie als Frage beim Assistenten ankommen.
+    #[test]
+    fn vorbild_nachgeplappert() {
+        let echo = |t: &str| is_prompt_echo(t, "Cockpit", "de");
+        for t in ["Manche rufen Cockpit.", "Manche rufe.", "Der Assistent heißt Cockpit.",
+            "Der Assistent heißt Cockpit Der Assistent heißt Cockpit."] {
+            assert!(echo(t), "{t}");
+        }
+        for t in ["", "Status?", "Was ist los?", "Welche Sitzungen warten auf mich?", "Manche Aufgaben löschen",
+            "Der Assistent heißt jetzt Hugo"] {
+            assert!(!echo(t), "{t}");
+        }
+        assert!(is_prompt_echo("Some people call Cockpit.", "Cockpit", "en"));
+        assert!(!is_prompt_echo("What is going on?", "Cockpit", "en"));
     }
 
     #[test]
