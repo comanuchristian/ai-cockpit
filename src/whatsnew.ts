@@ -3,6 +3,9 @@
  * Je Version die neuen Funktionen: kurzer Text + Screenshot (neutrale Beispieldaten, keine echten Projekte/Kunden).
  * Screenshots liegen in `src/assets/whatsnew/` und werden mitgebaut. Neueste Version oben.
  */
+import gehoert0115 from "./assets/whatsnew/0.1.15-gehoert.png";
+import buero0115 from "./assets/whatsnew/0.1.15-buero.png";
+import einstellungen0115 from "./assets/whatsnew/0.1.15-einstellungen.png";
 import suche0114 from "./assets/whatsnew/0.1.14-suche.png";
 import assistent0113 from "./assets/whatsnew/0.1.13-assistent.png";
 import spracheingabe0113 from "./assets/whatsnew/0.1.13-spracheingabe.png";
@@ -35,6 +38,41 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: WhatsNewRelease[] = [
+  {
+    version: "0.1.15",
+    items: [
+      {
+        title: "Der Assistent zeigt sofort, dass er dich gehört hat",
+        text:
+          "Freihändig (Einstellungen → Assistent) genügt der Rufname, z. B. „Cockpit, was ist gerade los?“. Der grüne Haken " +
+          "erscheint jetzt schon, während du noch sprichst. Auf langsameren Rechnern kommt er wie bisher nach dem Satz.",
+        image: gehoert0115,
+      },
+      {
+        title: "Büro-Ansicht",
+        text:
+          "In der Übersicht gibt es neben Liste und Kanban ein Büro: Jeder Ordner ist ein Trakt, jedes Projekt ein Raum, jede " +
+          "Sitzung eine Person am Schreibtisch. Wer die Hand hebt, hat eine Rückfrage, der grüne Haken heißt fertig. Ein " +
+          "Klick öffnet die Sitzung oder das Projekt.",
+        image: buero0115,
+      },
+      {
+        title: "Einstellungen per Sprache ändern",
+        text:
+          "Sag oder tipp dem Assistenten zum Beispiel „Mach das Cockpit dunkel“, „Nimm das Farbschema Nord“ oder „Lies nicht " +
+          "mehr vor“. Er stellt es sofort um.",
+        image: einstellungen0115,
+      },
+    ],
+    also: [
+      "Freihändig sagt der Assistent von sich aus Bescheid, wenn eine Sitzung fertig ist oder eine Rückfrage hat. „Cockpit, sei still“ stoppt das.",
+      "Freihändig reagiert er nur noch auf Sätze, die mit dem Rufnamen beginnen, und versteht ihn zuverlässiger.",
+      "Behoben: Die Frage „Andere reden nur“ kam beim Assistenten an, obwohl sie niemand gestellt hatte.",
+      "Sprache wird genauer erkannt, auch die Namen deiner Projekte. Auf Macs mit Apple-Chip geht es deutlich schneller.",
+      "Der Assistent kennt auch Aufgaben, die noch nicht gestartet sind, und kann sie nach deinem „Ja“ löschen.",
+      "Karten und Liste zeigen, wann zuletzt etwas passiert ist.",
+    ],
+  },
   {
     version: "0.1.14",
     items: [

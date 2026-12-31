@@ -242,6 +242,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       beginnt mit `/<skill>`. Geprüft: `cargo test` (Namensprüfung), WebKit-Test mit Beispieldaten (Auswahl,
       Anzeige auf der Karte), echter Claude-Start mit `/context` als Startnachricht führt den Befehl aus.
       Offen: Handy-Aufträge (`remote.rs`) haben noch keinen Skill.
+- [x] Release **0.1.15** (31.12.): „Gehört“ schon beim Sprechen, Büro-Ansicht, Einstellungen per Sprache, Ansagen,
+      Korrektur „Andere reden nur“. Popup mit drei Screenshots (Chrome headless, nachgebildeter Kern, Beispieldaten).
 - [x] Release **0.1.14** (23.12.): Suche in Liste und Kanban. Popup mit einem Screenshot (Chrome headless,
       nachgebildeter Kern, Beispieldaten Webshop/Kunde A/Verein).
 - [x] Release **0.1.13** (23.12.): Sprachassistent, Spracheingabe, Aufgabe mit Skill, Anheften, Projektfarbe auf den
