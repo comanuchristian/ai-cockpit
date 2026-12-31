@@ -249,6 +249,8 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
       Mikrofon; Windows; ob die kürzere Endpause Sätze mit Denkpausen abschneidet (dann `SEG_END_MS` erhöhen).
       Beobachtet, schon vorher so: Folgt die Frage ohne Pause auf „Cockpit“, lässt Whisper den Namen bei künstlicher
       Stimme (`say`) manchmal weg, dann gilt der Satz als nicht gemeint.
+- [x] Release **0.1.16** (31.12.): Sprachassistent schneller. Popup mit einem Screenshot (Chrome headless,
+      nachgebildeter Kern, Beispieldaten). Auf comanu.de folgt sie direkt auf 0.1.13.
 - [x] Release **0.1.15** (31.12.): „Gehört“ schon beim Sprechen, Büro-Ansicht, Einstellungen per Sprache, Ansagen,
       Korrektur „Andere reden nur“. Popup mit drei Screenshots (Chrome headless, nachgebildeter Kern, Beispieldaten).
 - [x] Release **0.1.14** (23.12.): Suche in Liste und Kanban. Popup mit einem Screenshot (Chrome headless,

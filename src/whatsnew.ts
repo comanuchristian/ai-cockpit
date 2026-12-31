@@ -3,6 +3,7 @@
  * Je Version die neuen Funktionen: kurzer Text + Screenshot (neutrale Beispieldaten, keine echten Projekte/Kunden).
  * Screenshots liegen in `src/assets/whatsnew/` und werden mitgebaut. Neueste Version oben.
  */
+import schneller0116 from "./assets/whatsnew/0.1.16-schneller.png";
 import gehoert0115 from "./assets/whatsnew/0.1.15-gehoert.png";
 import buero0115 from "./assets/whatsnew/0.1.15-buero.png";
 import einstellungen0115 from "./assets/whatsnew/0.1.15-einstellungen.png";
@@ -38,6 +39,23 @@ export interface WhatsNewRelease {
 }
 
 export const RELEASES: WhatsNewRelease[] = [
+  {
+    version: "0.1.16",
+    items: [
+      {
+        title: "Der Assistent antwortet deutlich schneller",
+        text:
+          "Fragst du zum Beispiel „Cockpit, wo wartet etwas auf mich?“, kommt die Antwort jetzt meist nach wenigen Sekunden. " +
+          "Er bereitet sich schon vor, während du noch sprichst oder tippst.",
+        image: schneller0116,
+      },
+    ],
+    also: [
+      "Der Assistent wartet nach deinem Satz etwas kürzer, bevor er antwortet.",
+      "Fragen an den Assistenten lösen deine eigenen Claude-Hooks nicht mehr aus und laden keine MCP-Server.",
+      "Spracheingabe: Das Sprachmodell lädt schon während der Aufnahme, der Text erscheint früher.",
+    ],
+  },
   {
     version: "0.1.15",
     items: [
