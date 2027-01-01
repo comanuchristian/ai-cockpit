@@ -251,6 +251,12 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   `ai-cockpit.kanbanShowArchived`). Für die Zuordnung der Sitzungen zählen sie weiter, sonst erschiene ihre Sitzung
   als Karte „ohne Aufgabe“. Beim Archivieren beendet die Oberfläche noch laufende Sitzungen (nach Rückfrage), damit
   nichts unsichtbar weiterläuft. `remote.rs` schickt archivierte Aufgaben nicht ans Handy.
+- **Automatisch erledigt** (`autoDone` in `tasks.json`, fehlt in alten Daten = `false`): `task_prompt` verlangt als
+  letzte Zeile der Antwort `AUFGABE ERLEDIGT` (`DONE_LINE`), sobald alles fertig ist. Der Hook `Stop` liefert die
+  letzte Antwort (`last_assistant_message`); `signal_for_event` prüft nur deren letzte nicht leere Zeile
+  (`reports_done`). `sessions.rs` ruft vor dem Statuswechsel `session_signal` auf: gestartet → `done` mit `autoDone`.
+  `UserPromptSubmit` öffnet eine so erledigte Aufgabe wieder (auch aus dem Archiv); von Hand erledigte bleiben
+  erledigt. Ohne Schlusszeile bleibt es bei „Prüfen“.
 - **Spalte** einer Karte ergibt sich in der Oberfläche aus `task.state` und dem Status der Sitzung (`columnOf`).
 - **`hasChanges`** (nur beim Auflisten berechnet, `list_tasks` → `has_changes`): neue Commits auf dem Branch gegenüber
   `HEAD` des Haupt-Repos (`git rev-list --count HEAD..<branch>`) oder offene Änderungen im Worktree. Ohne Änderungen

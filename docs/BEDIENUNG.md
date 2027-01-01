@@ -380,8 +380,8 @@ enthält (mit einem Tag Schonfrist für noch nicht gespeicherte Eingaben).
 | Offen | angelegt, noch nicht gestartet |
 | In Arbeit | Claude arbeitet |
 | Rückfrage | Claude wartet auf dich |
-| Prüfen | Claude ist fertig (oder die Sitzung ist beendet) – Ergebnis ansehen |
-| Erledigt | von dir abgeschlossen |
+| Prüfen | Claude wartet, hat die Aufgabe aber nicht fertig gemeldet (oder die Sitzung ist beendet) – Ergebnis ansehen |
+| Erledigt | von Claude fertig gemeldet oder von dir abgeschlossen |
 
 **Chatten:** Klick auf eine Karte öffnet rechts die Sitzung. Ohne laufende Sitzung lässt sich dort die Aufgabe
 bearbeiten und starten bzw. fortsetzen.
@@ -428,6 +428,11 @@ Haupt-Branch zusammenführen (git merge im Haupt-Repository) und pushen – ohne
 Claude kennt dafür den Branch, den Ausgangs-Branch und den Pfad des Haupt-Repositorys aus der Startnachricht. Den
 Worktree selbst entfernt Claude nicht (die Sitzung läuft darin); das macht **✕ Löschen**.
 Die Karte zeigt „keine offenen Änderungen“, sobald alles im Haupt-Repository angekommen ist.
+- **Automatisch erledigt:** Beim Start bekommt Claude die Vorgabe, am Ende ausdrücklich zu melden, wenn alles fertig
+  ist (letzte Zeile der Antwort: `AUFGABE ERLEDIGT`). Dann wandert die Aufgabe von selbst nach „Erledigt“ und du
+  musst sie nur noch archivieren. Fehlt die Meldung, etwa weil noch etwas offen ist, landet sie in „Prüfen“.
+  Schreibst du danach noch etwas in die Sitzung, geht die Aufgabe wieder auf, bis Claude erneut fertig meldet.
+  Aufgaben, die vor dieser Version gestartet wurden, kennen die Vorgabe nicht.
 - **✓ Erledigt** (in „Prüfen“): markiert die Aufgabe als erledigt. **↺** holt sie zurück.
 - **Sitzung schließen** (bei erledigten Aufgaben, auf der Karte und oben in der Detailansicht): beendet die Sitzung.
   Worktree und Branch bleiben erhalten; über **↺** lässt sich das Gespräch fortsetzen. Läuft Claude noch, fragt das

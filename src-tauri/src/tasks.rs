@@ -33,7 +33,7 @@ pub enum TaskState {
     Open,
     /// Hat eine Sitzung (Spalte ergibt sich aus deren Status)
     Started,
-    /// Vom Nutzer als erledigt markiert
+    /// Vom Nutzer als erledigt markiert oder von Claude fertig gemeldet (`auto_done`)
     Done,
 }
 
@@ -70,6 +70,10 @@ pub struct Task {
     /// Nur ältere Aufgaben: vom früheren „Abschließen“/„Nur zusammenführen“ des Cockpits zusammengeführt (Anzeige)
     #[serde(default)]
     pub merged: bool,
+    /// Von Claude fertig gemeldet (Schlusszeile `DONE_LINE`), nicht vom Nutzer erledigt. Nur solche Aufgaben
+    /// öffnet eine neue Nachricht in der Sitzung wieder.
+    #[serde(default)]
+    pub auto_done: bool,
     /// Erledigte Aufgabe archiviert: im Kanban ausgeblendet, außer der Filter „Archiv“ ist an.
     /// Gilt nur zusammen mit `Done`; „Wieder öffnen“ hebt es auf.
     #[serde(default)]
@@ -159,6 +163,68 @@ pub fn session_ended(app: &AppHandle, session_id: &str, at: u64) {
         return;
     }
     t.last_activity = at;
+    if let Err(e) = store.save() {
+        eprintln!("Aufgaben konnten nicht gespeichert werden: {e}");
+    }
+    drop(store);
+    changed(app);
+}
+
+/// Schlusszeile, mit der Claude eine Aufgabe fertig meldet (verlangt in `task_prompt`).
+const DONE_LINE: &str = "AUFGABE ERLEDIGT";
+
+/// Was ein Hook-Ereignis der Sitzung für ihre Aufgabe bedeutet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TaskSignal {
+    /// Claude hat die Aufgabe ausdrücklich fertig gemeldet
+    Finished,
+    /// Neue Nachricht an Claude: Es geht weiter
+    Resumed,
+}
+
+/// Endet die Antwort mit der Schlusszeile? Nur als eigene, letzte Zeile (Hervorhebung, Haken und Punkt erlaubt):
+/// Sätze wie „noch nicht erledigt“ oder Text danach (z. B. eine Frage) zählen nicht.
+fn reports_done(reply: &str) -> bool {
+    let Some(line) = reply.lines().rev().map(str::trim).find(|l| !l.is_empty()) else { return false };
+    line.trim_matches(|c: char| c.is_whitespace() || "*_`#>.!✅✓✔\u{fe0f}".contains(c)).eq_ignore_ascii_case(DONE_LINE)
+}
+
+/// Leitet aus einem Hook-Ereignis das Signal für die Aufgabe ab. None = nichts ändern.
+pub fn signal_for_event(v: &serde_json::Value) -> Option<TaskSignal> {
+    let field = |k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or("");
+    match field("hook_event_name") {
+        "UserPromptSubmit" => Some(TaskSignal::Resumed),
+        "Stop" if reports_done(field("last_assistant_message")) => Some(TaskSignal::Finished),
+        _ => None,
+    }
+}
+
+/// Signal auf die Aufgabe anwenden. `true` = geändert.
+fn apply_signal(t: &mut Task, signal: TaskSignal) -> bool {
+    match (signal, t.state) {
+        (TaskSignal::Finished, TaskState::Started) => {
+            t.state = TaskState::Done;
+            t.auto_done = true;
+        }
+        (TaskSignal::Resumed, TaskState::Done) if t.auto_done => {
+            t.state = TaskState::Started;
+            t.auto_done = false;
+            t.archived = false;
+        }
+        _ => return false,
+    }
+    t.last_activity = now();
+    true
+}
+
+/// Signal einer Sitzung an ihre Aufgabe weitergeben (Sitzungen ohne Aufgabe: nichts).
+pub fn session_signal(app: &AppHandle, session_id: &str, signal: TaskSignal) {
+    let state = app.state::<AppState>();
+    let mut store = state.tasks.lock().unwrap();
+    let Some(t) = store.tasks.iter_mut().find(|t| t.session_id.as_deref() == Some(session_id)) else { return };
+    if !apply_signal(t, signal) {
+        return;
+    }
     if let Err(e) = store.save() {
         eprintln!("Aufgaben konnten nicht gespeichert werden: {e}");
     }
@@ -317,7 +383,14 @@ fn task_prompt(t: &Task) -> String {
              Löschen der Aufgabe im Cockpit. Fasse zum Schluss kurz zusammen, was du gemacht hast.",
             repo = t.repo.as_deref().map(|r| format!("; das Haupt-Repository liegt in `{r}`")).unwrap_or_default()
         );
+        p += "\n";
     }
+    p += &format!(
+        "\nIst die Aufgabe vollständig fertig (einschließlich des Abschlusses nach den Vorgaben des Projekts), melde das \
+         ausdrücklich: Schreib als allerletzte Zeile deiner Antwort, allein und wörtlich, `{DONE_LINE}`. Das Cockpit \
+         setzt die Aufgabe dann auf „Erledigt“. Lass die Zeile weg, solange etwas offen ist, du auf eine Antwort oder \
+         Freigabe wartest oder etwas fehlgeschlagen ist. Das gilt auch nach späteren Nachrichten in dieser Sitzung."
+    );
     p
 }
 
@@ -447,6 +520,7 @@ fn create(app: &AppHandle, state: &AppState, project_id: String, title: String, 
         branch: None,
         base_branch: None,
         merged: false,
+        auto_done: false,
         archived: false,
         pinned: false,
         model: None,
@@ -499,6 +573,7 @@ pub fn set_state_blocking(app: &AppHandle, id: &str, task_state: TaskState) -> R
     let mut store = state.tasks.lock().unwrap();
     let mut t = store.get(id)?;
     t.state = task_state;
+    t.auto_done = false;
     t.last_activity = now();
     if task_state != TaskState::Done {
         t.archived = false;
@@ -637,6 +712,7 @@ fn start(app: &AppHandle, state: &AppState, id: &str) -> Result<SessionInfo, Str
     t.session_id = Some(info.id.clone());
     t.claude_id = state.sessions.meta(&info.id).and_then(|(_, c)| c);
     t.state = TaskState::Started;
+    t.auto_done = false;
     t.last_activity = now();
     t.archived = false;
     state.tasks.lock().unwrap().put(t)?;
@@ -706,7 +782,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Neue Funktion".into(),
             description: String::new(), created_at: 0, last_activity: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None,
+            base_branch: None, merged: false, auto_done: false, archived: false, pinned: false, model: None, mode: None, skill: None,
             has_changes: false,
         };
         // Nie gestartet: nur offen und ohne jede Spur einer Sitzung
@@ -756,7 +832,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Rest".into(),
             description: String::new(), created_at: 0, last_activity: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None,
+            base_branch: None, merged: false, auto_done: false, archived: false, pinned: false, model: None, mode: None, skill: None,
             has_changes: false,
         };
         // Übrig vom gescheiterten Versuch: Branch und halber Worktree-Ordner
@@ -780,7 +856,7 @@ mod tests {
             id: "abcdef123".into(), project_id: "p".into(), title: "Erste Aufgabe".into(),
             description: String::new(), created_at: 0, last_activity: 0, state: TaskState::Open, session_id: None,
             claude_id: None, folders: vec![], repo: None, worktree: None, branch: None,
-            base_branch: None, merged: false, archived: false, pinned: false, model: None, mode: None, skill: None, has_changes: false,
+            base_branch: None, merged: false, auto_done: false, archived: false, pinned: false, model: None, mode: None, skill: None, has_changes: false,
         };
         let (repo, wt, _branch, base, cwd) = create_worktree(&task, &d).unwrap().unwrap();
         assert_ne!(base, "HEAD");
@@ -789,6 +865,56 @@ mod tests {
         assert_eq!(git(&repo, &["status", "--porcelain"]).unwrap(), "");
         git(&repo, &["worktree", "remove", &wt]).unwrap();
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn aufgabe(state: &str) -> Task {
+        serde_json::from_str(&format!(r#"{{"id":"a","projectId":"p","title":"T","createdAt":0,"state":"{state}"}}"#)).unwrap()
+    }
+
+    #[test]
+    fn fertigmeldung_erkennen() {
+        for ja in ["AUFGABE ERLEDIGT", "Alles gepusht.\n\n**AUFGABE ERLEDIGT**\n", "Text\r\n✅ Aufgabe erledigt.\r\n", "`AUFGABE ERLEDIGT`"] {
+            assert!(reports_done(ja), "{ja}");
+        }
+        for nein in [
+            "",
+            "Aufgabe noch nicht erledigt",
+            "AUFGABE ERLEDIGT?",
+            "Die Zeile AUFGABE ERLEDIGT folgt später.",
+            "AUFGABE ERLEDIGT\n\nSoll ich noch pushen?",
+        ] {
+            assert!(!reports_done(nein), "{nein}");
+        }
+        // Die Startnachricht verlangt genau die Zeile, die erkannt wird – auch ohne Git
+        assert!(task_prompt(&aufgabe("open")).contains(&format!("`{DONE_LINE}`")));
+    }
+
+    #[test]
+    fn signale_aus_hook_ereignissen() {
+        let s = |v| signal_for_event(&v);
+        let fertig = "Fertig.\n\nAUFGABE ERLEDIGT";
+        assert_eq!(s(serde_json::json!({"hook_event_name": "Stop", "last_assistant_message": fertig})), Some(TaskSignal::Finished));
+        assert_eq!(s(serde_json::json!({"hook_event_name": "Stop", "last_assistant_message": "Soll ich?"})), None);
+        assert_eq!(s(serde_json::json!({"hook_event_name": "Stop"})), None);
+        // Nur Claudes Antwort zählt, nicht die Nachricht des Nutzers
+        assert_eq!(s(serde_json::json!({"hook_event_name": "UserPromptSubmit", "prompt": fertig})), Some(TaskSignal::Resumed));
+    }
+
+    #[test]
+    fn fertigmeldung_setzt_erledigt() {
+        let mut t = aufgabe("started");
+        assert!(!apply_signal(&mut t, TaskSignal::Resumed));
+        assert!(apply_signal(&mut t, TaskSignal::Finished));
+        assert!(t.state == TaskState::Done && t.auto_done);
+        assert!(!apply_signal(&mut t, TaskSignal::Finished));
+        // Neue Nachricht: geht weiter, auch aus dem Archiv
+        t.archived = true;
+        assert!(apply_signal(&mut t, TaskSignal::Resumed));
+        assert!(t.state == TaskState::Started && !t.auto_done && !t.archived);
+        // Vom Nutzer erledigt: bleibt erledigt
+        let mut t = aufgabe("done");
+        assert!(!apply_signal(&mut t, TaskSignal::Resumed));
+        assert!(t.state == TaskState::Done);
     }
 
     #[test]
