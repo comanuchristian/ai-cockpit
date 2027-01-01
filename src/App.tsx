@@ -262,6 +262,21 @@ export default function App() {
     }
   }, [activeSession, sessions, nodes]);
 
+  /** Sitzung, die das sichtbare Kanban-Board öffnen soll (Menüleiste, Sprachassistent); das Board nimmt sie ab */
+  const [reveal, setReveal] = useState<string | null>(null);
+  /** Sitzung von außen zeigen, egal welche Ansicht gerade offen ist: Steht ein anderes Projekt da, dorthin wechseln. */
+  const revealSession = (id: string) => {
+    const s = sessions.find((x) => x.id === id);
+    const sel = nodes.find((n) => n.id === selectedId);
+    const elsewhere = !!s && sel?.kind === "project" && sel.id !== s.projectId;
+    if (elsewhere) setSelectedId(s.projectId);
+    const view = sel?.kind === "group" ? "list" : views[sel ? (elsewhere ? s.projectId : sel.id) : OVERVIEW];
+    setReveal(view === "kanban" ? id : null);
+    setActiveSession(id);
+  };
+  const revealRef = useRef(revealSession);
+  revealRef.current = revealSession;
+
   // Für Ereignis-Handler, die nur einmal angemeldet werden
   const activeRef = useRef(activeSession);
   activeRef.current = activeSession;
@@ -320,8 +335,10 @@ export default function App() {
       if (!windowSessionId) onStatusChange(e.payload, activeRef.current);
       setSessions((prev) => prev.map((s) => (s.id === e.payload.id ? e.payload : s)));
     });
-    // Klick auf eine Sitzung im Menüleisten-Menü
-    const u3 = listen<string>("focus-session", (e) => setActiveSession(e.payload));
+    // Klick auf eine Sitzung im Menüleisten-Menü oder „Zeig mir …“ an den Sprachassistenten
+    const u3 = listen<string>("focus-session", (e) => {
+      if (!windowSessionId) revealRef.current(e.payload);
+    });
     const t = setInterval(() => setTick((x) => x + 1), 30000);
     return () => {
       u1.then((u) => u());
@@ -1027,6 +1044,8 @@ export default function App() {
             sessions={sessions}
             nodes={nodes}
             onOpenProject={selectNode}
+            reveal={reveal}
+            onRevealed={() => setReveal(null)}
           />
         </section>
       )}
@@ -1050,6 +1069,8 @@ export default function App() {
             tasks={tasks.filter((t) => t.projectId === selected.id)}
             sessions={sessions}
             nodes={nodes}
+            reveal={reveal}
+            onRevealed={() => setReveal(null)}
           />
         </section>
       )}

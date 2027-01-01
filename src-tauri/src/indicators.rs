@@ -162,16 +162,31 @@ fn build_menu(app: &AppHandle, list: &[SessionInfo], due: &[(String, String)]) -
     Ok(menu)
 }
 
+/// Hauptfenster nach vorn holen; `false`, wenn es keins gibt.
+fn show_main(app: &AppHandle) -> bool {
+    let Some(w) = app.get_webview_window("main") else { return false };
+    let _ = w.unminimize();
+    let _ = w.show();
+    let _ = w.set_focus();
+    true
+}
+
+/// Hauptfenster nach vorn holen und dort die Sitzung zeigen (Sprachassistent). Gibt ihren Titel zurück.
+pub fn focus_session(app: &AppHandle, id: &str) -> Result<String, String> {
+    let (info, _) = app.state::<crate::AppState>().sessions.meta(id).ok_or("Sitzung nicht gefunden (schon geschlossen?)")?;
+    if !show_main(app) {
+        return Err("Das Hauptfenster ist nicht offen".into());
+    }
+    app.emit_to("main", "focus-session", id.to_string()).map_err(|e| e.to_string())?;
+    Ok(info.title)
+}
+
 fn on_menu(app: &AppHandle, id: &str) {
     if id == "quit" {
         app.exit(0);
         return;
     }
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
-    }
+    show_main(app);
     if let Some(sid) = id.strip_prefix("session:") {
         let _ = app.emit_to("main", "focus-session", sid.to_string());
     }

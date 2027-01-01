@@ -621,6 +621,11 @@ Doku: [BEDIENUNG.md](BEDIENUNG.md) (Nutzung), [ARCHITEKTUR.md](ARCHITEKTUR.md) (
    `cargo test` (Werte, Eintragen, Abgleich mit `theme.ts`/`themes.ts`), Echttest gegen Claude (dunkel, Mitteilung aus,
    Rufname, Frage nach dem Farbschema), `tsc`, `vite build`. **Offen:** in der echten App ausprobieren; Sprache und
    Modell der Spracheingabe (liegen im localStorage) gehen nur im Dialog.
+   **Sitzungen öffnen (31.12.):** „Zeig mir die Login-Sitzung“ zeigt sie sofort im Hauptfenster. Entscheidung: ohne
+   Rückfrage, weil es nichts ändert. Dabei behoben: Im Kanban blieb eine Sitzung aus dem Menüleisten-Menü unsichtbar,
+   jetzt öffnet sich ihre Karte. Geprüft: `cargo test`, `tsc`, `vite build`, Echttest gegen Claude (`assistant_echt`:
+   öffnen bzw. nur nachfragen), Chrome headless mit nachgebildetem Kern (Liste, Büro, Kanban je Projekt und gesamt,
+   Projektwechsel). **Offen:** in der echten App mit Mikrofon; archivierte Sitzungen öffnen.
    **Stimme wählbar (21.12.):** Einstellungen → Assistent → Stimme: installierte Systemstimmen (Premium/Erweitert
    zuerst), „Probe hören“, „Systemeinstellungen öffnen“ zum Laden kostenloser Premium-Stimmen (z. B. Anna (Premium)),
    Liste wird beim Zurückkehren neu gelesen. Gewählte, aber fehlende Stimme → automatisch. Geprüft: `cargo test`
