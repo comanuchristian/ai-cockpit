@@ -704,6 +704,10 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
       aus) – ergänzt die Entscheidung vom 15.12., dass sie am Rechner bleiben.
       Geprüft: `cargo test` (auch Kopplung und Auftrag durch beide Module), Typprüfung, Build, Ansicht in Chrome mit
       nachgebildetem Kern. **Offen:** mit zwei echten Rechnern über das echte Relay ausprobieren.
+- [x] **Automatisch auf „Erledigt“** (01.01.): Die Startnachricht verlangt am Ende die Zeile `AUFGABE ERLEDIGT`; meldet
+      Claude sie, setzt das Cockpit die Aufgabe auf „Erledigt“. Entscheidungen: feste Schlusszeile statt Deutung des
+      Textes; eine neue Nachricht öffnet automatisch erledigte Aufgaben wieder, von Hand erledigte nicht; archiviert
+      wird weiterhin von Hand. Geprüft: `cargo test`, Typprüfung, Build. **Offen:** in der echten App ausprobieren.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
 - [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
       Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.

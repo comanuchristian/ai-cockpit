@@ -786,6 +786,7 @@ impl Sessions {
                     let mut new_claude_id = None;
                     let mut questions = None;
                     let mut tool = None;
+                    let mut task_signal = None;
                     let mut stream =
                         serde_json::Deserializer::from_str(&pending).into_iter::<serde_json::Value>();
                     while let Some(Ok(v)) = stream.next() {
@@ -803,6 +804,9 @@ impl Sessions {
                         if let Some(p) = pending_for_event(&v) {
                             tool = Some(p);
                         }
+                        if let Some(s) = crate::tasks::signal_for_event(&v) {
+                            task_signal = Some(s);
+                        }
                     }
                     pending.drain(..consumed);
                     if let Some(p) = tool {
@@ -813,6 +817,10 @@ impl Sessions {
                     }
                     if let Some(q) = questions {
                         sessions.set_questions(&app, &id, q, last.is_none());
+                    }
+                    // Vor dem Status, damit die Karte nicht kurz in „Prüfen“ springt
+                    if let Some(s) = task_signal {
+                        crate::tasks::session_signal(&app, &id, s);
                     }
                     if let Some(st) = last {
                         sessions.set_status(&app, &id, st);
