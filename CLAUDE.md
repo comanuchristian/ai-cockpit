@@ -61,6 +61,7 @@ Technik und Weg zu den Screenshots: `docs/ROADMAP.md` (Popup „Neu in Version X
 | `src-tauri/src/remote.rs`, `src/RemoteSettings.tsx` | Fernsteuerung vom Smartphone: Koppeln per QR, Aufträge beim Relay abholen, Ende-zu-Ende-verschlüsselt (Krypto-Gegenstück `crypto.js der Web-App`) |
 | *(privat)* | Relay-Server + Web-App fürs Handy, Push, Tarife/Paddle und Betrieb liegen im **privaten** Repo `ai-cockpit-relay` (nicht hier einchecken; keine Server-Angaben in dieses öffentliche Repo) |
 | `mobile/` | Handy-Apps nativ: `ios/` (SwiftUI), `android/` (Compose); Schnittstelle verbindlich in `mobile/PROTOKOLL.md` |
+| `src-tauri/src/peers.rs`, `src/peers.ts`, `src/PeerView.tsx`, `src/PeerSettings.tsx` | Andere Rechner: Sitzungen eines zweiten AI-Cockpits von hier steuern (dieses Cockpit in der Rolle des Handys) |
 | `src-tauri/src/projectfacts.rs`, `src/TicketPicker.tsx`, `src/ProjectfactsSettings.tsx` | projectfacts-Gerätezugang (Einstellungen) und Auswahl eigener offener Tickets bei „+ Aufgabe“ |
 | `src-tauri/src/usage.rs`, `src/UsagePanel.tsx` | Nutzung des Claude-Abos (% der 5-h-/Wochengrenze) unten in der Seitenleiste |
 | `src-tauri/src/whatsnew.rs`, `src/whatsnew.ts`, `src/WhatsNewDialog.tsx` | Popup „Neu in Version X“ nach Updates (Inhalte + Screenshots je Version) |

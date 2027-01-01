@@ -489,6 +489,7 @@ Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in al
   entfernten Rechner dein Mikrofon. macOS fragt beim ersten Mal, ob AI-Cockpit das Mikrofon nutzen darf (nach einem
   Update aus dem Quellcode ggf. erneut).
 - **Smartphone:** Fernsteuerung vom Handy (siehe unten).
+- **Andere Rechner:** Sitzungen eines zweiten Rechners von hier steuern (siehe unten).
 - **projectfacts:** Gerätezugang für die Ticketauswahl bei neuen Aufgaben (siehe unten).
 - **Farbschema:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One,
   Dracula. Jedes hat eine helle und eine dunkle Variante, auch für die Terminalfarben. Welche gilt, entscheidet das
@@ -548,6 +549,33 @@ je Rechner: Das Handy zählt auf jedem als ein Gerät, Mitteilungen braucht Pro 
 Jeder Auftrag erscheint am Rechner als Mitteilung. Ein verlorenes Handy unter *Einstellungen → Smartphone*
 **entfernen** – danach nimmt das Cockpit von ihm nichts mehr an. „Aufträge vom Smartphone annehmen“ schaltet die
 Fernsteuerung ganz ab.
+
+### Andere Rechner
+
+Sitzungen auf einem zweiten Rechner (z. B. dem Laptop) von diesem aus sehen und steuern. Auf beiden muss AI-Cockpit
+laufen, am besten in derselben Version; im selben Netz müssen sie nicht sein.
+
+Einrichten:
+1. Am Rechner, der **gesteuert werden soll**: *Einstellungen → Andere Rechner → Link erzeugen*, **Kopieren**.
+2. Den Link auf den anderen Rechner bringen (gemeinsame Zwischenablage, AirDrop …). Er gilt 10 Minuten und nur einmal;
+   nicht öffentlich weitergeben.
+3. Am **steuernden** Rechner: *Einstellungen → Andere Rechner*, Link einfügen, **Hinzufügen**.
+
+Soll es in beide Richtungen gehen, dasselbe noch einmal andersherum.
+
+Der andere Rechner steht danach links unter dem Projektbaum, mit Zählern für Rückfragen, laufende und fertige
+Sitzungen. Ein Klick zeigt seine Sitzungen; darin geht:
+- Gespräch lesen, Nachricht schicken (geht raus, sobald Claude dort fertig ist), Claude stoppen, Auswahlfragen beantworten
+- **+ Neu:** dort eine Sitzung oder eine Aufgabe starten; Sitzungen archivieren
+- **Erlaubnis-Abfragen** („Claude möchte: Befehl …“) nur, wenn das am gesteuerten Rechner unter *Andere Rechner*
+  eingeschaltet ist. Ab Werk ist es aus.
+
+Mitteilungen bei Rückfrage und „fertig“ kommen auch von dort. Die Anzeige hinkt einige Sekunden nach. Terminals,
+Dateianhänge und die Frage, ob Claude einem Ordner vertrauen darf, gehen nur am jeweiligen Rechner.
+
+**Tarif:** Der steuernde Rechner zählt am gesteuerten als ein Gerät. Kostenlos ist dort ein Gerät möglich, zusammen mit
+einem Handy braucht der gesteuerte Rechner also Pro. Entfernen: am steuernden unter *Andere Rechner*, am gesteuerten in
+der Geräteliste unter *Smartphone*.
 
 ### projectfacts (Tickets als Aufgaben)
 

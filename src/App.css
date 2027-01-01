@@ -783,3 +783,17 @@ button.primary:hover:not(:disabled) { box-shadow: 0 6px 18px -8px var(--accent);
 .o-paper-side { fill: color-mix(in srgb, #fff 35%, var(--muted)); }
 .o-count { fill: var(--text); font-size: 11px; font-weight: 600; text-anchor: middle; }
 @media (prefers-reduced-motion: reduce) { .o-person.working .o-screen { animation: none; } }
+
+/* Andere Rechner (PeerView.tsx, PeerSettings.tsx, Sidebar.tsx) */
+.peer-list { border-top: 1px solid var(--line); padding: 6px 0; flex: none; }
+.peer-list-title { font-size: 11px; color: var(--muted); padding: 0 12px 4px; }
+.peer-view { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.peer-sessions { background: var(--panel); border-right: 1px solid var(--line); padding: 14px; overflow-y: auto; min-height: 0; }
+.peer-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.peer-chat { position: relative; flex: 1; min-height: 0; }
+.peer-new { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.peer-new .segmented { align-self: flex-start; }
+.peer-new input, .peer-new textarea, .peer-new select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; padding: 6px 8px; min-width: 0; }
+.peer-new textarea { resize: vertical; }
+.peer-add { display: flex; gap: 8px; margin: 8px 0; }
+.peer-add input { flex: 1; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; padding: 6px 8px; }

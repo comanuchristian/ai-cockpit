@@ -306,7 +306,67 @@ export interface RemoteInfo {
   pairSvg: string | null;
   pairExpires: number | null;
   plan: RemotePlan | null;
+  /** Gekoppelte Rechner dürfen Erlaubnis-Abfragen beantworten */
+  allowApprove: boolean;
 }
+
+/** Sitzung auf einem anderen Rechner (Stand laut mobile/PROTOKOLL.md) */
+export interface PeerSession {
+  id: string;
+  projectId: string;
+  title: string;
+  agent: Agent;
+  status: Status;
+  lastActivity: number;
+  questions: Question[];
+  pendingTool?: { name: string; detail: string };
+  /** Letzte Antwort von Claude (gekürzt) */
+  reply: string | null;
+}
+
+export interface PeerStatus {
+  ts: number;
+  computer: string;
+  projects: { id: string; path: string }[];
+  sessions: PeerSession[];
+  tasks: {
+    id: string;
+    projectId: string;
+    title: string;
+    state: TaskState;
+    sessionId: string | null;
+    merged: boolean;
+    archived: boolean;
+  }[];
+  /** Ergebnisse der letzten Aufträge von hier */
+  results: { id: string; ok: boolean; text: string; at: number }[];
+  /** Erlaubnis-Abfragen dort aus der Ferne freigegeben (fehlt bei älteren Versionen) */
+  canApprove?: boolean;
+  /** Gespräch der hier geöffneten Sitzung (fehlt bei älteren Versionen) */
+  chat?: { sessionId: string; items: ChatItem[]; truncated: boolean };
+}
+
+/** Gekoppelter anderer Rechner (Kern: peers.rs) */
+export interface Peer {
+  id: string;
+  name: string;
+  addedAt: number;
+  /** Der andere Rechner hat die Kopplung bestätigt */
+  confirmed: boolean;
+  error: string | null;
+  status: PeerStatus | null;
+}
+
+/** Auftrag an einen anderen Rechner */
+export type PeerOrder =
+  | { type: "task"; projectId: string; title: string; description: string; start: boolean }
+  | { type: "session"; projectId: string; text: string }
+  | { type: "send"; sessionId: string; text: string }
+  | { type: "archive"; sessionId: string }
+  | { type: "answer"; sessionId: string; questions: string[]; answers: number[][] }
+  | { type: "approve"; sessionId: string; tool: { name: string; detail: string }; allow: boolean }
+  | { type: "stop"; sessionId: string }
+  | { type: "view"; sessionId: string | null };
 
 /** Whisper-Modell der Spracheingabe (Kern: voice.rs) */
 export interface VoiceModel {
@@ -501,6 +561,14 @@ export const api = {
   installUpdate: () => invoke<void>("install_update"),
   remoteState: () => invoke<RemoteInfo>("remote_state"),
   remoteConfigure: (enabled: boolean) => invoke<RemoteInfo>("remote_configure", { enabled }),
+  remoteAllowApprove: (allow: boolean) => invoke<RemoteInfo>("remote_allow_approve", { allow }),
+  peerList: () => invoke<Peer[]>("peer_list"),
+  peerAdd: (link: string) => invoke<void>("peer_add", { link }),
+  peerRemove: (id: string) => invoke<void>("peer_remove", { id }),
+  /** Dieser Rechner wird gerade angezeigt (häufiger abfragen), null = keiner */
+  peerWatch: (id: string | null) => invoke<void>("peer_watch", { id }),
+  /** Gibt die Kennung des Auftrags zurück; Ergebnis in `status.results` */
+  peerSend: (id: string, order: PeerOrder) => invoke<string>("peer_send", { id, order }),
   remotePair: () => invoke<RemoteInfo>("remote_pair"),
   remoteCancelPair: () => invoke<RemoteInfo>("remote_cancel_pair"),
   remoteRemoveDevice: (id: string) => invoke<RemoteInfo>("remote_remove_device", { id }),

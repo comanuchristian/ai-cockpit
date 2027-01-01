@@ -368,6 +368,33 @@ pub async fn session_chat(state: State<'_, AppState>, id: String, rev: Option<u6
     tauri::async_runtime::spawn_blocking(move || read(&id, path, rev)).await.map_err(|e| e.to_string())?
 }
 
+/// Ende des Gesprächs für ein gekoppeltes Gerät (`remote.rs`), höchstens `max_bytes` JSON. None = kein Gespräch.
+pub(crate) fn recent(state: &AppState, id: &str, max_bytes: usize) -> Option<serde_json::Value> {
+    prune(&state.sessions.list().into_iter().map(|s| s.id).collect());
+    let (info, cid) = state.sessions.meta(id)?;
+    if info.agent != "claude" {
+        return None;
+    }
+    let view = read(id, claude_transcript_path(cid.as_deref()?)?, None).ok()??;
+    let (items, cut) = last_items(&view.items, max_bytes);
+    Some(serde_json::json!({ "sessionId": id, "items": items, "truncated": view.truncated || cut }))
+}
+
+/// Die neuesten Einträge, die zusammen in `max_bytes` passen; `true` = ältere fehlen.
+fn last_items(items: &[ChatItem], max_bytes: usize) -> (Vec<serde_json::Value>, bool) {
+    let mut out = VecDeque::new();
+    let mut size = 0;
+    for it in items.iter().rev() {
+        let v = serde_json::to_value(it).unwrap_or_default();
+        size += v.to_string().len() + 1;
+        if size > max_bytes {
+            return (out.into(), true);
+        }
+        out.push_front(v);
+    }
+    (out.into(), false)
+}
+
 /// Nachricht aus dem Chatfenster an Claude schicken.
 #[tauri::command]
 pub fn chat_send(state: State<'_, AppState>, id: String, text: String) -> Result<(), String> {
@@ -422,6 +449,17 @@ mod tests {
         c.feed(a);
         c.feed(b);
         (c.items.into_iter().collect(), c.model, c.mode)
+    }
+
+    #[test]
+    fn ende_des_gespraechs_passt_in_die_grenze() {
+        let items: Vec<ChatItem> = (0..10).map(|i| ChatItem::User { text: format!("Nachricht {i}") }).collect();
+        let (all, cut) = last_items(&items, 10_000);
+        assert!(all.len() == 10 && !cut);
+        let (few, cut) = last_items(&items, 120);
+        assert!(cut && !few.is_empty() && few.len() < 10);
+        assert_eq!(few.last().unwrap()["text"], "Nachricht 9");
+        assert!(serde_json::Value::from(few).to_string().len() <= 121);
     }
 
     #[test]

@@ -59,6 +59,7 @@ eine **Web-Oberfläche** (React + TypeScript), die über *Befehle* (Oberfläche 
 | `src/ArchiveDialog.tsx` / `src/ArchivePanel.tsx` | Archivieren/Wiedervorlage bearbeiten; Anzeige „Meldet sich“ und Archiv |
 | `src/ProjectWizard.tsx` | Assistent „Neues Projekt“ |
 | `src/SettingsDialog.tsx` | Einstellungen (Zahnrad / ⌘,) |
+| `src-tauri/src/peers.rs`, `src/peers.ts`, `src/PeerView.tsx`, `src/PeerSettings.tsx` | Andere Rechner steuern: dieses Cockpit als Gerät an einem anderen (siehe „Andere Rechner“) |
 | `src/RemoteSettings.tsx` | Abschnitt „Smartphone“ in den Einstellungen: Ein/Aus, Tarif, Koppeln, Geräte (Relay fest) |
 | *(privat)* | Relay-Server und Web-App fürs Handy: privates Repo `ai-cockpit-relay`; Schnittstelle `mobile/PROTOKOLL.md` |
 | `src/Icons.tsx` | Alle Symbole der Oberfläche als SVG-Strichsymbole (`<Icon name=… />`, Formen nach Lucide, ISC). Neues Symbol dort ergänzen, keine Emojis im UI |
@@ -88,6 +89,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
 | `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
+| `peers.json` | Andere Rechner, die von hier gesteuert werden: Postfach, deren öffentlicher und je Rechner ein **eigener privater Schlüssel** (0600) |
 | `remote.json` | Fernsteuerung: an/aus, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
 | `last-version.txt` | Zuletzt gestartete Version (für das Popup „Neu in Version X“, `whatsnew.rs`) |
 | `projectfacts.json` | projectfacts-Zugang: Adresse, Gerätebenutzer, **Gerätepasswort**, Id und Name des zugehörigen Benutzers. Nur für den eigenen Benutzer lesbar (0600). Das Passwort geht nie an die Oberfläche |
@@ -741,6 +743,25 @@ Handy (App/Web-App)  ─ POST /api/inbox ─▶  Relay (relay.comanu.de)  ◀─
   genau einer Einfachauswahl-Frage; mit Claude Code 2.1.347 im PTY geprüft). Stand: `tasks[].archived`.
 - Läuft nur bei eingeschalteter Fernsteuerung und (gekoppeltem Gerät oder offener Kopplung).
 
+## Andere Rechner (Cockpit steuert Cockpit)
+
+Der gesteuerte Rechner bleibt, was er fürs Handy ist (`remote.rs`); der steuernde übernimmt die Rolle des Handys
+(`peers.rs`). Relay und Verschlüsselung sind unverändert, der Tarif des gesteuerten Rechners zählt ihn als ein Gerät.
+
+- **Koppeln:** `peer_add` nimmt den Link aus `remote_pair`. Angenommen werden nur Links des eigenen Relays mit gültigem
+  Postfach und Schlüssel. Erneutes Koppeln behält den Schlüssel, damit drüben kein zweites Gerät entsteht.
+  `peer_remove` schickt `unpair`.
+- **Stand:** Abfrage alle 4 s, solange der Rechner angezeigt wird (`peer_watch`), sonst alle 15 s; je Rechner ein Thread,
+  nie zwei Abfragen gleichzeitig. Im Speicher liegt nur der letzte Stand (höchstens 2 MB, höchstens 10 Rechner). Ältere
+  Stände (`ts`) werden ignoriert. Über 150 s alt = nicht erreichbar.
+- **Gespräch:** `view` meldet die geöffnete Sitzung; `chat::recent` hängt das Ende des Gesprächs an den Stand dieses
+  Geräts (150 KB; entfällt, wenn der Stand sonst über 700 KB wüchse). Ältere Cockpits kennen `view` nicht, dann zeigt
+  die Ansicht nur die letzte Antwort.
+- **Aufträge:** `peer_send` lässt nur bekannte Typen durch und gibt die Auftrags-ID zurück; `usePeerOrders` wartet bis
+  45 s auf das passende `results`.
+- **Erlaubnis-Abfragen:** `approve` wirkt nur mit `allow_approve` (Standard aus), bei unveränderter Abfrage und
+  höchstens einmal in 10 s für dieselbe; danach Enter bzw. Esc wie im Chatfenster.
+
 ## Ereignisse (Kern → Fenster)
 
 | Ereignis | Wann |
@@ -752,6 +773,7 @@ Handy (App/Web-App)  ─ POST /api/inbox ─▶  Relay (relay.comanu.de)  ◀─
 | `archive-changed` | Archiv geändert (auch „prüft gerade“) |
 | `tasks-changed` | Aufgaben geändert |
 | `remote-changed` | Fernsteuerung: Gerät gekoppelt/entfernt, Verbindungsfehler, Einstellungen |
+| `peers-changed` | Anderer Rechner: neuer Stand, Fehler, gekoppelt oder entfernt |
 | `drives-changed` | Externes Laufwerk kam/ging, oder Projekte gespeichert (Ordner können extern geworden sein) |
 | `focus-session` / `show-overview` | Klick im Menüleisten-Menü; `focus-session` auch „Zeig mir …“ an den Sprachassistenten |
 | `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |

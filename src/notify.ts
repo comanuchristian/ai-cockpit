@@ -58,13 +58,19 @@ export function onStatusChange(s: SessionInfo, viewing: string | null) {
     api.assistantAnnounce(s.id, voiceLanguage(), settings.assistantVoice).catch(() => {});
   if (inView) return;
 
+  notifySession(s.status, prev, s.title);
+}
+
+/** Mitteilung bei Rückfrage/fertig, soweit eingeschaltet (auch für Sitzungen anderer Rechner). */
+export function notifySession(status: Status, prev: Status | undefined, name: string) {
+  const settings = getSettings();
   let title: string | null = null;
-  if (s.status === "needs_input" && settings.notifyQuestion) title = `Rückfrage: ${s.title}`;
-  else if (s.status === "waiting" && prev === "working" && settings.notifyDone) title = `Fertig: ${s.title}`;
+  if (status === "needs_input" && settings.notifyQuestion) title = `Rückfrage: ${name}`;
+  else if (status === "waiting" && prev === "working" && settings.notifyDone) title = `Fertig: ${name}`;
   if (!title) return;
 
   const body =
-    s.status === "needs_input"
+    status === "needs_input"
       ? "Claude wartet auf deine Antwort oder Erlaubnis."
       : "Claude ist fertig und wartet auf deine nächste Eingabe.";
   ensurePermission().then((ok) => ok && sendNotification({ title, body }));
