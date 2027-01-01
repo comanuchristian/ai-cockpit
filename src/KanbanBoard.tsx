@@ -104,10 +104,13 @@ interface Props {
   showArchived?: boolean;
   /** Suche: nur passende Aufgaben/Sitzungen zeigen (Titel, Beschreibung, Projekt, Branch) */
   query?: string;
+  /** Diese Sitzung (bzw. ihre Aufgabe) öffnen; danach `onRevealed`, damit es nur einmal geschieht */
+  reveal?: string | null;
+  onRevealed?: () => void;
 }
 
 /** Kanban-Ansicht eines Projekts oder aller Projekte: jede Aufgabe löst eine eigene Sitzung (bei Git im eigenen Worktree). */
-export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject, layout = "columns", showArchived = false, query = "" }: Props) {
+export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProject, layout = "columns", showArchived = false, query = "", reveal = null, onRevealed }: Props) {
   const overview = !project;
   const projectName = (id: string) => nodePath(nodes, id) || "(Projekt gelöscht)";
   // Aufgaben gelöschter Projekte bleiben in tasks.json; in der Gesamtübersicht sichtbar, damit man sie löschen kann.
@@ -134,6 +137,13 @@ export function KanbanBoard({ project, tasks, sessions, nodes = [], onOpenProjec
     setSelectedSessionId(id);
     if (id) setSelectedTask(null);
   };
+  useEffect(() => {
+    if (!reveal) return;
+    const t = tasks.find((x) => x.sessionId === reveal);
+    if (t) setSelected(t.id);
+    else selectSession(reveal);
+    onRevealed?.();
+  }, [reveal]);
   const [adding, setAdding] = useState(false);
   // Chat oder Terminal für Claude-Sitzungen (gilt überall)
   const [viewMode, setViewMode] = useViewMode();

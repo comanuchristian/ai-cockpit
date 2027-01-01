@@ -10,7 +10,8 @@
 //!   Der Kern prüft sie gegen den Stand, beschreibt sie selbst und führt sie erst nach „Ja“ aus
 //!   (`assistant_confirm`, über `remote::perform` wie die Handy-Aufträge). Ein Vorschlag gilt für die
 //!   nächste Äußerung und höchstens `PENDING_FOR`.
-//!   Ausnahme: Einstellungen (`assistant_settings.rs`) gelten sofort, außer Freihändig einschalten und Rufname.
+//!   Ausnahme: Einstellungen (`assistant_settings.rs`) gelten sofort, außer Freihändig einschalten und Rufname;
+//!   ebenso das Anzeigen einer Sitzung im Hauptfenster (`Step::Show`).
 //! - Stufe 4 (freihändig, Einstellung `assistantWake`, Standard aus): Hintergrund-Zuhörer in `voice.rs`
 //!   (VAD schneidet Sprachstücke aus, Whisper offline). Beginnt ein Stück mit dem Rufname (`wake_match`), öffnet
 //!   sich das Fenster mit dem Rest als Frage; alles andere wird verworfen. 🎙 in der Menüleiste, solange er lauscht.
@@ -53,11 +54,13 @@ struct Turn {
     answer: String,
 }
 
-/// Was der Assistent tun kann: Aktionen wie vom Handy oder eine Einstellung ändern (nur hier, nicht vom Handy).
+/// Was der Assistent tun kann: Aktionen wie vom Handy; eine Einstellung ändern oder eine Sitzung im
+/// Hauptfenster zeigen (beides nur hier, nicht vom Handy).
 #[derive(Debug, PartialEq)]
 enum Step {
     Act(Action),
     Set(Change),
+    Show { session_id: String },
 }
 
 /// Vorschlag, der auf Bestätigung wartet. Beschreibungen baut der Kern (nicht Claude), damit der
@@ -650,6 +653,9 @@ fn run_actions(app: &AppHandle, actions: Vec<(Step, String)>) -> Vec<Outcome> {
             let result = match step {
                 Step::Act(a) => crate::remote::perform(app, a, false),
                 Step::Set(c) => assistant_settings::apply(app, &c),
+                Step::Show { session_id } => {
+                    crate::indicators::focus_session(app, &session_id).map(|t| format!("„{}“ geöffnet", short(&t, 60)))
+                }
             };
             match result {
                 Ok(t) => Outcome { ok: true, text: t },
@@ -776,12 +782,17 @@ fn same_steps(pending: &[(Step, String)], steps: &[Step]) -> bool {
     pending.len() == steps.len() && pending.iter().zip(steps).all(|((a, _), b)| a == b)
 }
 
-/// Gilt ohne Rückfrage: harmlose Einstellungen, die sich genauso leicht zurückstellen lassen
+/// Gilt ohne Rückfrage: Sitzung zeigen (ändert nichts) und harmlose Einstellungen, die sich genauso leicht
+/// zurückstellen lassen
 fn immediate(s: &Step) -> bool {
-    matches!(s, Step::Set(c) if !c.confirm)
+    match s {
+        Step::Show { .. } => true,
+        Step::Set(c) => !c.confirm,
+        Step::Act(_) => false,
+    }
 }
 
-/// Antwort nach sofort geänderten Einstellungen: Claudes Satz, solange er stimmt – er wurde vor der Änderung
+/// Antwort nach sofort Ausgeführtem (Einstellung geändert, Sitzung gezeigt): Claudes Satz, solange er stimmt – er wurde vor der Änderung
 /// geschrieben. Bei Fehlern oder einer überflüssigen Rückfrage („Soll ich …?“) sagt der Kern, was wirklich geschah.
 fn changed_answer(answer: &str, done: &[Outcome], rejected: &[String]) -> String {
     if !answer.is_empty() && !answer.contains("Soll ich") && rejected.is_empty() && done.iter().all(|o| o.ok) {
@@ -842,7 +853,12 @@ fn build_prompt(lage: &str, settings: &str, history: &str, pending: Option<&str>
          {{\"typ\": \"archivieren\", \"sitzung\": \"<Sitzungs-ID>\"}}\n\
          {{\"typ\": \"erledigt\", \"aufgabe\": \"<Aufgaben-ID>\"}}\n\
          {{\"typ\": \"aufgabe_loeschen\", \"aufgabe\": \"<Aufgaben-ID>\"}} (nur Aufgaben ohne Sitzung)\n\
+         {{\"typ\": \"anzeigen\", \"sitzung\": \"<Sitzungs-ID>\"}} (öffnet die Sitzung mit ihrem Inhalt im Hauptfenster)\n\
          {{\"typ\": \"einstellung\", \"name\": \"<Name aus EINSTELLUNGEN>\", \"wert\": neuer Wert}}\n\
+         „anzeigen“ gilt sofort, ohne Bestätigung, wenn der Nutzer eine Sitzung oder gestartete Aufgabe sehen will \
+         („Zeig mir …“, „Öffne …“, „Geh zu …“): höchstens eine, \"antwort\" ist dann eine kurze Feststellung („Hier ist \
+         die Sitzung Login.“). Fragt er nur nach Stand oder Ergebnis („Was hat … gemacht?“), antworte ohne \"anzeigen\". \
+         Archivierte Sitzungen und Aufgaben ohne Sitzung kannst du nicht anzeigen.\n\
          Einstellungen gelten sofort, ohne Bestätigung: \"antwort\" ist dann eine kurze Feststellung („Ist jetzt \
          dunkel.“), keine Frage. Nur wo „Rückfrage“ dabeisteht oder zusammen mit anderen Aktionen fragst du \
          „Soll ich …?“. „Mach das rückgängig“: den vorherigen Wert wieder setzen. Fragt der Nutzer nur nach einer \
@@ -1045,14 +1061,32 @@ fn short(s: &str, n: usize) -> String {
     t
 }
 
-/// Vorschlag von Claude prüfen: Einstellung oder Aktion, mit Beschreibung vom Kern
+/// Vorschlag von Claude prüfen: Einstellung, Sitzung zeigen oder Aktion, mit Beschreibung vom Kern
 fn proposal_step(snap: &serde_json::Value, voices: &[assistant_settings::Voice], raw: &serde_json::Value) -> Result<(Step, String), String> {
     if raw["typ"] == "einstellung" {
         let c = assistant_settings::parse(raw, voices)?;
         let what = c.describe();
         return Ok((Step::Set(c), what));
     }
+    if raw["typ"] == "anzeigen" {
+        let s = shown_session(snap, raw["sitzung"].as_str().or(raw["aufgabe"].as_str()).unwrap_or(""))?;
+        let what = format!("„{}“ öffnen", s["title"].as_str().unwrap_or(""));
+        return Ok((Step::Show { session_id: s["id"].as_str().unwrap_or("").into() }, what));
+    }
     proposal_action(snap, raw).map(|(a, what)| (Step::Act(a), what))
+}
+
+/// Sitzung zum Anzeigen: über ihre ID oder die der Aufgabe, zu der sie gehört (Claude nennt mal die eine, mal die andere).
+fn shown_session<'a>(snap: &'a serde_json::Value, id: &str) -> Result<&'a serde_json::Value, String> {
+    let find = |list: &str, id: &str| snap[list].as_array().and_then(|a| a.iter().find(|x| x["id"] == id));
+    if let Some(s) = find("sessions", id) {
+        return Ok(s);
+    }
+    let task = find("tasks", id).ok_or("Sitzung nicht gefunden")?;
+    task["sessionId"]
+        .as_str()
+        .and_then(|sid| find("sessions", sid))
+        .ok_or_else(|| format!("Zur Aufgabe „{}“ ist keine Sitzung offen", task["title"].as_str().unwrap_or("")))
 }
 
 /// Vorschlag von Claude gegen den Stand prüfen und in eine Aktion mit Beschreibung übersetzen.
@@ -1641,7 +1675,7 @@ mod tests {
                  "lastActivity": 100, "questions": []}
             ],
             "tasks": [
-                {"id": "t1", "projectId": "p1", "title": "Login-Fehler", "state": "started"},
+                {"id": "t1", "projectId": "p1", "title": "Login-Fehler", "state": "started", "sessionId": "s1"},
                 {"id": "t2", "projectId": "p1", "title": "Suche", "state": "open", "unstarted": true,
                  "description": "Auch im Archiv suchen"}
             ]
@@ -1766,6 +1800,24 @@ mod tests {
     }
 
     #[test]
+    fn sitzung_anzeigen() {
+        let snap = beispiel();
+        let v = |j: serde_json::Value| proposal_step(&snap, &[], &j);
+        let (s, what) = v(serde_json::json!({"typ": "anzeigen", "sitzung": "s2"})).unwrap();
+        assert_eq!(s, Step::Show { session_id: "s2".into() });
+        assert_eq!(what, "„Versand“ öffnen");
+        assert!(immediate(&s)); // ohne Rückfrage
+        // Auch ein Terminal, und die Aufgabe steht für ihre Sitzung
+        assert!(v(serde_json::json!({"typ": "anzeigen", "sitzung": "s3"})).is_ok());
+        for j in [serde_json::json!({"typ": "anzeigen", "sitzung": "t1"}), serde_json::json!({"typ": "anzeigen", "aufgabe": "t1"})] {
+            assert_eq!(v(j).unwrap().0, Step::Show { session_id: "s1".into() });
+        }
+        assert_eq!(v(serde_json::json!({"typ": "anzeigen", "sitzung": "t2"})).unwrap_err(), "Zur Aufgabe „Suche“ ist keine Sitzung offen");
+        assert!(v(serde_json::json!({"typ": "anzeigen", "sitzung": "sx"})).is_err());
+        assert!(v(serde_json::json!({"typ": "anzeigen"})).is_err());
+    }
+
+    #[test]
     fn einstellungen_sofort_oder_mit_ja() {
         let snap = beispiel();
         let v = |j: serde_json::Value| proposal_step(&snap, &[], &j).unwrap().0;
@@ -1841,7 +1893,7 @@ mod tests {
         });
         let lage = lagebild(&snap, 1000);
         // (Gesagtes, gemeint?, erwartete Aktion)
-        let faelle: [(&str, bool, Option<&str>); 10] = [
+        let faelle: [(&str, bool, Option<&str>); 13] = [
             ("Wo wartet etwas auf mich?", true, None),
             ("Ja, ich ruf dich gleich zurück, bin noch im Termin.", false, None),
             ("Nimm beim Versand die 9,90.", true, Some("rueckfrage")),
@@ -1852,6 +1904,9 @@ mod tests {
             ("Sag mir nicht mehr Bescheid, wenn was fertig ist, also keine Mitteilung.", true, Some("einstellung")),
             ("Hör ab jetzt auf den Namen Computer.", true, Some("einstellung")),
             ("Welches Farbschema ist gerade eingestellt?", true, None),
+            ("Zeig mir die Versand-Sitzung.", true, Some("anzeigen")),
+            ("Öffne mal den Export vom Verein.", true, Some("anzeigen")),
+            ("Was hat der Export bisher gemacht?", true, None),
         ];
         let settings = assistant_settings::overview(&serde_json::Value::Null, &[]);
         let pruefen = |(said, gemeint, typ): (&str, bool, Option<&str>)| {

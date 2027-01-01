@@ -449,6 +449,10 @@ Konzept, Stufen und Modelltest: [KONZEPT-SPRACHASSISTENT.md](KONZEPT-SPRACHASSIS
   (`Order` → `Action`), also mit denselben Prüfungen (Länge, Status der Sitzung, Senden erst wenn Claude wartet,
   Rückfrage-Tasten mit Abgleich der Fragetexte). Ergebnisse (`Outcome`) und Bestätigungen kommen ins Gedächtnis.
   Nach einem gesprochenen Vorschlag startet das Fenster nach dem Vorlesen einmal die Aufnahme.
+- **Sitzung anzeigen** (`anzeigen` → `Step::Show`): gilt sofort wie harmlose Einstellungen (`immediate`), nur zusammen
+  mit bestätigungspflichtigen Aktionen erst nach „Ja“. `shown_session` nimmt die Sitzungs-ID oder die ihrer Aufgabe;
+  `indicators::focus_session` holt das Hauptfenster nach vorn und schickt `focus-session`. Dort wechselt
+  `revealSession` (`App.tsx`) nötigenfalls das Projekt und öffnet im Kanban über `reveal` die Karte. Kein Handy-Auftrag.
 - **Gesprächsmodus (Stufe 3, `assistantConversation`, Standard an):** Nach einer gesprochenen Frage startet das
   Fenster nach dem Vorlesen die Aufnahme erneut als „Nachhören“ (`followUp`): ohne Sprache nach 7 s still verworfen
   (`voice_cancel`, kein Text, keine Anfrage). Überhörtes hält das Gespräch höchstens 2× in Folge offen. „Pause“ /
@@ -749,7 +753,7 @@ Handy (App/Web-App)  ─ POST /api/inbox ─▶  Relay (relay.comanu.de)  ◀─
 | `tasks-changed` | Aufgaben geändert |
 | `remote-changed` | Fernsteuerung: Gerät gekoppelt/entfernt, Verbindungsfehler, Einstellungen |
 | `drives-changed` | Externes Laufwerk kam/ging, oder Projekte gespeichert (Ordner können extern geworden sein) |
-| `focus-session` / `show-overview` | Klick im Menüleisten-Menü |
+| `focus-session` / `show-overview` | Klick im Menüleisten-Menü; `focus-session` auch „Zeig mir …“ an den Sprachassistenten |
 | `update-progress` / `update-state` | Bauausgabe / Bauen fertig oder fehlgeschlagen |
 | `assistant-announced` | Ansage beginnt (Text), offenes Assistent-Fenster zeigt sie |
 | `assistant-toggle` | Kürzel gedrückt, Assistent-Fenster offen: zuhören / Aufnahme beenden / Vorlesen unterbrechen |

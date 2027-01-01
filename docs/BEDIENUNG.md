@@ -147,6 +147,9 @@ Diese Anleitung erklärt AI-Cockpit aus Sicht der Nutzerin bzw. des Nutzers. Tec
   „Welche Aufgaben sind noch nicht gestartet?“, „Worum geht es bei der Aufgabe Z?“. Löschen kann er nur solche
   Aufgaben (endgültig, nach deinem „Ja“); schon gestartete löschst du im Kanban-Board, weil daran Sitzung und
   Arbeitsstand hängen. Vorhandene Aufgaben starten geht ebenfalls nur dort.
+  **Sitzung öffnen:** „Zeig mir die Login-Sitzung“, „Öffne den Export vom Verein“ holt das Cockpit nach vorn und zeigt
+  die Sitzung mit ihrem Inhalt (Chat oder Terminal), sofort und ohne Rückfrage; im Kanban öffnet sich die passende
+  Karte. Bei mehreren passenden fragt er nach. Archivierte Sitzungen gehen so nicht.
   **Einstellungen ändern:** „Mach das Cockpit dunkel“, „Nimm das Farbschema Nord“, „Keine Mitteilung mehr, wenn etwas
   fertig ist“, „Lies nicht mehr vor“, „Nimm die Stimme Thorsten“, „Schalte die Ansagen ein“. Das gilt sofort, ohne
   Rückfrage; im Fenster steht der neue und der vorherige Wert, „Mach das rückgängig“ stellt ihn zurück. Nur
