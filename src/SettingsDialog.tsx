@@ -7,6 +7,7 @@ import { api, UpdateInfo, WakeState } from "./api";
 import { isMac, systemName, trayName } from "./platform";
 import { Icon, IconName } from "./Icons";
 import { RemoteSettings } from "./RemoteSettings";
+import { PeerSettings } from "./PeerSettings";
 import { VoiceSettings } from "./VoiceSettings";
 import { SpeechVoiceSettings } from "./SpeechVoiceSettings";
 import { ASSISTANT_SHORTCUT } from "./AssistantWindow";
@@ -175,6 +176,8 @@ export function SettingsDialog({
           </label>
 
           <RemoteSettings />
+
+          <PeerSettings />
 
           <ProjectfactsSettings />
 

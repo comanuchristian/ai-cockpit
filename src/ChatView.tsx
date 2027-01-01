@@ -10,7 +10,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
-import { api, bytesToB64, ChatItem, ChatView as ChatData, SessionInfo, SkillInfo } from "./api";
+import { api, bytesToB64, ChatItem, ChatView as ChatData, Question, SessionInfo, SkillInfo } from "./api";
 import { Icon } from "./Icons";
 import { FileLinkContext, FileLinks, Markdown, pathCandidates } from "./Markdown";
 import { FILE_TOOLS, ThinkingRow, ToolGroup, ToolStep, toolLabel } from "./ChatParts";
@@ -61,7 +61,7 @@ function fileRef(path: string): string {
 type Row = { kind: "item"; item: ChatItem } | { kind: "tools"; items: ToolStep[] };
 
 /** Aufeinanderfolgende Arbeitsschritte zu einer Gruppe zusammenfassen. */
-function rows(items: ChatItem[]): Row[] {
+export function rows(items: ChatItem[]): Row[] {
   const out: Row[] = [];
   for (const it of items) {
     const last = out[out.length - 1];
@@ -456,7 +456,16 @@ export function ChatView({ session, onShowTerminal }: Props) {
       </FileLinkContext.Provider>
 
       {asking && (
-        <AskPanel session={session} onShowTerminal={onShowTerminal} onKey={key} />
+        <AskPanel
+          questions={session.questions ?? []}
+          tool={session.pendingTool ?? null}
+          onAnswer={(questions, answers) => api.chatAnswer(id, questions, answers)}
+          onAllow={async (yes) => {
+            // Die erste Möglichkeit („Ja“) ist in Claude Code vorausgewählt: Enter bestätigt sie, Esc lehnt ab.
+            await key(yes ? "\r" : "\x1b");
+          }}
+          onShowTerminal={onShowTerminal}
+        />
       )}
 
       <div className="chat-input">
@@ -692,17 +701,25 @@ export function ChatView({ session, onShowTerminal }: Props) {
   );
 }
 
-/** Rückfrage (Auswahl) oder Erlaubnis-Abfrage beantworten. */
-function AskPanel({
-  session,
+/** Rückfrage (Auswahl) oder Erlaubnis-Abfrage beantworten (auch für Sitzungen anderer Rechner). */
+export function AskPanel({
+  questions: qs,
+  tool,
+  onAnswer,
+  onAllow,
   onShowTerminal,
-  onKey,
+  hint,
 }: {
-  session: SessionInfo;
-  onShowTerminal: () => void;
-  onKey: (k: string) => void;
+  questions: Question[];
+  tool: { name: string; detail: string } | null;
+  onAnswer: (questions: string[], answers: number[][]) => Promise<unknown>;
+  /** Fehlt = Erlaubnis lässt sich hier nicht erteilen */
+  onAllow?: (yes: boolean) => Promise<unknown>;
+  /** Fehlt = kein Terminal (Sitzung auf einem anderen Rechner) */
+  onShowTerminal?: () => void;
+  /** Hinweis neben den Knöpfen der Erlaubnis-Abfrage */
+  hint?: string;
 }) {
-  const qs = session.questions ?? [];
   const [picked, setPicked] = useState<number[][]>(() => qs.map(() => []));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -717,15 +734,24 @@ function AskPanel({
     setBusy(true);
     setErr(null);
     try {
-      await api.chatAnswer(
-        session.id,
+      await onAnswer(
         qs.map((q) => q.question),
         answers,
       );
     } catch (e) {
-      setErr(String(e));
+      setErr(e instanceof Error ? e.message : String(e));
       setBusy(false);
     }
+  };
+  const allow = async (yes: boolean) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await onAllow?.(yes);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+    setBusy(false);
   };
 
   if (qs.length > 0) {
@@ -769,16 +795,17 @@ function AskPanel({
               Antworten
             </button>
           )}
-          <button onClick={onShowTerminal} title="Eigene Antwort oder weitere Möglichkeiten im Terminal">
-            <Icon name="terminal" /> Im Terminal antworten
-          </button>
+          {onShowTerminal && (
+            <button onClick={onShowTerminal} title="Eigene Antwort oder weitere Möglichkeiten im Terminal">
+              <Icon name="terminal" /> Im Terminal antworten
+            </button>
+          )}
           {err && <span className="chat-send-error">{err}</span>}
         </div>
       </div>
     );
   }
 
-  const tool = session.pendingTool;
   const plan = tool?.name === "ExitPlanMode";
   return (
     <div className="chat-ask">
@@ -791,24 +818,27 @@ function AskPanel({
             {tool.detail && <code className="chat-ask-detail">{tool.detail}</code>}
           </>
         ) : (
-          "Claude fragt etwas im Terminal (z. B. ob es dem Ordner vertrauen darf)."
+          `Claude fragt etwas im Terminal${onShowTerminal ? "" : " des anderen Rechners"} (z. B. ob es dem Ordner vertrauen darf).`
         )}
       </div>
       <div className="chat-ask-actions">
-        {tool && (
+        {tool && onAllow && (
           <>
-            {/* Die erste Möglichkeit („Ja“) ist in Claude Code vorausgewählt: Enter bestätigt sie. */}
-            <button className="primary" onClick={() => onKey("\r")} title="Erste Möglichkeit bestätigen (Enter)">
+            <button className="primary" disabled={busy} onClick={() => allow(true)} title="Erste Möglichkeit bestätigen (Enter)">
               <Icon name="check" /> {plan ? "Plan umsetzen" : "Erlauben"}
             </button>
-            <button onClick={() => onKey("\x1b")} title="Ablehnen (Esc) – danach Claude schreiben, was stattdessen">
+            <button disabled={busy} onClick={() => allow(false)} title="Ablehnen (Esc) – danach Claude schreiben, was stattdessen">
               <Icon name="x" /> {plan ? "Weiter planen" : "Ablehnen"}
             </button>
           </>
         )}
-        <button onClick={onShowTerminal} title="Alle Möglichkeiten im Terminal sehen">
-          <Icon name="terminal" /> Im Terminal ansehen
-        </button>
+        {onShowTerminal && (
+          <button onClick={onShowTerminal} title="Alle Möglichkeiten im Terminal sehen">
+            <Icon name="terminal" /> Im Terminal ansehen
+          </button>
+        )}
+        {hint && <span className="muted small">{hint}</span>}
+        {err && <span className="chat-send-error">{err}</span>}
       </div>
     </div>
   );

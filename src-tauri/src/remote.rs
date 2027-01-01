@@ -15,7 +15,7 @@
 //! Chiffretext. Postfach = SHA-256(Zugangs-Token); nur wer das Token hat (das Cockpit), darf
 //! lesen und löschen. Daten: `remote.json` im App-Datenordner.
 
-use crate::sessions::{claude_transcript_path, Status};
+use crate::sessions::{claude_transcript_path, PendingTool, Status};
 use crate::AppState;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -50,12 +50,18 @@ const MAX_TEXT: usize = 20_000;
 pub const DEFAULT_RELAY: &str = "https://relay.comanu.de";
 /// Tarif beim Relay so oft neu abfragen (Sekunden).
 const PLAN_EVERY: u64 = 10 * 60;
+/// So lange gilt „Sitzung geöffnet“ ohne Erneuerung (Sekunden).
+const VIEW_TTL: u64 = 6 * 60;
+/// Höchstgröße des mitgeschickten Gesprächs (JSON, Byte) und des Stands samt Gespräch
+/// (das Relay nimmt 1 MB, Verschlüsselung und Base64 machen ein Drittel mehr daraus).
+const MAX_CHAT: usize = 150_000;
+const MAX_STATUS: usize = 700_000;
 
-fn now() -> u64 {
+pub(crate) fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-fn random(n: usize) -> Vec<u8> {
+pub(crate) fn random(n: usize) -> Vec<u8> {
     let mut b = vec![0u8; n];
     OsRng.fill_bytes(&mut b);
     b
@@ -186,6 +192,9 @@ struct Config {
     /// Entfernte Geräte, deren Stand beim Relay noch gelöscht werden muss (z. B. weil offline)
     #[serde(default)]
     pending_removals: Vec<String>,
+    /// Gekoppelte Geräte dürfen Erlaubnis-Abfragen beantworten (Standard: aus, dann nur am Rechner)
+    #[serde(default)]
+    allow_approve: bool,
 }
 
 /// Ergebnis eines Auftrags, geht im Status an das Gerät zurück.
@@ -214,6 +223,8 @@ pub struct Remote {
     /// Tarif beim Relay (None = noch nicht abgefragt oder Relay ohne Tarife) und Zeitpunkt der Abfrage
     plan: Option<Plan>,
     plan_at: u64,
+    /// Sitzung, die ein Gerät gerade geöffnet hat (Gerät → Sitzung, gültig bis): Deren Gespräch kommt mit
+    views: HashMap<String, (String, u64)>,
 }
 
 /// Antwort von `GET /api/plan/:box` (plans.mjs des Relays).
@@ -263,6 +274,7 @@ impl Remote {
             uploaded: HashMap::new(),
             plan: None,
             plan_at: 0,
+            views: HashMap::new(),
         };
         let _ = r.save();
         r
@@ -331,7 +343,7 @@ impl Remote {
     }
 }
 
-fn secret_from(b64: &str) -> Option<SecretKey> {
+pub(crate) fn secret_from(b64: &str) -> Option<SecretKey> {
     SecretKey::from_slice(&B64U.decode(b64).ok()?).ok()
 }
 
@@ -348,7 +360,7 @@ pub(crate) fn write_private(path: &PathBuf, data: &[u8]) -> Result<(), String> {
     f.write_all(data).map_err(|e| e.to_string())
 }
 
-fn computer_name() -> String {
+pub(crate) fn computer_name() -> String {
     if let Ok(n) = std::env::var("COMPUTERNAME") {
         return n;
     }
@@ -378,6 +390,7 @@ pub struct RemoteInfo {
     pair_svg: Option<String>,
     pair_expires: Option<u64>,
     plan: Option<Plan>,
+    allow_approve: bool,
 }
 
 fn info(r: &Remote) -> RemoteInfo {
@@ -392,6 +405,7 @@ fn info(r: &Remote) -> RemoteInfo {
         pair_url: link.as_ref().map(|(url, _)| url.clone()),
         pair_expires: link.map(|(_, e)| e),
         plan: r.plan.clone(),
+        allow_approve: r.cfg.allow_approve,
     }
 }
 
@@ -405,6 +419,11 @@ fn qr_svg(text: &str) -> Option<String> {
     )
 }
 
+/// Postfach dieses Rechners (`peers.rs`: nicht mit sich selbst koppeln).
+pub(crate) fn own_mailbox(app: &AppHandle) -> String {
+    app.state::<RemoteState>().0.lock().unwrap().mailbox()
+}
+
 fn changed(app: &AppHandle) {
     let _ = app.emit("remote-changed", ());
 }
@@ -416,7 +435,7 @@ pub fn remote_state(state: State<RemoteState>) -> RemoteInfo {
 
 /// Relay-Adresse: immer der AI-Cockpit Relay. Entwicklungsversionen (nicht die ausgelieferte App)
 /// lassen sich zum Testen per Umgebungsvariable `AI_COCKPIT_RELAY` auf einen lokalen Relay umlenken.
-fn relay_address() -> String {
+pub(crate) fn relay_address() -> String {
     #[cfg(debug_assertions)]
     if let Ok(u) = std::env::var("AI_COCKPIT_RELAY") {
         let u = u.trim().trim_end_matches('/');
@@ -445,6 +464,18 @@ fn url_allowed(url: &str) -> bool {
 pub fn remote_configure(app: AppHandle, state: State<RemoteState>, enabled: bool) -> Result<RemoteInfo, String> {
     let mut r = state.0.lock().unwrap();
     r.cfg.enabled = enabled;
+    r.save()?;
+    let i = info(&r);
+    drop(r);
+    changed(&app);
+    Ok(i)
+}
+
+/// Erlaubnis-Abfragen („Claude möchte: Befehl …“) von gekoppelten Geräten beantworten lassen: ein/aus.
+#[tauri::command]
+pub fn remote_allow_approve(app: AppHandle, state: State<RemoteState>, allow: bool) -> Result<RemoteInfo, String> {
+    let mut r = state.0.lock().unwrap();
+    r.cfg.allow_approve = allow;
     r.save()?;
     let i = info(&r);
     drop(r);
@@ -482,16 +513,22 @@ pub fn remote_cancel_pair(app: AppHandle, state: State<RemoteState>) -> Result<R
     Ok(i)
 }
 
+/// Gerät vergessen und das Löschen seines Stands beim Relay vormerken (`flush_removals`).
+fn forget_device(r: &mut Remote, id: &str) -> Result<(), String> {
+    r.cfg.devices.retain(|d| d.id != id);
+    r.uploaded.remove(id);
+    r.views.remove(id);
+    if !r.cfg.pending_removals.iter().any(|x| x == id) {
+        r.cfg.pending_removals.push(id.to_string());
+    }
+    r.save()
+}
+
 /// Gerät entfernen: Seine Aufträge werden ab sofort verworfen, sein Status nicht mehr hochgeladen.
 #[tauri::command]
 pub fn remote_remove_device(app: AppHandle, state: State<RemoteState>, id: String) -> Result<RemoteInfo, String> {
     let mut r = state.0.lock().unwrap();
-    r.cfg.devices.retain(|d| d.id != id);
-    r.uploaded.remove(&id);
-    if !r.cfg.pending_removals.contains(&id) {
-        r.cfg.pending_removals.push(id);
-    }
-    r.save()?;
+    forget_device(&mut r, &id)?;
     let i = info(&r);
     drop(r);
     // Stand beim Relay löschen (gibt dort auch den Platz in der Gerätegrenze frei); offline später nachholen
@@ -505,7 +542,7 @@ pub fn remote_remove_device(app: AppHandle, state: State<RemoteState>, id: Strin
 
 /// Anfrage an das Relay. Token über stdin (nicht in der Prozessliste), Rumpf über eine
 /// Temp-Datei. Gibt (HTTP-Status, Antworttext) zurück.
-fn http(base: &str, method: &str, path: &str, token: Option<&str>, body: Option<&[u8]>, timeout: u64) -> Result<(u16, String), String> {
+pub(crate) fn http(base: &str, method: &str, path: &str, token: Option<&str>, body: Option<&[u8]>, timeout: u64) -> Result<(u16, String), String> {
     let mut cmd = Command::new("curl");
     // -g: keine Platzhalter in der Adresse; --max-filesize: ein fremdes Relay darf uns nicht mit Daten fluten
     cmd.args(["-sS", "-g", "--max-filesize", "16777216", "-m", &timeout.to_string(), "-X", method, "-H", "@-", "-w", "\n%{http_code}"]);
@@ -578,6 +615,17 @@ enum Order {
     /// Rückfrage (AskUserQuestion) beantworten: je Frage die gewählten Optionen (0-basiert).
     /// `questions` = Fragetexte, wie das Handy sie sah – passen sie nicht mehr, wird nichts getippt.
     Answer { session_id: String, questions: Vec<String>, answers: Vec<Vec<usize>> },
+    /// Diese Sitzung ist auf dem Gerät geöffnet (None = keine mehr): Gespräch im Stand mitschicken
+    View {
+        #[serde(default)]
+        session_id: Option<String>,
+    },
+    /// Erlaubnis-Abfrage beantworten. `tool` = Abfrage, wie das Gerät sie sah – passt sie nicht mehr, passiert nichts.
+    Approve { session_id: String, tool: PendingTool, allow: bool },
+    /// Claude anhalten (Esc), nur solange die Sitzung arbeitet
+    Stop { session_id: String },
+    /// Gerät meldet sich selbst ab
+    Unpair {},
     /// Push-Mitteilungen ein- (Token) oder ausschalten (leeres Token)
     Push {
         platform: String,
@@ -646,6 +694,8 @@ fn accept(r: &mut Remote, env: &Envelope) -> Result<(String, Message), String> {
                 push: false,
             });
             r.cfg.pairing = None;
+            // Dasselbe Gerät war vorher entfernt worden: seinen neuen Stand nicht wieder löschen
+            r.cfg.pending_removals.retain(|x| *x != env.dev);
         }
         (None, _) => return Err("Gerät nicht gekoppelt".into()),
     }
@@ -663,7 +713,7 @@ fn notify(app: &AppHandle, title: &str, body: &str) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
-fn short(s: &str, n: usize) -> String {
+pub(crate) fn short(s: &str, n: usize) -> String {
     let mut t: String = s.chars().take(n).collect();
     if s.chars().count() > n {
         t.push('…');
@@ -677,7 +727,7 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
         Order::Ping {} => Ok("Verbindung steht".into()),
         Order::Push { platform, token, sandbox } => register_push(app, dev, &platform, &token, sandbox),
         Order::Pair { .. } => {
-            notify(app, "Smartphone gekoppelt", &format!("„{dev_name}“ kann jetzt Aufträge schicken."));
+            notify(app, "Gerät gekoppelt", &format!("„{dev_name}“ kann jetzt Aufträge schicken."));
             Ok(format!("Gekoppelt mit {}", computer_name()))
         }
         Order::Task { project_id, title, description, start } => {
@@ -690,6 +740,38 @@ fn execute(app: &AppHandle, dev: &str, dev_name: &str, cmd: Order) -> Result<Str
             perform(app, Action::Answer { session_id, questions, answers }, true)
         }
         Order::Send { session_id, text } => perform(app, Action::Send { session_id, text }, true),
+        Order::View { session_id } => {
+            let remote = app.state::<RemoteState>();
+            let mut r = remote.0.lock().unwrap();
+            match session_id {
+                Some(id) => r.views.insert(dev.into(), (id, now() + VIEW_TTL)),
+                None => r.views.remove(dev),
+            };
+            Ok(String::new())
+        }
+        Order::Approve { session_id, tool, allow } => {
+            if !app.state::<RemoteState>().0.lock().unwrap().cfg.allow_approve {
+                return Err("Erlaubnis-Abfragen sind dort nicht aus der Ferne freigegeben.".into());
+            }
+            approve_tool(&app.state::<AppState>().sessions, &session_id, &tool, allow)
+        }
+        Order::Stop { session_id } => {
+            let state = app.state::<AppState>();
+            let (info, _) = state.sessions.meta(&session_id).ok_or("Sitzung nicht gefunden (beendet?)")?;
+            if info.agent != "claude" || info.status != Status::Working {
+                return Err("Claude arbeitet dort gerade nicht.".into());
+            }
+            state.sessions.write(&session_id, "\x1b")?;
+            Ok(format!("„{}“ angehalten", short(&info.title, 60)))
+        }
+        Order::Unpair {} => {
+            forget_device(&mut app.state::<RemoteState>().0.lock().unwrap(), dev)?;
+            // War es das letzte Gerät, ruht die Schleife, die das sonst erledigt
+            let a = app.clone();
+            thread::spawn(move || flush_removals(&a));
+            notify(app, "Gerät abgemeldet", &format!("„{dev_name}“ ist nicht mehr gekoppelt."));
+            Ok(String::new())
+        }
     }
 }
 
@@ -725,7 +807,7 @@ pub(crate) fn perform(app: &AppHandle, action: Action, from_phone: bool) -> Resu
             }
             let t = crate::tasks::create_blocking(app, project_id, title, description)?;
             if from_phone {
-                notify(app, "Aufgabe vom Smartphone", &short(&t.title, 120));
+                notify(app, "Aufgabe per Fernsteuerung", &short(&t.title, 120));
             }
             if start {
                 crate::tasks::start_blocking(app, &t.id)?;
@@ -755,7 +837,7 @@ pub(crate) fn perform(app: &AppHandle, action: Action, from_phone: bool) -> Resu
             )?;
             let _ = app.emit("sessions-changed", ());
             if from_phone {
-                notify(app, "Sitzung vom Smartphone", &format!("{} gestartet", info.title));
+                notify(app, "Sitzung per Fernsteuerung", &format!("{} gestartet", info.title));
             }
             Ok(format!("{} gestartet", info.title))
         }
@@ -1126,6 +1208,38 @@ pub(crate) fn answer_question(
     Ok(format!("Antwort an „{title}“ geschickt"))
 }
 
+/// Passt die Abfrage noch zu der, die das Gerät gesehen hat?
+fn same_request(status: Status, asking: bool, pending: Option<&PendingTool>, tool: &PendingTool) -> bool {
+    status == Status::NeedsInput && !asking && pending == Some(tool)
+}
+
+/// Erlaubnis-Abfrage beantworten wie im Chatfenster: Enter = erste Möglichkeit („Ja“), Esc = ablehnen.
+fn approve_tool(
+    sessions: &crate::sessions::Sessions,
+    session_id: &str,
+    tool: &PendingTool,
+    allow: bool,
+) -> Result<String, String> {
+    let (info, _) = sessions.meta(session_id).ok_or("Sitzung nicht gefunden (beendet?)")?;
+    if !same_request(info.status, !info.questions.is_empty(), info.pending_tool.as_ref(), tool) {
+        return Err("Die Abfrage ist schon beantwortet oder hat sich geändert.".into());
+    }
+    // Der Status wechselt erst, wenn das Werkzeug fertig ist: eine zweite Antwort auf dieselbe Abfrage
+    // (doppelt geklickt, zwei Geräte) träfe sonst schon das laufende Werkzeug.
+    {
+        static LAST: Mutex<Vec<(String, PendingTool, u64)>> = Mutex::new(Vec::new());
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        let t = now();
+        last.retain(|(_, _, at)| *at + 10 > t);
+        if last.iter().any(|(id, x, _)| id == session_id && x == tool) {
+            return Err("Diese Abfrage wurde gerade schon beantwortet.".into());
+        }
+        last.push((session_id.to_string(), tool.clone(), t));
+    }
+    sessions.write(session_id, if allow { "\r" } else { "\x1b" })?;
+    Ok(format!("{}: {}", if allow { "Erlaubt" } else { "Abgelehnt" }, short(&tool.name, 60)))
+}
+
 fn send_when_ready(sessions: &crate::sessions::Sessions, id: &str, text: &str) {
     for _ in 0..3600 {
         match sessions.meta(id).map(|(i, _)| i.status) {
@@ -1149,9 +1263,12 @@ fn handle(app: &AppHandle, env: &Envelope) {
                 let r = remote.0.lock().unwrap();
                 r.cfg.devices.iter().find(|d| d.id == dev).map(|d| d.name.clone()).unwrap_or_default()
             };
+            // „Geöffnet“ kommt alle paar Minuten: kein Ergebnis melden, sonst verdrängt es die echten
+            let quiet = matches!(msg.cmd, Order::View { .. } | Order::Unpair {});
             let res = execute(app, &dev, &name, msg.cmd);
             let mut r = remote.0.lock().unwrap();
             match res {
+                _ if quiet => {}
                 Ok(t) => r.result(&msg.id, &dev, true, t),
                 Err(e) => r.result(&msg.id, &dev, false, e),
             }
@@ -1183,6 +1300,9 @@ struct StatusSession {
     status: Status,
     last_activity: u64,
     questions: Vec<crate::sessions::Question>,
+    /// Werkzeug, für das Claude gerade eine Erlaubnis braucht
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pending_tool: Option<PendingTool>,
     /// Letzte Antwort von Claude (gekürzt)
     reply: Option<String>,
 }
@@ -1290,6 +1410,7 @@ pub(crate) fn snapshot(app: &AppHandle) -> serde_json::Value {
                 agent: s.agent,
                 status: s.status,
                 last_activity: s.last_activity,
+                pending_tool: if s.status == Status::NeedsInput && s.questions.is_empty() { s.pending_tool } else { None },
                 questions: s.questions,
             }
         })
@@ -1337,15 +1458,22 @@ fn upload_status(app: &AppHandle) -> bool {
     let base_snapshot = snapshot(app);
     let name = computer_name();
     for d in devices {
-        let (secret, mailbox, token, base, results, last) = {
+        let (secret, mailbox, token, base, results, last, view, approve) = {
             let r = remote.0.lock().unwrap();
             let results: Vec<CmdResult> = r.results.iter().filter(|x| x.dev == d.id).cloned().collect();
-            (r.secret(), r.mailbox(), r.cfg.token.clone(), r.base_url(), results, r.uploaded.get(&d.id).cloned())
+            (r.secret(), r.mailbox(), r.cfg.token.clone(), r.base_url(), results, r.uploaded.get(&d.id).cloned(),
+                r.views.get(&d.id).filter(|(_, until)| *until > now()).map(|(s, _)| s.clone()), r.cfg.allow_approve)
         };
         let mut body = base_snapshot.clone();
         body["results"] = serde_json::to_value(&results).unwrap_or_default();
         body["computer"] = name.clone().into();
         body["push"] = serde_json::json!({ "enabled": d.push, "allowed": push_allowed });
+        body["canApprove"] = approve.into();
+        if let Some(chat) = view.and_then(|s| crate::chat::recent(&app.state::<AppState>(), &s, MAX_CHAT)) {
+            if body.to_string().len() + chat.to_string().len() <= MAX_STATUS {
+                body["chat"] = chat;
+            }
+        }
         let fingerprint = Sha256::digest(body.to_string().as_bytes()).to_vec();
         let t = now();
         if let Some((fp, at)) = &last {
@@ -1672,6 +1800,64 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(m.cmd, Order::Answer { ref answers, .. } if answers == &vec![vec![1]]));
+    }
+
+    /// Ganze Kette mit `peers.rs`: Link → koppeln → Auftrag → Stand zurück.
+    #[test]
+    fn anderer_rechner_koppelt_und_steuert() {
+        let (mut r, ..) = remote_mit_kopplung();
+        let peer = crate::peers::test_peer(&r.pair_link().unwrap().0, &r.relay).unwrap();
+        let env = |body: Vec<u8>| serde_json::from_slice::<Envelope>(&body).unwrap();
+        let t = now();
+        let pair = env(peer.seal(&serde_json::json!({"id":"1","ts":t,"type":"pair","token":"code","name":"Büro"}), true).unwrap());
+        let (dev, _) = accept(&mut r, &pair).unwrap();
+        assert_eq!(r.cfg.devices[0].name, "Büro");
+        let send = env(peer.seal(&serde_json::json!({"id":"2","ts":t,"type":"send","sessionId":"s","text":"Hallo"}), false).unwrap());
+        assert!(matches!(accept(&mut r, &send).unwrap().1.cmd, Order::Send { ref text, .. } if text == "Hallo"));
+        let key = B64U.decode(&r.cfg.devices[0].pub_key).unwrap();
+        let st = seal(&r.secret(), &key, &r.mailbox(), &dev, TO_PHONE, br#"{"ts":7}"#).unwrap();
+        assert_eq!(peer.read_status(&serde_json::to_string(&st).unwrap()).unwrap()["ts"], 7);
+        // Entfernt: Aufträge werden verworfen
+        forget_device(&mut r, &dev).unwrap();
+        let again = env(peer.seal(&serde_json::json!({"id":"3","ts":t,"type":"ping"}), false).unwrap());
+        assert!(accept(&mut r, &again).is_err());
+        let _ = fs::remove_dir_all(r.path.parent().unwrap());
+    }
+
+    #[test]
+    fn auftraege_von_anderem_rechner() {
+        let lies = |s: &str| serde_json::from_str::<Message>(s).unwrap().cmd;
+        assert!(matches!(lies(r#"{"id":"a","ts":1,"type":"view","sessionId":"s1"}"#), Order::View { session_id: Some(_) }));
+        assert!(matches!(lies(r#"{"id":"a","ts":1,"type":"view","sessionId":null}"#), Order::View { session_id: None }));
+        assert!(matches!(lies(r#"{"id":"a","ts":1,"type":"stop","sessionId":"s1"}"#), Order::Stop { .. }));
+        assert!(matches!(lies(r#"{"id":"a","ts":1,"type":"unpair"}"#), Order::Unpair {}));
+        let m = lies(r#"{"id":"a","ts":1,"type":"approve","sessionId":"s","tool":{"name":"Bash","detail":"ls"},"allow":true}"#);
+        assert!(matches!(m, Order::Approve { ref tool, allow: true, .. } if tool.detail == "ls"));
+    }
+
+    #[test]
+    fn erlaubnis_nur_fuer_dieselbe_abfrage() {
+        let ls = PendingTool { name: "Bash".into(), detail: "ls".into() };
+        let rm = PendingTool { name: "Bash".into(), detail: "rm x".into() };
+        assert!(same_request(Status::NeedsInput, false, Some(&ls), &ls));
+        // Anderer Befehl, schon beantwortet, Auswahlfrage oder gar keine Abfrage (z. B. Vertrauensfrage): nichts tippen
+        assert!(!same_request(Status::NeedsInput, false, Some(&rm), &ls));
+        assert!(!same_request(Status::Working, false, Some(&ls), &ls));
+        assert!(!same_request(Status::NeedsInput, true, Some(&ls), &ls));
+        assert!(!same_request(Status::NeedsInput, false, None, &ls));
+    }
+
+    #[test]
+    fn geraet_vergessen() {
+        let (mut r, ..) = remote_mit_kopplung();
+        assert!(!r.cfg.allow_approve, "Erlaubnis aus der Ferne ist ab Werk aus");
+        r.cfg.devices.push(Device { id: "d".into(), name: "x".into(), pub_key: String::new(), added_at: 0, last_seen: 0, push: false });
+        r.views.insert("d".into(), ("s".into(), 1));
+        forget_device(&mut r, "d").unwrap();
+        forget_device(&mut r, "d").unwrap();
+        assert!(r.cfg.devices.is_empty() && r.views.is_empty());
+        assert_eq!(r.cfg.pending_removals, vec!["d".to_string()]);
+        let _ = fs::remove_dir_all(r.path.parent().unwrap());
     }
 
     fn frage(q: &str, multi: bool, n: usize) -> crate::sessions::Question {

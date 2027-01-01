@@ -11,6 +11,7 @@ mod drives;
 mod indicators;
 mod logo;
 mod paste;
+mod peers;
 mod piper;
 mod processes;
 mod projectfacts;
@@ -401,6 +402,7 @@ pub fn run() {
             resume_saved_sessions(app.handle(), saved);
             reminders::start_watcher(app.handle().clone());
             remote::setup(app.handle())?;
+            peers::setup(app.handle())?;
             drives::start_watcher(app.handle().clone());
             Ok(())
         })
@@ -491,6 +493,12 @@ pub fn run() {
             browser::forget_session_browser,
             remote::remote_state,
             remote::remote_configure,
+            remote::remote_allow_approve,
+            peers::peer_list,
+            peers::peer_add,
+            peers::peer_remove,
+            peers::peer_watch,
+            peers::peer_send,
             remote::remote_pair,
             remote::remote_cancel_pair,
             remote::remote_remove_device,

@@ -697,6 +697,13 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
       Aufgaben. Entscheidung: ruhige Schrägansicht als SVG statt echter 3D-Engine (keine Abhängigkeit, wenig Speicher,
       Beschriftung bleibt lesbar), keine Deko und kein Herumlaufen. Geprüft: Typprüfung, Build, Ansicht hell/dunkel in
       Chrome mit nachgebildetem Kern; in der echten App (WebKit) noch nicht angesehen.
+- [x] **Andere Rechner steuern** (01.01.): Ein Cockpit koppelt sich per Link mit einem zweiten und steuert dessen
+      Sitzungen (Gespräch, Nachricht, Auswahlfragen, Stopp, neue Sitzung/Aufgabe, Archivieren). Entscheidungen: gleicher
+      Weg wie beim Handy (Relay, Protokoll um `view`, `approve`, `stop`, `unpair` ergänzt), keine Änderung am Relay;
+      kein Terminal aus der Ferne. Erlaubnis-Abfragen aus der Ferne nur nach Freigabe am gesteuerten Rechner (Standard
+      aus) – ergänzt die Entscheidung vom 15.12., dass sie am Rechner bleiben.
+      Geprüft: `cargo test` (auch Kopplung und Auftrag durch beide Module), Typprüfung, Build, Ansicht in Chrome mit
+      nachgebildetem Kern. **Offen:** mit zwei echten Rechnern über das echte Relay ausprobieren.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
 - [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
       Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.

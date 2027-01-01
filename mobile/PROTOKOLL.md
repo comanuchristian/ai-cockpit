@@ -1,7 +1,7 @@
 # Protokoll Handy ⇄ Relay ⇄ AI-Cockpit (Version 1)
 
-Gilt für die Web-App, die nativen Apps (`mobile/ios`, `mobile/android`) und den Kern
-(`src-tauri/src/remote.rs`). Referenz-Umsetzung der Verschlüsselung: `remote.rs` (Rust) und die Web-App (WebCrypto).
+Gilt für die Web-App, die nativen Apps (`mobile/ios`, `mobile/android`) und den Kern (`src-tauri/src/remote.rs`).
+Ein anderes AI-Cockpit kann ebenfalls die Rolle des Handys übernehmen (`src-tauri/src/peers.rs`). Referenz-Umsetzung der Verschlüsselung: `remote.rs` (Rust) und die Web-App (WebCrypto).
 Testdaten zum Abgleich: `mobile/testvektoren.json`.
 
 ## Begriffe
@@ -56,6 +56,10 @@ Klartext: `{"id": <eindeutig, z. B. UUID>, "ts": <Unix-Sekunden>, "type": …, �
 | `taskDone` | `taskId` | Kanban-Aufgabe als erledigt markieren |
 | `answer` | `sessionId`, `questions` (Fragetexte, wie angezeigt), `answers` (je Frage Liste der gewählten Options-Indizes, 0-basiert) | Rückfrage (`AskUserQuestion`) beantworten. Passen `questions` nicht mehr zu den aktuellen Fragen, wird nichts getippt. Einfachauswahl: genau ein Index |
 | `ping` | – | Frischen Stand anfordern |
+| `view` | `sessionId` (oder `null`) | Diese Sitzung ist am Gerät geöffnet: Ihr Gespräch kommt als `chat` im Stand mit. Gilt 6 min, danach erneuern. Kein Eintrag in `results` |
+| `approve` | `sessionId`, `tool` (`{name, detail}` wie in `pendingTool`), `allow` (bool) | Erlaubnis-Abfrage beantworten. Nur wenn am Rechner freigegeben (`canApprove`) und die Abfrage noch dieselbe ist |
+| `stop` | `sessionId` | Claude anhalten (Esc), nur solange die Sitzung arbeitet |
+| `unpair` | – | Gerät meldet sich selbst ab |
 | `push` | `platform` (`ios`/`android`), `token` (APNs-Gerätetoken hex bzw. FCM-Token), `sandbox` (bool, nur iOS: Entwicklungs-Build) | Push-Mitteilungen einschalten; leeres `token` schaltet aus |
 
 Texte max. 20 000 Zeichen.
@@ -83,6 +87,10 @@ Abfragen alle ~4 s, solange die App im Vordergrund ist. Klartext:
 
 `push.allowed = false`: Das Relay stellt für dieses Cockpit keine Mitteilungen zu. Die App zeigt das
 sachlich an (**keine Preise, keine Kauf-Links** – Store-Regeln).
+
+Zusätzlich (nutzt bisher nur die Steuerung von einem anderen Rechner, `peers.rs`; fehlt bei älteren Cockpits):
+`canApprove` (bool), je Sitzung `pendingTool` (`{name, detail}`, nur bei offener Erlaubnis-Abfrage) und
+`chat` (`{sessionId, items, truncated}`, Einträge wie `ChatItem` in `src/api.ts`, höchstens 150 KB).
 
 Unbekannte Felder und Status-Werte ignorieren bzw. neutral anzeigen. `archived: true` = im Kanban weggeräumt
 (nur bei erledigten Aufgaben): nicht anzeigen.

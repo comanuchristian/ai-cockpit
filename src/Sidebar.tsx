@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { UsagePanel } from "./UsagePanel";
-import { api, TreeNode, SessionInfo, ProjectDrive, isDescendant } from "./api";
+import { api, TreeNode, SessionInfo, Peer, ProjectDrive, isDescendant } from "./api";
+import { peerOnline } from "./peers";
 import { useSettings } from "./theme";
 import { shortcut } from "./platform";
 import { Icon } from "./Icons";
@@ -25,6 +26,10 @@ interface Props {
   onMove: (id: string, parentId: string | null) => void;
   onDelete: (id: string) => void;
   onSettings: () => void;
+  /** Gekoppelte andere Rechner (peers.ts) und der gerade angezeigte */
+  peers: Peer[];
+  peerId: string | null;
+  onPeer: (id: string) => void;
   /** Hinweis auf ein Update (null = keins) */
   updateLabel: ReactNode | null;
   onUpdate: () => void;
@@ -162,7 +167,7 @@ export function Sidebar(p: Props) {
         <div
           className={
             "tree-row" +
-            (p.selectedId === n.id ? " selected" : "") +
+            (!p.peerId && p.selectedId === n.id ? " selected" : "") +
             (dragOver === n.id ? " drop-target" : "") +
             (dragging === n.id ? " dragging" : "") +
             (drive?.offline ? " offline" : "")
@@ -201,7 +206,7 @@ export function Sidebar(p: Props) {
           }}
           onDrop={(e) => drop(isGroup ? n.id : n.parentId, e)}
           onClick={(e) => {
-            const wasSelected = p.selectedId === n.id;
+            const wasSelected = !p.peerId && p.selectedId === n.id;
             p.onSelect(n.id);
             // Zweiter Klick auf den Namen = umbenennen (nicht auf Pfeil/Symbol/Anzeigen).
             if (wasSelected && editing !== n.id && (e.target as HTMLElement).classList.contains("name")) {
@@ -293,7 +298,7 @@ export function Sidebar(p: Props) {
       <div
         className={
           "tree-row overview-row" +
-          (p.selectedId === null ? " selected" : "") +
+          (!p.peerId && p.selectedId === null ? " selected" : "") +
           (dragOver === "__root" ? " drop-target" : "")
         }
         onClick={() => p.onSelect(null)}
@@ -345,6 +350,30 @@ export function Sidebar(p: Props) {
             ? `Nicht verbundene ausblenden`
             : `${hiddenCount} ${hiddenCount === 1 ? "Projekt" : "Projekte"} ausgeblendet (Laufwerk getrennt)`}
         </button>
+      )}
+      {p.peers.length > 0 && (
+        <div className="peer-list">
+          <div className="peer-list-title">Andere Rechner</div>
+          {p.peers.map((x) => {
+            const on = peerOnline(x);
+            return (
+              <div
+                key={x.id}
+                className={"tree-row" + (p.peerId === x.id ? " selected" : "") + (on ? "" : " offline")}
+                title={on ? `Sitzungen auf „${x.name}“` : (x.error ?? (x.confirmed ? "Nicht erreichbar" : "Wartet auf Bestätigung"))}
+                onClick={() => p.onPeer(x.id)}
+              >
+                <span className="icon"><Icon name="monitor" /></span>
+                <span className="name">{x.name}</span>
+                {on && (
+                  <StatusBadges
+                    count={(st) => x.status!.sessions.filter((s) => s.status === st && s.agent !== "shell").length}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
       )}
       {menu && (() => {
         const node = p.nodes.find((n) => n.id === menu.id);

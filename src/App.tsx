@@ -21,6 +21,8 @@ import {
   ProjectDrive,
 } from "./api";
 import { Sidebar } from "./Sidebar";
+import { usePeers } from "./peers";
+import { PeerView } from "./PeerView";
 import { TerminalView } from "./TerminalView";
 import { SessionView, useViewMode, ViewToggle } from "./SessionView";
 import { ModelModePicker } from "./StartOptions";
@@ -158,6 +160,10 @@ export default function App() {
     setWhatsNew(null);
     api.whatsNewSeen().catch(() => {});
   };
+  // Andere Rechner (peers.rs): ausgewählter Rechner statt Übersicht/Projekt, null = dieser hier
+  const peers = usePeers(!windowSessionId);
+  const [peerId, setPeerId] = useState<string | null>(null);
+  const peer = peers.find((p) => p.id === peerId) ?? null;
   const [archive, setArchive] = useState<ArchiveEntry[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   /** Projekte mit Ordnern auf externen Laufwerken (siehe drives.rs) */
@@ -266,6 +272,7 @@ export default function App() {
   const [reveal, setReveal] = useState<string | null>(null);
   /** Sitzung von außen zeigen, egal welche Ansicht gerade offen ist: Steht ein anderes Projekt da, dorthin wechseln. */
   const revealSession = (id: string) => {
+    setPeerId(null);
     const s = sessions.find((x) => x.id === id);
     const sel = nodes.find((n) => n.id === selectedId);
     const elsewhere = !!s && sel?.kind === "project" && sel.id !== s.projectId;
@@ -328,7 +335,10 @@ export default function App() {
     refreshDrives();
     const u7 = listen("drives-changed", refreshDrives);
     // Klick auf eine Wiedervorlage im Menüleisten-Menü
-    const u5 = listen("show-overview", () => setSelectedId(null));
+    const u5 = listen("show-overview", () => {
+      setPeerId(null);
+      setSelectedId(null);
+    });
     const u1 = listen("sessions-changed", refreshSessions);
     const u2 = listen<SessionInfo>("session-status", (e) => {
       // Mitteilungen nur aus dem Hauptfenster, sonst kämen sie doppelt.
@@ -351,6 +361,9 @@ export default function App() {
       clearInterval(t);
     };
   }, [refreshSessions]);
+
+  // Etwas auf diesem Rechner gewählt oder gestartet: Ansicht des anderen Rechners verlassen
+  useEffect(() => setPeerId(null), [selectedId, activeSession]);
 
   // Fenstertitel zeigt, wie viele Sitzungen auf dich warten.
   useEffect(() => {
@@ -380,6 +393,7 @@ export default function App() {
    *  sonst die erste. Ohne Sitzungen bleibt die bisherige Ansicht stehen.
    *  `showSession = false` (Rechtsklick-Menü): nur auswählen, Sitzung nicht wechseln. */
   const selectNode = (id: string | null, showSession = true) => {
+    setPeerId(null);
     setSelectedId(id);
     if (!showSession) return;
     // Büro: Klick auf „Übersicht“ zeigt wieder das ganze Büro ohne geöffnete Sitzung
@@ -662,9 +676,9 @@ export default function App() {
 
   const active = sessions.find((s) => s.id === activeSession) ?? null;
   // Kanban je Projekt oder in der Gesamtübersicht (alle Aufgaben mit Projektzuordnung)
-  const overviewKanban = !selected && nodes.length > 0 && views[OVERVIEW] === "kanban";
-  const kanban = (selected?.kind === "project" && views[selected.id] === "kanban") || overviewKanban;
-  const office = !selected && nodes.length > 0 && views[OVERVIEW] === "office";
+  const overviewKanban = !peer && !selected && nodes.length > 0 && views[OVERVIEW] === "kanban";
+  const kanban = (!peer && selected?.kind === "project" && views[selected.id] === "kanban") || overviewKanban;
+  const office = !peer && !selected && nodes.length > 0 && views[OVERVIEW] === "office";
 
   // ---------- Temporäres Terminal ----------
   // Öffnet sich im Ordner der angezeigten Sitzung (bei Aufgaben deren Worktree),
@@ -954,7 +968,7 @@ export default function App() {
   );
 
   return (
-    <div className={"app" + (kanban ? " kanban-mode" : "") + (office ? " office-mode" + (active ? " with-session" : "") : "")}>
+    <div className={"app" + (kanban || peer ? " kanban-mode" : "") + (office ? " office-mode" + (active ? " with-session" : "") : "")}>
       {wizardParent !== undefined && (
         <ProjectWizard
           nodes={nodes}
@@ -1002,6 +1016,9 @@ export default function App() {
       )}
       <Sidebar
         onSettings={() => setSettingsOpen(true)}
+        peers={peers}
+        peerId={peer?.id ?? null}
+        onPeer={setPeerId}
         updateLabel={
           update.info?.ready
             ? <><Icon name="restart" /> Update bereit – neu starten</>
@@ -1025,6 +1042,7 @@ export default function App() {
         onDelete={deleteNode}
       />
 
+      {peer && <PeerView key={peer.id} peer={peer} />}
       {overviewKanban && (
         <section className="kanban-area">
           <div className="kanban-top">
@@ -1102,7 +1120,7 @@ export default function App() {
           />
         </section>
       )}
-      <section className="panel" style={kanban || office ? { display: "none" } : undefined}>
+      <section className="panel" style={kanban || office || peer ? { display: "none" } : undefined}>
         {nodes.length === 0 && (
           <div className="empty">
             <h2>Willkommen im AI-Cockpit</h2>
@@ -1259,7 +1277,7 @@ export default function App() {
         )}
       </section>
 
-      <main className="workspace" style={kanban || (office && !active) ? { display: "none" } : undefined}>
+      <main className="workspace" style={kanban || peer || (office && !active) ? { display: "none" } : undefined}>
         {active ? (
           <div className="workspace-header">
             <StatusDot s={active} />
