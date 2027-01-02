@@ -3,6 +3,7 @@ mod assistant;
 mod assistant_claude;
 mod assistant_settings;
 mod chat;
+mod cleanup;
 mod editor;
 mod skills;
 mod voice;
@@ -404,11 +405,15 @@ pub fn run() {
             remote::setup(app.handle())?;
             peers::setup(app.handle())?;
             drives::start_watcher(app.handle().clone());
+            cleanup::start_watcher(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_nodes,
             drives::drive_status,
+            cleanup::cleanup_scan,
+            cleanup::cleanup_delete,
+            cleanup::cleanup_last,
             save_nodes,
             project_logo,
             list_sessions,

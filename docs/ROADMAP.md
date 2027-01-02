@@ -708,6 +708,12 @@ Aus einer Vorführung mit einem Nutzer, der täglich mit Ticket-Aufgaben arbeite
       Claude sie, setzt das Cockpit die Aufgabe auf „Erledigt“. Entscheidungen: feste Schlusszeile statt Deutung des
       Textes; eine neue Nachricht öffnet automatisch erledigte Aufgaben wieder, von Hand erledigte nicht; archiviert
       wird weiterhin von Hand. Geprüft: `cargo test`, Typprüfung, Build. **Offen:** in der echten App ausprobieren.
+- [x] **Aufräumen** (02.01.): Das Cockpit löscht Build-Ordner in den Arbeitskopien ruhender Aufgaben von allein (1 h nach
+      „Erledigt“, sonst nach 24 h) und zeigt unter Einstellungen → Speicherplatz die Build-Ordner aller Projekte zum
+      Löschen. Anlass: rund 120 GB `target` in den Arbeitskopien, Festplatte voll. Entscheidungen: Hauptordner nie
+      automatisch; fertige, nur wartende Sitzungen zählen nicht als Benutzung; `dist`, `bin`/`obj` und `node_modules` bleiben.
+      Geprüft: `cargo test`, Typprüfung, Build, Suche auf echten Projekten (75 GB in 5 s, nur gelesen), Ansicht in Chrome mit
+      nachgebildetem Kern. **Offen:** automatischer Lauf in der echten App, Windows.
 - [x] **Kanban-Karten kürzer** (16.12.): Beschreibung nur noch in „Offen“, Titel höchstens drei Zeilen.
 - [x] **Cockpit-Browser verbessert** (16.12.): Navigationsleiste unten links (zurück, vor, neu laden, Adresse kopieren).
       Offen: in der echten App ansehen (nur Syntax geprüft); Nutzen weiter erklären.

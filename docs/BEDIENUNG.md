@@ -495,6 +495,7 @@ Zahnrad unten links oder ⌘, (Windows: Strg+,). Änderungen gelten sofort in al
   Update aus dem Quellcode ggf. erneut).
 - **Smartphone:** Fernsteuerung vom Handy (siehe unten).
 - **Andere Rechner:** Sitzungen eines zweiten Rechners von hier steuern (siehe unten).
+- **Speicherplatz:** Build-Ordner automatisch oder von Hand löschen (siehe Abschnitt 8).
 - **projectfacts:** Gerätezugang für die Ticketauswahl bei neuen Aufgaben (siehe unten).
 - **Farbschema:** comanu (Standard), GitHub, Solarized, Catppuccin, Tokyo Night, Gruvbox, Rosé Pine, Nord, One,
   Dracula. Jedes hat eine helle und eine dunkle Variante, auch für die Terminalfarben. Welche gilt, entscheidet das
@@ -643,6 +644,20 @@ GitHub-Releases (siehe README „Installation“) über die alte Version install
 AI-Cockpit begrenzt den Verlauf bewusst: höchstens 4 MB pro Sitzung im Kern und 5.000 Zeilen pro Terminal-Ansicht.
 Archivierte Sitzungen belegen gar keinen Arbeitsspeicher. Das Sprachmodell der Spracheingabe liegt nur während der
 Erkennung im Speicher (je nach Modell etwa 0,3–1 GB) und wird danach freigegeben.
+
+### Speicherplatz auf der Festplatte
+
+Beim Programmieren entstehen Build-Ordner mit Zwischenergebnissen (z. B. `target` bei Rust, `.angular` bei Angular), oft
+mehrere GB. Jede Kanban-Aufgabe hat eine eigene Arbeitskopie und damit eigene Build-Ordner. Das Cockpit räumt sie weg:
+
+- **Von allein** in den Arbeitskopien der Aufgaben: eine Stunde nach „Erledigt“, bei anderen Aufgaben nach einem Tag ohne
+  Aktivität. Nie, solange dort eine Sitzung arbeitet oder nachfragt, ein Terminal offen ist oder ein Programm daraus läuft.
+  Abschalten: Einstellungen → Speicherplatz (oder per Sprachassistent).
+- **Auf Knopfdruck** in allen Projektordnern: Einstellungen → Speicherplatz → „Build-Ordner suchen“, auswählen, „Auswahl
+  löschen“. Arbeitskopien sind vorausgewählt, Hauptordner wählst du selbst.
+
+Dein Code bleibt unberührt, nur der nächste Build dauert einmal länger. Auch fertig gebaute Programme in diesen Ordnern
+verschwinden; `dist`-Ordner mit Paketen und `node_modules` bleiben.
 
 ## 9. Windows
 

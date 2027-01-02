@@ -371,6 +371,11 @@ button.proc-chip:hover { background: var(--line); }
 .pf-picker-filters select { flex: 1 1 120px; min-width: 0; font-size: 12px; }
 .pf-picker-filters select.active { border-color: var(--accent); }
 .pf-picker-section { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 4px 6px 2px; }
+.cleanup-list { max-height: 260px; overflow: auto; margin-top: 8px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.cleanup-list .muted, .cleanup-list b { white-space: nowrap; }
+.cleanup-list b { min-width: 64px; text-align: right; font-weight: 600; }
+.cleanup-path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cleanup-message { white-space: pre-line; overflow-wrap: anywhere; }
 .pf-form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .pf-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
 .pf-form input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 5px 7px; font: inherit; min-width: 0; }

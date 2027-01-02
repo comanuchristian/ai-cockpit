@@ -27,6 +27,8 @@ export interface Settings {
   notifyDone: boolean;
   /** Projekte auf getrennten externen Laufwerken im Projektbaum ausblenden */
   hideOffline: boolean;
+  /** Build-Ordner in Arbeitskopien nicht mehr gebrauchter Aufgaben automatisch löschen (Kern: cleanup.rs) */
+  autoCleanup: boolean;
   /** Sprachassistent: globales Tastenkürzel ⌘⇧Leertaste (Kern meldet es an/ab, assistant.rs) */
   assistantShortcut: boolean;
   /** Sprachassistent: Antworten vorlesen */
@@ -56,6 +58,7 @@ function normalize(raw: unknown): Settings {
     notifyQuestion: r.notifyQuestion !== false,
     notifyDone: r.notifyDone !== false,
     hideOffline: r.hideOffline !== false,
+    autoCleanup: r.autoCleanup !== false,
     assistantShortcut: r.assistantShortcut !== false,
     assistantSpeak: r.assistantSpeak !== false,
     assistantConversation: r.assistantConversation !== false,
