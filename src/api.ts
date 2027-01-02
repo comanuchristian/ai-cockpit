@@ -123,6 +123,19 @@ export interface ArchivePlan {
 export type TaskState = "open" | "started" | "done";
 
 /** Kanban-Aufgabe (siehe src-tauri/src/tasks.rs) */
+/** Build-Ordner eines Projekts (Kern: `cleanup.rs`) */
+export interface BuildDir {
+  path: string;
+  /** „Rust“, „Angular“ … */
+  kind: string;
+  size: number;
+  lastUsed: number;
+  /** Liegt in der Arbeitskopie einer Aufgabe */
+  worktree: boolean;
+  /** Warum er gerade nicht gelöscht werden kann */
+  busy: string | null;
+}
+
 export interface Task {
   id: string;
   projectId: string;
@@ -586,6 +599,11 @@ export const api = {
   /** Popup „Neu in Version X“: laufende Version und ab welcher Version Neuerungen zu zeigen sind */
   whatsNew: () => invoke<{ current: string; since: string | null }>("whats_new"),
   whatsNewSeen: () => invoke<void>("whats_new_seen"),
+  /** Build-Ordner aller Projekte suchen und messen (dauert bei vielen GB etwas) */
+  cleanupScan: () => invoke<BuildDir[]>("cleanup_scan"),
+  cleanupDelete: (paths: string[]) => invoke<{ freed: number; errors: string[] }>("cleanup_delete", { paths }),
+  /** Letztes automatisches Aufräumen (`at` 0 = noch nie) */
+  cleanupLast: () => invoke<{ at: number; freed: number; total: number }>("cleanup_last"),
   getSettings: () => invoke<unknown>("get_settings"),
   saveSettings: (settings: unknown) => invoke<void>("save_settings", { settings }),
 };

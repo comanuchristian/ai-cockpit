@@ -12,6 +12,7 @@ import { VoiceSettings } from "./VoiceSettings";
 import { SpeechVoiceSettings } from "./SpeechVoiceSettings";
 import { ASSISTANT_SHORTCUT } from "./AssistantWindow";
 import { ProjectfactsSettings } from "./ProjectfactsSettings";
+import { CleanupSettings } from "./CleanupSettings";
 
 /** Download-Seite der fertigen Pakete (vom Workflow `.github/workflows/release.yml` erzeugt). */
 const RELEASES_URL = "https://github.com/comanuchristian/ai-cockpit/releases/latest";
@@ -195,6 +196,8 @@ export function SettingsDialog({
             selbst und markiert sie im Projektbaum. Wird das Laufwerk wieder angeschlossen, erscheinen sie
             von allein wieder, wartende Sitzungen laufen weiter.
           </p>
+
+          <CleanupSettings enabled={settings.autoCleanup} />
 
           <h3>Version</h3>
           {update?.dev ? (

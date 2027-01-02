@@ -54,6 +54,7 @@ Technik und Weg zu den Screenshots: `docs/ROADMAP.md` (Popup „Neu in Version X
 | `src-tauri/src/platform.rs` | Unterschiede macOS/Windows (Shell/`claude`, Hook-Befehl, `--hook`-Modus); Gegenstück `src/platform.ts` |
 | `src-tauri/src/indicators.rs` | Menüleiste (◆ ?Rückfragen ⟳arbeiten ✓fertig + Sitzungsmenü) und Dock-Zahl |
 | `src-tauri/src/drives.rs` | Externe Laufwerke: am Pfad erkennen, getrennte Projekte ausblenden, wartende Sitzungen beim Anschließen fortsetzen (Wächter alle 3 s) |
+| `src-tauri/src/cleanup.rs`, `src/CleanupSettings.tsx` | Aufräumen: Build-Ordner (`target`, `.angular` …) in ruhenden Arbeitskopien automatisch löschen, in allen Projekten auf Knopfdruck (Einstellungen → Speicherplatz) |
 | `src-tauri/src/sessions.rs` | PTY-Sitzungen, Verlauf, Status aus Claude-Hooks (`$AI_COCKPIT_EVENTS`) |
 | `src-tauri/src/processes.rs`, `src/SessionProcesses.tsx` | Dev-Server/Browser einer Sitzung (über `AI_COCKPIT_SESSION` in der Umgebung, Ports per `lsof`) auf den Kanban-Karten, beenden per ✕ |
 | `src-tauri/src/browser.rs` | Cockpit-Browser: ein Fenster je Sitzung (Dev-Server), eigenes Profil (Cookies/Cache) je Sitzung, gelöscht mit der Aufgabe; Anzeige in `src/SessionProcesses.tsx` |

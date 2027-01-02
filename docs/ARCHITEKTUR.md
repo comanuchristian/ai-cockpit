@@ -88,6 +88,7 @@ umbenennen), damit bei einem Absturz nie eine halbe Datei entsteht.
 | `settings.json` | Einstellungen der Oberfläche (Farbschema, Erscheinungsbild, Mitteilungen). Der Kern speichert nur und verteilt. |
 | `sessions.json` | Offene Sitzungen für das Fortsetzen nach einem Neustart (inkl. Claude-Gesprächs-ID, eigene Ordner) |
 | `archive.json` | Archivierte Sitzungen mit Notiz, Wiedervorlage, Prüfauftrag und letztem Prüfergebnis |
+| `cleanup.json` | Letztes automatisches Aufräumen: Zeitpunkt, freigegebene Bytes, Summe |
 | `tasks.json` | Kanban-Aufgaben aller Projekte (inkl. Worktree, Branch, Sitzung) |
 | `peers.json` | Andere Rechner, die von hier gesteuert werden: Postfach, deren öffentlicher und je Rechner ein **eigener privater Schlüssel** (0600) |
 | `remote.json` | Fernsteuerung: an/aus, **privater Schlüssel** und Postfach-Token des Cockpits, gekoppelte Geräte (öffentliche Schlüssel), offene Kopplung, schon ausgeführte Auftrags-Kennungen. Nur für den eigenen Benutzer lesbar (0600) |
@@ -309,6 +310,27 @@ außer dem Startvolume (Verweis auf `/`); Windows: Laufwerksbuchstabe ≠ `%Syst
   `PageLoadEvent::Finished`, Seitentitel aus `on_document_title_changed`, entfernt bei `Destroyed`), jede Änderung sendet
   `browsers-changed`. Sicherheit: Die Fenster laden fremde Seiten und fallen bewusst nicht unter die Capability
   (`main`, `session-*`), haben also keinen Zugriff auf Kernbefehle. Ein kleines Init-Skript ergänzt ⌘R/⌘[/⌘].
+
+## Aufräumen (Build-Ordner)
+
+`cleanup.rs` löscht Build-Ordner, die niemand mehr braucht. Anlass: Jede Aufgabe hat eine eigene Arbeitskopie mit
+eigenem `target` (2–34 GB), zusammen waren es rund 120 GB.
+
+- **Erkennen** (`kind_of`): Name **und** Projektdatei daneben – `target` (Cargo.toml, pom.xml), `.angular` und
+  ausgelagerter `angular-cache`, `build` (pubspec.yaml, build.gradle), `.next`, `.build` (Package.swift). Verweise
+  (Symlinks) nie. In Git-Projekten zusätzlich nur, was ignoriert und nicht eingecheckt ist (`git_allows`). Bewusst nicht:
+  `dist` (fertige Pakete), `bin`/`obj` (.NET, dort liegen manchmal lokale Datenbanken), `node_modules`.
+- **Automatisch** (`start_watcher`, 2 min nach dem Start, dann stündlich; Einstellung `autoCleanup`, Standard an): nur
+  `worktree` der Aufgaben aus `tasks.json`. Bedingung (`idle`): keine arbeitende/fragende Sitzung und kein offenes Terminal
+  dort, kein Prozess aus dem Ordner (`lsof`), letzte Aktion **und** letzter Build älter als 1 h (Aufgabe erledigt) bzw.
+  24 h. Fertige, nur wartende Sitzungen stören nicht, sonst würde kaum etwas frei. Direkt vor dem Löschen wird neu geprüft.
+- **Auf Knopfdruck** (`cleanup_scan`, `cleanup_delete`): alle Projektordner bis 8 Ebenen tief, ohne
+  Cloud-Ordner (`~/Library/CloudStorage`). Gesperrt, solange dort eine Sitzung arbeitet, ein Programm daraus läuft oder in
+  den letzten 10 min gebaut wurde. Jeder Pfad wird vor dem Löschen erneut geprüft (`check_request`).
+- **Sitzungen zuordnen** (`concerns`): Hauptordner und `.worktrees/<name>` gelten als getrennt.
+- **Löschen** (`remove`): Inhalt erst in `.ai-cockpit-weg-<id>` im selben Ordner verschieben, dann löschen. Ein neuer Build
+  findet so nie halbe Ergebnisse vor; unter Windows scheitert das Verschieben benutzter Dateien und alles kommt zurück.
+  Reste nach einem Abbruch nimmt der nächste Lauf mit.
 
 ## Fenster-Fokus (macOS-Vollbild)
 
@@ -778,6 +800,7 @@ Der gesteuerte Rechner bleibt, was er fürs Handy ist (`remote.rs`); der steuern
 | `settings-changed` | Einstellungen gespeichert |
 | `archive-changed` | Archiv geändert (auch „prüft gerade“) |
 | `tasks-changed` | Aufgaben geändert |
+| `cleanup-changed` | Automatisch aufgeräumt (Speicherplatz in den Einstellungen) |
 | `remote-changed` | Fernsteuerung: Gerät gekoppelt/entfernt, Verbindungsfehler, Einstellungen |
 | `peers-changed` | Anderer Rechner: neuer Stand, Fehler, gekoppelt oder entfernt |
 | `drives-changed` | Externes Laufwerk kam/ging, oder Projekte gespeichert (Ordner können extern geworden sein) |

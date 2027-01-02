@@ -49,6 +49,7 @@ const SETTINGS: &[Setting] = &[
     Setting { key: "notifyQuestion", label: "Mitteilung bei Rückfragen", kind: Kind::Toggle(true) },
     Setting { key: "notifyDone", label: "Mitteilung, wenn eine Sitzung fertig ist", kind: Kind::Toggle(true) },
     Setting { key: "hideOffline", label: "Projekte auf getrennten Laufwerken ausblenden", kind: Kind::Toggle(true) },
+    Setting { key: "autoCleanup", label: "Nicht mehr gebrauchte Build-Ordner automatisch löschen", kind: Kind::Toggle(true) },
     Setting { key: "assistantShortcut", label: "Tastenkürzel des Assistenten", kind: Kind::Toggle(true) },
     Setting { key: "assistantSpeak", label: "Antworten vorlesen", kind: Kind::Toggle(true) },
     Setting { key: "assistantVoice", label: "Stimme", kind: Kind::Voice },

@@ -932,6 +932,14 @@ impl Sessions {
         self.inner.lock().unwrap().get(id).map(|s| s.folders.clone())
     }
 
+    /// Ordner und Stand aller laufenden Sitzungen, auch temporärer Terminals (fürs Aufräumen, `cleanup.rs`).
+    pub fn uses(&self) -> Vec<crate::cleanup::SessionUse> {
+        let map = self.inner.lock().unwrap();
+        map.values()
+            .filter_map(|s| crate::cleanup::SessionUse::new(s.folders.clone(), &s.info.agent, s.info.status, s.info.last_activity))
+            .collect()
+    }
+
     /// Archivier-Vorschlag für diese Sitzung bis `until` zurückstellen.
     pub fn snooze(&self, app: &AppHandle, id: &str, until: u64) {
         let info = {
